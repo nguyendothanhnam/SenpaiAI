@@ -44,8 +44,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       const response = await api.get('/auth/me')
       setUser(response.data)
     } catch (error) {
-      localStorage.removeItem('access_token')
-      delete api.defaults.headers.common['Authorization']
+      // A temporary API or network failure does not invalidate the saved token.
+      console.warn('Could not load the current user profile.')
     } finally {
       setIsLoading(false)
     }

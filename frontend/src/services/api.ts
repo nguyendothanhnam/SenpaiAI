@@ -29,9 +29,12 @@ api.interceptors.response.use(
   (response) => response,
   (error) => {
     const isLoginRequest = /(?:^|\/)auth\/login\/?(?:\?|$)/.test(error.config?.url || '')
-    if (error.response?.status === 401 && !isLoginRequest) {
+    const activeToken = localStorage.getItem('access_token')
+    const requestToken = error.config?.headers?.Authorization
+    if (error.response?.status === 401 && !isLoginRequest && activeToken && requestToken === `Bearer ${activeToken}`) {
       localStorage.removeItem('access_token')
-      window.location.href = '/login'
+      sessionStorage.setItem('senpai-session-expired', '1')
+      window.location.replace('/login')
     }
     return Promise.reject(error)
   }

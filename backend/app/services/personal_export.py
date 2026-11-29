@@ -10,7 +10,7 @@ from zoneinfo import ZoneInfo
 
 from fastapi.responses import FileResponse
 from starlette.background import BackgroundTask
-from sqlalchemy import select, func
+from sqlalchemy import select, func, inspect
 
 from ..models import database as m
 from ..core.config import settings
@@ -414,6 +414,7 @@ def build_archive(db, user, kind):
                 'unavailable': ['documents_without_owner', 'device_only_data', 'original_uploaded_files']}
     try:
         total = 0
+        database = inspect(db.connection())
         with (root / 'data.json').open('w', encoding='utf-8') as output:
             output.write('{"schema_version":2,"tables":{')
             for index, model in enumerate(MODELS):
@@ -428,10 +429,14 @@ def build_archive(db, user, kind):
                 with (root / f'{name}.csv').open('w', encoding='utf-8-sig', newline='') as csvfile:
                     writer = csv.writer(csvfile)
                     writer.writerow(fields)
-                    result = db.execute(statement.execution_options(stream_results=True, yield_per=1))
+                    available = database.has_table(name)
+                    if not available:
+                        warnings.append({'table': name, 'reason': 'table_unavailable'})
+                    result = (db.execute(statement.execution_options(stream_results=True, yield_per=1))
+                              if available else None)
                     try:
                         skipped = 0
-                        for scanned, row in enumerate(result):
+                        for scanned, row in enumerate(result if result is not None else ()):
                             payload = encode(dict(zip(fields, row)))
                             size = len(payload.encode('utf-8'))
                             if size > MAX_ROW_BYTES:
@@ -449,7 +454,8 @@ def build_archive(db, user, kind):
                         if skipped:
                             warnings.append({'table': name, 'reason': 'row_too_large', 'omitted_rows': skipped})
                     finally:
-                        result.close()
+                        if result is not None:
+                            result.close()
                 output.write(']')
                 counts[name] = count
             metadata.update(counts=counts, warnings=warnings, truncated=bool(warnings))

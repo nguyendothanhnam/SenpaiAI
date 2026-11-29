@@ -82,7 +82,7 @@ class LibraryDraftRequest(BaseModel):
 
 class SubtitleParseRequest(BaseModel):
     url: str = Field(min_length=1, max_length=500)
-    subtitles: str = Field(min_length=1, max_length=1048576)
+    subtitles: str = Field(default='', max_length=1048576)
 
 
 class VideoSegment(BaseModel):
@@ -98,14 +98,14 @@ class VideoSaveRequest(BaseModel):
     jlpt_level: Literal['N5', 'N4', 'N3', 'N2', 'N1']
     topic: str = Field(min_length=1, max_length=80)
     source_note: str = Field(default='', max_length=2000)
-    segments: list[VideoSegment] = Field(min_length=1, max_length=50)
+    segments: list[VideoSegment] = Field(default_factory=list, max_length=50)
 
 
 @router.post('/video/parse')
 def parse_video_subtitles(body: SubtitleParseRequest, user: User = Depends(get_current_active_user)):
     try:
         source = video_url(body.url)
-        return {'video': source, 'segments': parse_subtitles(body.subtitles)}
+        return {'video': source, 'segments': parse_subtitles(body.subtitles) if body.subtitles.strip() else []}
     except ValueError as error:
         raise HTTPException(422, str(error)) from error
 
@@ -115,7 +115,8 @@ def create_video_lesson(body: VideoSaveRequest, user: User = Depends(get_current
     try:
         source = video_url(body.url)
         segments = [item.model_dump() for item in body.segments]
-        validate_segments(segments)
+        if segments:
+            validate_segments(segments)
     except ValueError as error:
         raise HTTPException(422, str(error)) from error
     if not body.title.strip() or not body.topic.strip():
@@ -129,7 +130,7 @@ def create_video_lesson(body: VideoSaveRequest, user: User = Depends(get_current
         except RuntimeError:
             segment['tokens'] = []
     lesson = ListeningLesson(title=body.title.strip(), jlpt_level=body.jlpt_level, topic=body.topic.strip(),
-        description='', segments=segments, duration_ms=segments[-1]['end_ms'], source='video', is_published=True,
+        description='', segments=segments, duration_ms=segments[-1]['end_ms'] if segments else 0, source='video', is_published=True,
         created_by=user.id, video_url=source['url'], video_provider=source['provider'], video_id=source['video_id'],
         source_note=body.source_note.strip())
     db.add(lesson); db.commit(); db.refresh(lesson)

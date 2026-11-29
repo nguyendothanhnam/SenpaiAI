@@ -50,6 +50,29 @@
   outline-offset: 3px;
 }
 .listening-module button:disabled { cursor: not-allowed; opacity: .55; }
+.listening-module .listening-filter-tag {
+  display: inline-flex;
+  min-height: 44px;
+  align-items: center;
+  justify-content: center;
+  gap: .375rem;
+  padding: .375rem .875rem;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--bg-elevated);
+  color: var(--text);
+  font-size: .8125rem;
+  font-weight: 600;
+}
+.listening-module .listening-filter-tag:hover,
+.listening-module .listening-filter-tag[aria-pressed="true"] {
+  border-color: var(--primary);
+}
+.listening-module .listening-filter-tag[aria-pressed="true"] {
+  background: var(--accent);
+  color: var(--listening-accent-text);
+}
+.listening-module .listening-input.listening-filter-search { padding-inline-start: 2.5rem; }
 .listening-module .listening-secondary,
 .listening-module .listening-toggle,
 .listening-module .listening-level {

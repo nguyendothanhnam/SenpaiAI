@@ -1,6 +1,8 @@
 import { kanjiText as k } from '../../utils/kanjiLocale'
 import { useTranslation } from 'react-i18next'
 import { useState } from 'react'
+import { useQuery } from 'react-query'
+import { kanjiDataAPI } from '../../services/api'
 import { AlertCircle, Loader2, Sparkles, Target } from 'lucide-react'
 
 function toReadableText(value, fallback = '') {
@@ -54,6 +56,11 @@ export default function PredictionResult({ predictions = [], status = 'idle', er
   const best = safePredictions[0]
   const safeError = k(toReadableText(error, 'Please clear the canvas and try writing the kanji again.'))
   const [correction, setCorrection] = useState('')
+  const [lookup, setLookup] = useState('')
+  const { t } = useTranslation()
+  const candidates = useQuery(['kanjiCorrectionLookup', lookup], () =>
+    kanjiDataAPI.list({search: lookup, limit: 8, offset: 0}).then(response => response.data.items),
+  {enabled: lookup.length > 0 && Boolean(onCorrect), retry: false})
   const modelAvailable = Boolean(modelInfo?.available ?? modelInfo?.model_loaded)
   const showPredictionList = (status === 'success' || status === 'low_confidence') && best
   const showCorrection = Boolean(onCorrect && modelAvailable && (status === 'success' || status === 'low_confidence'))
@@ -161,11 +168,25 @@ export default function PredictionResult({ predictions = [], status = 'idle', er
             className="mt-3 rounded-2xl border border-[color:var(--border)] bg-[color:var(--bg-elevated)] p-4"
             onSubmit={(event) => {
               event.preventDefault()
+              if (!/^\p{Script=Han}$/u.test(correction)) return
               onCorrect(correction)
               setCorrection('')
             }}
           >
             <p className="text-xs font-bold uppercase tracking-[0.16em] text-[color:var(--text-muted)]">{k("Not correct? Choose correct kanji")}</p>
+            <label className="mt-3 block text-sm">
+              {t('kanjiCorrection.lookup')}
+              <input className="input mt-1 w-full" value={lookup} onChange={event => setLookup(event.target.value.slice(0, 60))} />
+            </label>
+            {lookup && <div className="mt-2 flex flex-wrap gap-2" aria-live="polite">
+              {candidates.isLoading && <Loader2 className="h-4 w-4 animate-spin" />}
+              {candidates.isError && <p className="text-sm">{t('kanjiCorrection.lookupFailed')}</p>}
+              {candidates.isSuccess && !candidates.data?.length && <p className="text-sm">{t('kanjiCorrection.noMatches')}</p>}
+              {candidates.data?.map(item => <button key={item.kanji} type="button" className="btn btn-outline btn-sm"
+                aria-pressed={correction === item.kanji} onClick={() => setCorrection(item.kanji)}>
+                <span lang="ja">{item.kanji}</span> {item.meaning_vi || item.meaning_en || item.meaning}
+              </button>)}
+            </div>}
             <div className="mt-3 flex gap-2">
               <input
                 value={correction}
@@ -173,7 +194,7 @@ export default function PredictionResult({ predictions = [], status = 'idle', er
                 className="h-11 w-16 rounded-xl border border-[color:var(--border)] bg-[color:var(--card)] text-center font-japanese text-2xl font-bold text-[color:var(--text)] outline-none focus:ring-4 focus:ring-[color:var(--primary)]"
                 aria-label={k("Correct kanji")}
               />
-              <button type="submit" disabled={!correction} className="btn btn-outline rounded-xl border-[color:var(--border)] px-4 text-[color:var(--primary)] disabled:opacity-50">{k("Save correction")}</button>
+              <button type="submit" disabled={!/^\p{Script=Han}$/u.test(correction)} className="btn btn-outline rounded-xl border-[color:var(--border)] px-4 text-[color:var(--primary)] disabled:opacity-50">{k("Save correction")}</button>
             </div>
             {correctionStatus && <p className="mt-2 text-xs font-semibold text-[color:var(--primary)]">{k(toReadableText(correctionStatus))}</p>}
             {modelInfo?.supported_jlpt?.length > 0 && (

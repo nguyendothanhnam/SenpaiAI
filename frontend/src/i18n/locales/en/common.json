@@ -1,4 +1,5 @@
 {
+  "kanjiCorrection": {"lookup":"Find a character by meaning or reading","lookupFailed":"Could not load the dictionary.","noMatches":"No matching characters."},
   "dictionaryData": {
     "creditsTitle": "Vocabulary data sources",
     "credits": "Contains OpenJLPT data (CC BY-SA 4.0), using Jonathan Waller's lists, JMdict/KANJIDIC2 (EDRDG) and Tatoeba examples (CC BY 2.0 FR).",
@@ -2063,6 +2064,7 @@
     "startQuick": "Start quick check"
   },
   "videoLesson": {
+    "noTranscript": "This lesson has no SenpaiAI transcript yet. You can still play the video and turn on YouTube captions if available.",
     "create": "Create a video listening lesson",
     "rights": "Use videos that allow embedding and subtitles you have permission to use. YouTube supplies the player; the owner may restrict playback.",
     "url": "Public YouTube URL",
