@@ -330,13 +330,24 @@ async def evaluate_turn_with_ai(
     question_ja = question.get("message_ja", "")
     answer_text = re.sub(r"[\W_]+", "", user_text).casefold()
     question_text = re.sub(r"[\W_]+", "", question_ja).casefold()
-    if answer_text and answer_text == question_text:
+    introduction_only = re.fullmatch(
+        r"(?:はじめまして[。！!]?\s*)?(?:私|わたし|わたくし|僕)(?:の名前)?は"
+        r"(?:[ァ-ヶー・]{1,18}|[A-Za-z][A-Za-z '-]{0,23}|[一-龯]{1,4})"
+        r"(?:です|と申します)[。！？!?]?(?:\s*よろしくお願いいたします[。！？!?]?)?",
+        user_text.strip(),
+    )
+    asks_introduction = re.search(r"自己紹介|お名前|名前を|何とお呼び", question_ja)
+    repeated = bool(answer_text and answer_text == question_text)
+    if repeated or (question_ja and introduction_only and not asks_introduction):
         return {
             **dict.fromkeys(score_keys, 0),
             "score_cap": 0,
             "corrected_sentence": None,
             "evidence": user_text.strip(),
-            "advice_vi": "Bạn đã lặp lại câu hỏi. Hãy trả lời bằng nội dung của mình.",
+            "advice_vi": (
+                "Bạn đã lặp lại câu hỏi. Hãy trả lời bằng nội dung của mình." if repeated else
+                "Bạn mới giới thiệu tên. Hãy trả lời trực tiếp câu hỏi và nêu một ví dụ cụ thể từ kinh nghiệm của bạn."
+            ),
             "npc_reaction": "thinking",
         }
 

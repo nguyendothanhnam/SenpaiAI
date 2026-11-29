@@ -6,6 +6,19 @@ import pytest
 from app.services import internship_service as interview
 
 
+def test_name_only_does_not_score_for_a_work_habits_question(monkeypatch):
+    async def unexpected(*args, **kwargs):
+        pytest.fail("Name-only reply should not call the model")
+
+    monkeypatch.setattr(interview.japanese_service, "voice_completion", unexpected)
+    result = asyncio.run(interview.evaluate_turn_with_ai(
+        "Manufacturing",
+        {"message_ja": "製造現場では5Sが基本だが、日常生活で実践していることはあるか？"},
+        "私はナムです",
+    ))
+    assert result["score_cap"] == result["manner_score"] == 0
+
+
 @pytest.mark.parametrize(("coverage", "cap"), [("off_topic", 25), ("partial", 69), ("full", 100)])
 def test_interview_caps_content_scores_by_coverage(monkeypatch, coverage, cap):
     model_calls = []

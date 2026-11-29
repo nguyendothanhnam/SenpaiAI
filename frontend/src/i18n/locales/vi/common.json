@@ -1,4 +1,5 @@
 {
+  "kanjiCorrection": {"lookup":"Tìm chữ bằng nghĩa hoặc cách đọc","lookupFailed":"Chưa tải được từ điển.","noMatches":"Không tìm thấy chữ phù hợp."},
   "dictionaryData": {
     "creditsTitle": "Nguồn dữ liệu từ vựng",
     "credits": "Có dữ liệu OpenJLPT (CC BY-SA 4.0), sử dụng danh sách Jonathan Waller, JMdict/KANJIDIC2 (EDRDG) và ví dụ Tatoeba (CC BY 2.0 FR).",
@@ -2063,6 +2064,7 @@
     "startQuick": "Bắt đầu kiểm tra nhanh"
   },
   "videoLesson": {
+    "noTranscript": "Video này chưa có bản chép lời trong SenpaiAI. Bạn vẫn có thể xem video và bật phụ đề trên YouTube nếu có.",
     "create": "Tạo bài nghe từ video",
     "rights": "Chỉ sử dụng video cho phép nhúng và phụ đề bạn có quyền sử dụng. Trình phát do YouTube cung cấp; video có thể không phát được nếu chủ sở hữu hạn chế.",
     "url": "Đường dẫn YouTube công khai",

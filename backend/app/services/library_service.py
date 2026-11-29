@@ -312,7 +312,7 @@ class LibraryService:
                 reader = pypdf.PdfReader(io.BytesIO(file_bytes))
                 extracted_pages = []
                 for page in reader.pages:
-                    page_text = page.extract_text() or ""
+                    page_text = page.extract_text(extraction_mode="layout") or page.extract_text() or ""
                     if page_text.strip():
                         extracted_pages.append(page_text.strip())
                 content = "\n\n".join(extracted_pages)
@@ -321,11 +321,8 @@ class LibraryService:
                     if meta_title:
                         title = meta_title
             except Exception as exc:
-                logger.warning(f"Failed to parse PDF {filename}: {exc}")
-                raise HTTPException(
-                    status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
-                    detail=f"Không thể đọc file PDF: {str(exc)}",
-                )
+                logger.warning("Failed to parse library PDF (%s)", type(exc).__name__)
+                error("library_pdf_invalid")
 
         elif suffix in [".docx", ".doc"]:
             try:

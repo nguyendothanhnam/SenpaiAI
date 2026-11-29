@@ -30,6 +30,7 @@ export default function Login() {
   const [showConfirmPassword, setShowConfirmPassword] = useState(false)
   const [isLoading, setIsLoading] = useState(false)
   const [loginError, setLoginError] = useState<unknown>(null)
+  const [sessionExpired, setSessionExpired] = useState(() => sessionStorage.getItem('senpai-session-expired') === '1')
   const { login, register } = useAuth()
 
   const loginForm = useForm<LoginFormData>()
@@ -43,6 +44,8 @@ export default function Login() {
     setIsLoading(true)
     try {
       await login(data.email, data.password)
+      sessionStorage.removeItem('senpai-session-expired')
+      setSessionExpired(false)
       toast.success(t('welcome'))
       navigate('/chat')
     } catch (error: any) {
@@ -123,6 +126,11 @@ export default function Login() {
                 {Boolean(loginError) && (
                   <p role="alert" className="rounded-xl border border-[color:var(--border)] bg-[color:var(--bg-elevated)] p-3 text-sm text-[color:var(--text)]">
                     {getErrorMessage(loginError)}
+                  </p>
+                )}
+                {sessionExpired && !loginError && (
+                  <p role="status" className="rounded-xl bg-[color:var(--accent)] p-3 text-sm">
+                    {t('errors:unauthorized')}
                   </p>
                 )}
                 <div>

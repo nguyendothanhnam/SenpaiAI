@@ -53,6 +53,7 @@
     "library_file_too_large": "The file exceeds 10 MB.",
     "library_content_too_long": "Content exceeds 50,000 characters. Split the document.",
     "library_word_invalid": "Could not read the Word file. Save it as DOCX.",
+    "library_pdf_invalid": "Could not read the PDF. Check that it opens and is not password protected.",
     "library_pdf_scanned": "The PDF has no text layer. Use a searchable PDF or run OCR first.",
     "library_file_empty": "The file contains no readable text."
   },

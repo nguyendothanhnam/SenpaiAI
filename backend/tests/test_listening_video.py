@@ -88,6 +88,21 @@ def test_create_private_lesson_and_server_exercises(ctx, monkeypatch):
     assert client.get(f'/listening/lessons/{key}').status_code==404
 
 
+def test_create_video_lesson_with_url_only(ctx):
+    client, _, _ = ctx
+    url = 'https://youtu.be/abcdefghijk'
+    parsed = client.post('/listening/video/parse', json={'url': url})
+    assert parsed.status_code == 200
+    assert parsed.json()['segments'] == []
+    created = client.post('/listening/video/lessons', json={
+        'url': url, 'title': 'Video lesson', 'topic': 'Practice', 'jlpt_level': 'N5',
+    })
+    assert created.status_code == 201
+    lesson = client.get(f"/listening/lessons/{created.json()['id']}").json()
+    assert lesson['video_id'] == 'abcdefghijk'
+    assert lesson['segments'] == []
+
+
 def test_migration_idempotent_and_safe_downgrade():
     spec=importlib.util.spec_from_file_location('migration_video',Path(__file__).parents[1]/'alembic/versions/0028_listening_video.py')
     module=importlib.util.module_from_spec(spec);spec.loader.exec_module(module)

@@ -53,6 +53,7 @@
     "library_file_too_large": "Tệp vượt quá 10 MB.",
     "library_content_too_long": "Nội dung vượt quá 50.000 ký tự. Hãy chia nhỏ tài liệu.",
     "library_word_invalid": "Không đọc được tệp Word. Hãy lưu lại ở định dạng DOCX.",
+    "library_pdf_invalid": "Không thể đọc PDF. Hãy kiểm tra tệp có mở được và không bị khóa bằng mật khẩu.",
     "library_pdf_scanned": "PDF không có lớp chữ; hãy dùng bản có chữ hoặc OCR trước.",
     "library_file_empty": "Tệp không có văn bản có thể đọc."
   },
