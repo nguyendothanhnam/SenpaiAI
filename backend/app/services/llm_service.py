@@ -154,7 +154,7 @@ class JapaneseLearningService:
                 return await asyncio.to_thread(
                     self.service._call_ollama, prompt, system_prompt,
                     temperature=0, num_predict=output_tokens, max_retries=0,
-                    response_format=response_schema, keep_alive="15m",
+                    response_format="json", keep_alive="15m",
                 )
             return await asyncio.to_thread(self.service._call_ollama, prompt, system_prompt)
         messages = [SystemMessage(content=system_prompt), HumanMessage(content=prompt)]

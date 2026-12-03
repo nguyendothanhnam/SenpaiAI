@@ -64,7 +64,8 @@ class OllamaJapaneseLearningService:
         """Call Ollama API directly with fast execution options."""
         if CHAT_CALL.get():
             return measured_generation(self,prompt,system_prompt,num_predict,temperature)
-        if not isinstance(response_format, dict) and not self.check_ollama_connection():
+        is_structured_json = isinstance(response_format, dict) or response_format == "json"
+        if not is_structured_json and not self.check_ollama_connection():
             raise Exception("Ollama is not running. Please start Ollama service.")
 
         last_error = None
@@ -82,8 +83,8 @@ class OllamaJapaneseLearningService:
                     "num_thread": 6,
                     "repeat_penalty": 1.12,
                 }
-                if isinstance(response_format, dict):
-                    with httpx.Client(timeout=90) as client:
+                if is_structured_json:
+                    with httpx.Client(timeout=60) as client:
                         structured = client.post(f"{self.base_url.rstrip('/')}/api/chat", json={
                             'model': self.model, 'messages': messages, 'stream': False,
                             'format': response_format,
@@ -104,7 +105,7 @@ class OllamaJapaneseLearningService:
                 return response['message']['content']
             except Exception as e:
                 last_error = e
-                if isinstance(response_format, dict):
+                if is_structured_json:
                     # Do not silently drop schema constraints through the old
                     # SDK's generate fallback. The caller can show grounded
                     # partial analysis if the server is unavailable.
