@@ -2,7 +2,7 @@ from datetime import datetime, timezone
 from typing import Literal
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, joinedload
 from ..core.auth import get_current_active_user
 from ..core.database import get_db
 from ..models.database import GrammarLesson, GrammarLessonProgress, GrammarQuestion, User
@@ -16,7 +16,9 @@ Level = Literal['N5', 'N4', 'N3', 'N2', 'N1']
 def lesson_data(row, progress):
     return {'id': row.id, 'grammar_rule_id': row.grammar_rule_id, 'pattern': row.grammar_rule.japanese_pattern,
             'title': row.grammar_rule.rule_name, 'jlpt_level': row.jlpt_level, 'sort_order': row.sort_order,
-            'status': progress.status if progress else 'not_started'}
+            'status': progress.status if progress else 'not_started',
+            'formation': row.formation, 'meaning': row.meaning,
+            'example': (row.examples or [None])[0]}
 
 
 @router.get('')
@@ -24,7 +26,7 @@ def list_lessons(level: Level, status: Literal['not_started','studied','mastered
                  user: User = Depends(get_current_active_user), db: Session = Depends(get_db)):
     rows = db.query(GrammarLesson, GrammarLessonProgress).outerjoin(GrammarLessonProgress,
         (GrammarLessonProgress.lesson_id == GrammarLesson.id) & (GrammarLessonProgress.user_id == user.id)).filter(
-        GrammarLesson.jlpt_level == level).order_by(GrammarLesson.sort_order, GrammarLesson.id).all()
+        GrammarLesson.jlpt_level == level).options(joinedload(GrammarLesson.grammar_rule)).order_by(GrammarLesson.sort_order, GrammarLesson.id).all()
     items = [lesson_data(lesson, progress) for lesson, progress in rows]
     return {'items': [item for item in items if status is None or item['status'] == status]}
 
@@ -56,7 +58,7 @@ def detail(lesson_id: int, user: User = Depends(get_current_active_user), db: Se
 
 
 class ProgressRequest(BaseModel):
-    status: Literal['studied', 'mastered'] = 'studied'
+    status: Literal['not_started', 'studied', 'mastered'] = 'studied'
 
 
 @router.put('/{lesson_id}/progress')
@@ -64,10 +66,14 @@ def mark(lesson_id: int, body: ProgressRequest, user: User = Depends(get_current
     if not db.get(GrammarLesson, lesson_id): raise HTTPException(404, 'grammar_lesson_not_found')
     db.query(User.id).filter(User.id == user.id).with_for_update().one()
     row = db.get(GrammarLessonProgress, (user.id, lesson_id))
-    if row is None:
+    if body.status == 'not_started':
+        if row is not None:
+            db.delete(row)
+    elif row is None:
         row = GrammarLessonProgress(user_id=user.id, lesson_id=lesson_id, status=body.status); db.add(row)
-    elif row.status != 'mastered' or body.status == 'mastered':
+        row.updated_at = datetime.now(timezone.utc)
+    else:
         row.status = body.status
-    row.updated_at = datetime.now(timezone.utc)
+        row.updated_at = datetime.now(timezone.utc)
     db.commit()
-    return {'lesson_id': lesson_id, 'status': row.status}
+    return {'lesson_id': lesson_id, 'status': body.status}

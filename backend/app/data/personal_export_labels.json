@@ -37,7 +37,10 @@
     "listening_lessons": "Bài nghe tự tạo",
     "grammar_questions": "Câu ngữ pháp tự tạo",
     "documents": "Tài liệu cá nhân",
-    "grammar_lesson_progress": "Tiến độ bài học ngữ pháp"
+    "grammar_lesson_progress": "Tiến độ bài học ngữ pháp",
+    "grammar_generated_sets": "Bộ bài AI cá nhân",
+    "grammar_translation_reports": "Báo cáo bản dịch ngữ pháp",
+    "minigame_reward_rounds": "Lượt chơi và thưởng xu minigame"
   },
   "columns": {
     "id": "Mã bản ghi",
@@ -246,7 +249,15 @@
     "content": "Nội dung tài liệu",
     "document_type": "Loại tài liệu",
     "tags": "Nhãn tài liệu (JSON)",
-    "source_url": "URL nguồn hoặc tên tệp đã tải lên"
+    "source_url": "URL nguồn hoặc tên tệp đã tải lên",
+    "question_ids": "Mã câu hỏi",
+    "question_types": "Dạng câu hỏi",
+    "report": "Kết quả sinh câu",
+    "last_session_id": "Phiên luyện gần nhất",
+    "text": "Câu gốc",
+    "finished_at": "Thời điểm kết thúc",
+    "client_id": "Mã lượt chơi trên thiết bị",
+    "coins": "Xu thưởng"
   },
   "vi": {
     "title": "Báo cáo học tập SenpaiAI",
@@ -316,6 +327,9 @@
     "listening_lessons": "Listening lessons",
     "grammar_questions": "Grammar questions",
     "documents": "Personal documents",
-    "grammar_lesson_progress": "Grammar lesson progress"
+    "grammar_lesson_progress": "Grammar lesson progress",
+    "grammar_generated_sets": "Personal AI question sets",
+    "grammar_translation_reports": "Grammar translation reports",
+    "minigame_reward_rounds": "Minigame rounds and coin rewards"
   }
 }

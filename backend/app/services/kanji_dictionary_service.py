@@ -29,12 +29,22 @@ class KanjiDictionaryService:
         search: str | None = None,
         limit: int = 50,
         offset: int = 0,
+        search_mode: str = 'all',
+        stroke_count: int | None = None,
+        component: str | None = None,
     ) -> tuple[list[dict[str, Any]], int]:
         entries = self._load_entries()
         filtered = self._filter_jlpt(entries, jlpt)
         if search:
+            from .kanji_lookup import matches
             query = search.casefold().strip()
-            filtered = [entry for entry in filtered if self._matches(entry, query)]
+            filtered = [entry for entry in filtered if matches(entry,query,search_mode)]
+        if stroke_count is not None:
+            filtered=[entry for entry in filtered if entry.get('stroke_count')==stroke_count]
+        if component:
+            from .kanji_lookup import components
+            groups=components()
+            filtered=[entry for entry in filtered if component in groups.get(entry['kanji'],set())]
 
         total = len(filtered)
         return filtered[offset : offset + limit], total

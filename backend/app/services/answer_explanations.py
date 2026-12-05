@@ -1,5 +1,7 @@
 """Post-answer explanations based on persisted exercise and dictionary data."""
-from ..models.database import GrammarQuestion, Vocabulary
+from ..models.database import GrammarQuestion, GrammarLesson, Vocabulary
+from sqlalchemy.orm import object_session
+from urllib.parse import urlencode
 from .kanji_dictionary_service import kanji_dictionary_service
 
 
@@ -13,14 +15,14 @@ def explain_daily(db, item, answer, correct):
         if question and question.grammar_rule:
             rule = question.grammar_rule
             result['grammar_rule'] = {'name': rule.rule_name, 'pattern': rule.japanese_pattern, 'usage': rule.usage_notes}
-            result['link'] = '/grammar'
+            result['link'] = grammar_lesson_link(db, rule.id)
     if item.item_type == 'kanji':
         entry = kanji_dictionary_service.get_entry(str(item.source_id))
         if entry:
             result['kanji'] = {'character': entry.get('kanji'), 'meaning': entry.get('meaning_vi') or entry.get('meaning'),
                                'onyomi': entry.get('onyomi') or [], 'kunyomi': entry.get('kunyomi') or []}
             result['examples'] = entry.get('examples') or []
-            result['link'] = '/kanji?mode=study'
+            result['link'] = '/kanji?' + urlencode({'mode': 'study', 'search': str(item.source_id), 'level': entry.get('jlpt') or (item.payload or {}).get('level', 'N5')})
         if not correct and isinstance(answer, str):
             entries, _ = kanji_dictionary_service.list_entries(jlpt=(item.payload or {}).get('level'), limit=10000)
             matches = [e for e in entries if e.get('kanji') != str(item.source_id) and
@@ -38,9 +40,17 @@ def explain_daily(db, item, answer, correct):
     return result
 
 
-def explain_grammar(question, answer, correct):
+def grammar_lesson_link(db, rule_id):
+    if db is None or not rule_id:
+        return None
+    lesson = db.query(GrammarLesson.id).filter_by(grammar_rule_id=rule_id).first()
+    return f'/grammar/lessons/{lesson.id}' if lesson else None
+
+
+def explain_grammar(question, answer, correct, db=None):
     rule = question.grammar_rule
+    db = db or (object_session(question) if hasattr(question,'_sa_instance_state') else None)
     return {'correct_answer': question.correct_answer, 'reason': question.explanation_vi or None,
             'wrong_choice': None, 'examples': question.examples or [], 'source': 'stored' if question.explanation_vi else 'unavailable',
             'grammar_rule': {'name': rule.rule_name, 'pattern': rule.japanese_pattern, 'usage': rule.usage_notes} if rule else None,
-            'link': '/grammar'}
+            'link': grammar_lesson_link(db, rule.id) if rule and db is not None else None}

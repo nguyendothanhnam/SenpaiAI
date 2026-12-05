@@ -1,6 +1,11 @@
-import type { DocumentPayload, DocumentType, LibraryDocument, LibraryPage } from '../../api/types'
+import type { DocumentPayload, DocumentType, LibraryDocument, LibraryPage, LibraryFilters } from '../../api/types'
 
-export const DOCUMENT_TYPES: DocumentType[] = ['vocabulary', 'grammar', 'lesson', 'culture', 'example']
+export function libraryRequestParams(filters: LibraryFilters, offset: number, limit: number) {
+  return { document_type: filters.document_type || undefined, jlpt_level: filters.jlpt_level || undefined,
+    scope: filters.scope, tag: filters.tag?.trim() || undefined, sort: filters.sort, mode: filters.mode, limit, offset }
+}
+
+export const DOCUMENT_TYPES: DocumentType[] = ['vocabulary', 'kanji', 'conversation', 'grammar', 'lesson', 'culture', 'example']
 export const JLPT_LEVELS = ['N5', 'N4', 'N3', 'N2', 'N1']
 export interface DocumentForm { title: string; content: string; document_type: string; jlpt_level: string; tags: string; source_url: string }
 export const emptyDocument: DocumentForm = { title: '', content: '', document_type: 'grammar', jlpt_level: '', tags: '', source_url: '' }
@@ -9,6 +14,8 @@ export function safeHttpUrl(value: string) {
 }
 export function validateDocument(form: DocumentForm) {
   const errors: Partial<Record<keyof DocumentForm, string>> = {}
+  const tags = form.tags.split(',').map(tag => tag.trim()).filter(Boolean)
+  if (tags.length > 10 || tags.some(tag => tag.length > 40)) errors.tags = 'common:library.workspace.tagLimits'
   if (!form.title.trim()) errors.title = 'common:library.validation.titleRequired'
   if (!DOCUMENT_TYPES.includes(form.document_type as DocumentType)) errors.document_type = 'common:library.validation.typeRequired'
   if (!form.content.trim()) errors.content = 'common:library.validation.contentRequired'

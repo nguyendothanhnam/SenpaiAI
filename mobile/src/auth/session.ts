@@ -6,6 +6,7 @@ export interface SessionSnapshot {
   status: 'loading' | 'anonymous' | 'authenticated' | 'offline' | 'storage-error'
   user: User | null
   expired: boolean
+  renewalWarning?: boolean
   placementInvite?: boolean
 }
 
@@ -14,6 +15,9 @@ export class Session {
   private listeners = new Set<() => void>()
   private generation = 0
   private inviteAfterRegistration = false
+
+  warnRenewal = () => this.emit({ ...this.snapshot, renewalWarning: true })
+  renewed = () => this.emit({ ...this.snapshot, renewalWarning: false })
 
   dismissPlacementInvite = () => this.emit({ ...this.snapshot, placementInvite: false })
 
@@ -52,10 +56,10 @@ export class Session {
 
   login = async (email: string, password: string) => {
     const generation = ++this.generation
-    const { data } = await this.api.post<{ access_token: string }>('/auth/login', { email, password })
+    const { data } = await this.api.post<{ access_token: string; refresh_token?: string }>('/auth/login', { email, password })
     if (generation !== this.generation) return
     if (!data.access_token) throw new Error('Invalid authentication response')
-    try { await this.storage.set(data.access_token) } catch (error) {
+    try { await this.storage.setRefresh?.(data.refresh_token ?? null); await this.storage.set(data.access_token) } catch (error) {
       if (generation === this.generation) this.emit({ status: 'storage-error', user: null, expired: false })
       throw error
     }
@@ -65,7 +69,9 @@ export class Session {
       const response = await this.api.get<User>('/auth/me')
       if (generation === this.generation) { this.emit({ status: 'authenticated', user: response.data, expired: false, placementInvite: this.inviteAfterRegistration }); this.inviteAfterRegistration = false }
     } catch (error) {
-      if (generation === this.generation) this.emit({ status: 'offline', user: null, expired: false })
+      if (generation === this.generation) this.emit(this.snapshot.user && this.snapshot.expired
+        ? { ...this.snapshot, renewalWarning: true }
+        : { status: 'offline', user: null, expired: false })
       throw error
     }
   }
@@ -81,6 +87,8 @@ export class Session {
     this.inviteAfterRegistration = false
     ++this.generation
     try {
+      const refresh = await this.storage.getRefresh?.()
+      if (refresh) void this.api.post('/auth/logout', { refresh_token: refresh }).catch(() => undefined)
       await this.storage.remove()
       await this.clearPrivateData()
       this.emit({ status: 'anonymous', user: null, expired: false })
@@ -95,9 +103,12 @@ export class Session {
     this.inviteAfterRegistration = false
     ++this.generation
     try {
+      const refresh = await this.storage.getRefresh?.()
+      if (refresh) void this.api.post('/auth/logout', { refresh_token: refresh }).catch(() => undefined)
       await this.storage.remove()
       await this.clearPrivateData()
-      this.emit({ status: 'anonymous', user: null, expired: true })
+      // Keep the screen mounted under a blocking reauthentication modal.
+      this.emit({ status: this.snapshot.user ? 'authenticated' : 'anonymous', user: this.snapshot.user, expired: true })
     } catch {
       this.emit({ status: 'storage-error', user: null, expired: true })
     }

@@ -10,6 +10,7 @@ import DailyQuestion from '../components/daily/DailyQuestion'
 import { getErrorMessage } from '../utils/getErrorMessage'
 import { useTranslation } from 'react-i18next'
 import i18n from '../i18n'
+import PracticeReport from '../components/grammar/PracticeReport'
 import ExerciseSelectionNotice from '../components/ExerciseSelectionNotice'
 
 type Screen = 'overview' | 'doing' | 'complete'
@@ -61,6 +62,7 @@ function useServerMidnightCountdown(serverDate?: string, serverNowMs?: number, f
 
 export default function DailyChallenge() {
   const { t } = useTranslation('common')
+  const failedSelection=(error: any)=>error?.response?.data?.detail?.selection_report
   const { t: tDailyStatus } = useTranslation('dailyStatus')
   const { user } = useAuth()
   const queryClient = useQueryClient()
@@ -145,11 +147,12 @@ export default function DailyChallenge() {
 
   if (isError && !task) {
     const code = (error as any)?.response?.data?.detail?.code
-    return <section className={`${panel} mx-auto max-w-3xl text-center`}><HelpCircle className="mx-auto h-10 w-10 text-[color:var(--primary)]" /><h1 className="mt-3 text-2xl font-bold text-[color:var(--text)]">{code === 'not_enough_content' ? t('daily.notEnoughContent') : t('daily.loadError')}</h1><p className="mt-2 text-[color:var(--text-muted)]">{messageFor(error)}</p><button onClick={() => void refetch()} className={`${actionButton} mt-5`}><RotateCw className="h-4 w-4" />{t('shared.retry')}</button></section>
+    return <section className={`${panel} mx-auto max-w-3xl text-center`}><HelpCircle className="mx-auto h-10 w-10 text-[color:var(--primary)]" /><h1 className="mt-3 text-2xl font-bold text-[color:var(--text)]">{code === 'not_enough_content' ? t('daily.notEnoughContent') : t('daily.loadError')}</h1><p className="mt-2 text-[color:var(--text-muted)]">{messageFor(error)}</p><PracticeReport selection={failedSelection(error)}/><button onClick={() => void refetch()} className={`${actionButton} mt-5`}><RotateCw className="h-4 w-4" />{t('shared.retry')}</button></section>
   }
   if (!task) return null
 
   if (screen === 'doing' && activeItem) return <div className="space-y-5">
+    <PracticeReport selection={task?.selection_report || failedSelection(error)}/>
     <ExerciseSelectionNotice selections={task?.items.map(item => item.payload?.selection) || []} />
     {hasMixedLevels && !task?.items.some(item => item.payload?.selection?.fallback) && <p className={`${panel} mx-auto max-w-3xl !py-3 text-sm text-[color:var(--text-muted)]`}>{tDailyStatus('mixedLevels', { level: user?.current_jlpt_level })}</p>}
     <button type="button" onClick={() => setScreen('overview')} className="inline-flex items-center gap-2 text-sm font-semibold text-[color:var(--text-muted)] hover:text-[color:var(--primary)]"><ArrowLeft className="h-4 w-4" />{t('daily.overview')}</button>
@@ -189,6 +192,7 @@ export default function DailyChallenge() {
       <div><p className="text-sm font-semibold text-[color:var(--primary)]">{t('daily.practiceEveryDay')}</p><h1 className="mt-1 text-3xl font-extrabold text-[color:var(--text)]">{t('daily.title')}</h1><p className="mt-2 flex items-center gap-2 text-[color:var(--text-muted)]"><CalendarDays className="h-4 w-4" />{formatDate(task.date, { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })} · {t('daily.serverDate')}</p></div>
       <div className="inline-flex items-center gap-2 rounded-2xl bg-[color:var(--accent)] px-4 py-3 font-bold text-[color:var(--primary)]"><Flame className="h-5 w-5" />{t('daily.streak', { count: task.reward?.streak ?? rewards?.current_streak ?? 0 })}</div>
     </header>
+    <PracticeReport selection={task?.selection_report || failedSelection(error)}/>
     <ExerciseSelectionNotice selections={task?.items.map(item => item.payload?.selection) || []} />
     {hasMixedLevels && !task?.items.some(item => item.payload?.selection?.fallback) && <p className={`${panel} !py-3 text-sm text-[color:var(--text-muted)]`}>{tDailyStatus('mixedLevels', { level: user?.current_jlpt_level })}</p>}
     <section className={`${panel} grid gap-6 md:grid-cols-[1fr_auto] md:items-center`}>

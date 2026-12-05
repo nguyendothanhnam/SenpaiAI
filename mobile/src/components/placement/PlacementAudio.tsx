@@ -3,7 +3,7 @@ import { AppState, View } from 'react-native'
 import { useAudioPlayer, useAudioPlayerStatus, setAudioModeAsync } from 'expo-audio'
 import * as FileSystem from 'expo-file-system/legacy'
 import { useTranslation } from 'react-i18next'
-import { session } from '../../api/services'
+import { api, session } from '../../api/services'
 import { secureToken } from '../../storage/secureToken'
 import { apiConfiguration } from '../../config/env'
 import { placementMediaPath, type PlacementQuestion } from '../../features/placement/model'
@@ -39,16 +39,17 @@ function Clip({ uri, question, disabled }: { uri: string; question: PlacementQue
   return <View style={{ gap: 8 }}><Button secondary title={t(status.playing ? 'placement.pauseAudio' : 'placement.playAudio')} disabled={disabled || !status.isLoaded} onPress={() => void play()} />{(error || status.error) && <AppText accessibilityRole="alert">{t('placement.audioError')}</AppText>}</View>
 }
 
-export function PlacementAudio({ attemptId, question, disabled }: { attemptId: number; question: PlacementQuestion; disabled: boolean }) {
+export function PlacementAudio({ attemptId, question, disabled, audioPath }: { attemptId: number; question: PlacementQuestion; disabled: boolean; audioPath?:string }) {
   const { t, i18n } = useTranslation('placement'), { t: mobile } = useTranslation('mobile')
   const [uri, setUri] = useState(''), [error, setError] = useState<unknown>(), [retry, setRetry] = useState(0)
-  const path = placementMediaPath(attemptId, question)
+  const path = audioPath || placementMediaPath(attemptId, question)
   useEffect(() => {
     let alive = true, local = '', download: FileSystem.DownloadResumable | undefined
     let timeout: ReturnType<typeof setTimeout> | undefined
     setUri(''); setError(undefined)
     void (async () => {
       try {
+        if (audioPath) await api.get('/auth/me')
         const token = await secureToken.get(), owner = session.getSnapshot().user?.id
         if (!alive) return
         if (!path || !token || !owner || !FileSystem.cacheDirectory) throw new Error('media unavailable')
@@ -63,7 +64,7 @@ export function PlacementAudio({ attemptId, question, disabled }: { attemptId: n
       finally { clearTimeout(timeout); if (!alive && local) void FileSystem.deleteAsync(local, { idempotent: true }).catch(() => undefined) }
     })()
     return () => { alive = false; clearTimeout(timeout); void download?.cancelAsync().catch(() => undefined); if (local) void FileSystem.deleteAsync(local, { idempotent: true }).catch(() => undefined) }
-  }, [path, attemptId, retry])
+  }, [path, attemptId, retry, audioPath])
   if (error) return <ErrorNotice message={getErrorMessage(error, i18n)} retry={() => setRetry(value => value + 1)} />
   if (!uri) return <AppText>{t('loadingAudio')}</AppText>
   return <View style={{ gap: 8 }}><Clip uri={uri} question={question} disabled={disabled} /><Button secondary title={mobile('placement.reloadAudio')} disabled={disabled} onPress={() => setRetry(value => value + 1)} /></View>

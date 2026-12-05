@@ -61,13 +61,16 @@ def test_api_isolates_progress_and_does_not_leak_answers(ctx):
     db.commit()
     result = client.get('/grammar-lessons',params={'level':'N5'}).json()['items']
     assert result[0]['status'] == 'not_started'
+    assert result[0]['meaning'] == sample(rule)['meaning']
+    assert result[0]['formation'] == sample(rule)['formation']
+    assert result[0]['example']['ja'] == sample(rule)['examples'][0]['ja']
     lesson_id = result[0]['id']
     detail = client.get(f'/grammar-lessons/{lesson_id}')
     assert detail.status_code == 200 and len(detail.json()['quick_questions']) == 1
     assert 'correct_answer' not in detail.text and 'secret' not in detail.text
     assert client.get('/grammar-lessons/next?level=N5').json()['lesson']['id'] == lesson_id
     assert client.put(f'/grammar-lessons/{lesson_id}/progress',json={'status':'mastered'}).json()['status'] == 'mastered'
-    assert client.put(f'/grammar-lessons/{lesson_id}/progress',json={'status':'studied'}).json()['status'] == 'mastered'
+    assert client.put(f'/grammar-lessons/{lesson_id}/progress',json={'status':'studied'}).json()['status'] == 'studied'
     assert client.get('/grammar-lessons/next?level=N5').json()['lesson'] is None
     current[0] = 1
     assert client.get(f'/grammar-lessons/{lesson_id}').json()['status'] == 'not_started'
@@ -89,3 +92,24 @@ def test_migration_repeatable_and_downgrade_preserves_data():
             conn.exec_driver_sql("INSERT INTO grammar_lessons (source_key,grammar_rule_id,jlpt_level,sort_order,formation,meaning,usage_notes,examples,common_errors,comparisons) VALUES ('a',1,'N5',0,'a','b','','[]','[]','[]')")
             with pytest.raises(RuntimeError): module.downgrade()
     engine.dispose()
+
+
+def test_reset_is_repeatable_and_only_changes_current_user(ctx):
+    client, db, rule, current = ctx
+    import_lessons(db, [sample(rule)])
+    lesson_id = client.get('/grammar-lessons?level=N5').json()['items'][0]['id']
+    path = f'/grammar-lessons/{lesson_id}/progress'
+    assert client.put(path, json={'status':'mastered'}).json()['status'] == 'mastered'
+    current[0] = 1
+    assert client.put(path, json={'status':'studied'}).json()['status'] == 'studied'
+    current[0] = 0
+    for _ in range(2):
+        response = client.put(path, json={'status':'not_started'})
+        assert response.status_code == 200 and response.json()['status'] == 'not_started'
+    assert client.get('/grammar-lessons/next?level=N5').json()['lesson']['id'] == lesson_id
+    assert client.get('/grammar-lessons?level=N5&status=not_started').json()['items'][0]['id'] == lesson_id
+    assert db.query(GrammarLessonProgress).count() == 1
+    current[0] = 1
+    assert client.get(f'/grammar-lessons/{lesson_id}').json()['status'] == 'studied'
+    assert client.put(path, json={'status':'invalid'}).status_code == 422
+    assert client.put('/grammar-lessons/999/progress', json={'status':'not_started'}).status_code == 404

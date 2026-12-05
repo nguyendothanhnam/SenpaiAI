@@ -24,9 +24,12 @@ NOW = datetime(2026, 11, 1, 12, tzinfo=timezone.utc)
 
 
 @pytest.fixture
-def context():
+def context(monkeypatch):
+    from app.services.vector_db import chroma_service
+    monkeypatch.setattr(chroma_service,'records',{})
+    monkeypatch.setattr(chroma_service,'_save_to_disk',lambda:None)
     engine = sa.create_engine('sqlite://', connect_args={'check_same_thread': False}, poolclass=StaticPool)
-    names = ('users', 'documents', 'grammar_rules', 'grammar_questions', 'learning_sessions', 'grammar_practice_attempts',
+    names = ('auth_sessions','grammar_lesson_progress','grammar_lessons','grammar_generated_sets','users', 'documents', 'grammar_rules', 'grammar_questions', 'learning_sessions', 'grammar_practice_attempts',
         'exercise_history', 'exercise_deliveries', 'daily_tasks', 'daily_task_items', 'study_item_stats',
         'user_game_profiles', 'point_transactions', 'user_unlocked_items', 'vocabulary',
         'chat_folders', 'chat_conversations', 'chat_history', 'voice_conversations', 'listening_lessons', 'listening_attempts',

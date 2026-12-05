@@ -31,6 +31,7 @@ interface LibraryDocument {
 interface Categories {
   document_types: string[]
   jlpt_levels: string[]
+  personal_tags?: string[]
 }
 
 const fallbackTypes = ['vocabulary', 'kanji', 'grammar', 'conversation', 'lesson', 'culture', 'example']
@@ -66,6 +67,7 @@ function validateDocument(form: DocumentForm, t: ReturnType<typeof useTranslatio
   const errors: Partial<Record<keyof DocumentForm, string>> = {}
   if (!form.title.trim()) errors.title = t('library.validation.titleRequired')
   if (!form.document_type.trim()) errors.document_type = t('library.validation.typeRequired')
+  if (parseTags(form.tags).length > 10 || parseTags(form.tags).some(tag => tag.length > 40)) errors.tags = t('library.workspace.tagLimits')
   if (!form.content.trim()) errors.content = t('library.validation.contentRequired')
   if (form.source_url.trim()) {
     const raw = form.source_url.trim()
@@ -170,12 +172,14 @@ export default function DocumentFormModal({
   const [scope, setScope] = useState<'personal' | 'system'>(initial?.scope === 'system' ? 'system' : 'personal')
   const [fetchError, setFetchError] = useState('')
   const [showPromptTemplate, setShowPromptTemplate] = useState(false)
+  const [extractionMode, setExtractionMode] = useState<'full' | 'selected'>('selected')
+  const [importWarnings, setImportWarnings] = useState<string[]>([])
   const [preview, setPreview] = useState(false)
   const characters = Array.from(form.content).filter(char => /\p{L}/u.test(char))
   const japanese = characters.filter(char => /[\u3040-\u30ff\u3400-\u9fff]/u.test(char)).length
   const vietnamese = characters.filter(char => /[a-zA-ZÀ-ỹĐđ]/u.test(char)).length
   const levelHint = form.content.match(/\bN[1-5]\b/i)?.[0]?.toUpperCase()
-  const types = categories?.document_types?.length ? categories.document_types : fallbackTypes
+  const types = [...new Set([...fallbackTypes, ...(categories?.document_types || [])])]
   const levels = categories?.jlpt_levels?.length ? categories.jlpt_levels : fallbackJlpt
   const promptOutline = t(`library.promptOutlines.${form.document_type}`, { defaultValue: t('library.promptOutlines.default') })
   const promptText = t('library.promptText', {
@@ -183,9 +187,11 @@ export default function DocumentFormModal({
     level: form.jlpt_level || t('library.promptAnyLevel'),
     outline: promptOutline,
   })
-  const fetchUrlMutation = useMutation((url: string) => libraryAPI.fetchUrl(url), {
+  const fetchUrlMutation = useMutation((url: string) => libraryAPI.fetchUrl(url, form.document_type, extractionMode), {
     onSuccess: (response) => {
-      const data = response.data as { title: string; content: string; source_url: string }
+      const data = response.data as { title: string; content: string; source_url: string; warnings?: string[] }
+      setImportWarnings(data.warnings || [])
+      setPreview(true)
       setForm((current) => ({
         ...current,
         title: current.title.trim() ? current.title : data.title,
@@ -294,14 +300,14 @@ export default function DocumentFormModal({
         </header>
 
         <div className="grid min-h-0 flex-1 gap-6 overflow-y-auto p-5 sm:p-6 lg:grid-cols-[minmax(260px,.85fr)_minmax(0,1.3fr)]">
-          <fieldset disabled={saving} className="min-w-0 space-y-4">
+          <fieldset disabled={saving || fetchUrlMutation.isLoading || parsingFile} className="min-w-0 space-y-4">
             <legend className="mb-3 text-xs font-bold uppercase tracking-wider text-[color:var(--text-muted)]">{t('library.documentInformation')}</legend>
             {!initial && <label className="block space-y-1.5">
               <span className="text-sm font-semibold">{t('library.scope.label')}</span>
-              <select value={scope} onChange={event => setScope(event.target.value as 'personal' | 'system')} className="input h-11 rounded-xl">
+              {allowSystemScope && <select value={scope} onChange={event => setScope(event.target.value as 'personal' | 'system')} className="input h-11 rounded-xl">
                 <option value="personal">{t('library.badge.personal')}</option>
-                {allowSystemScope && <option value="system">{t('library.badge.system')}</option>}
-              </select>
+                <option value="system">{t('library.badge.system')}</option>
+              </select>}
               <span className="block rounded-xl bg-[color:var(--accent)] px-3 py-2 text-xs leading-5 text-[color:var(--text-muted)]">{scope === 'personal' ? t('library.privateNote') : t('library.systemScopeNote')}</span>
             </label>}
             <label className="block space-y-1.5">
@@ -318,8 +324,12 @@ export default function DocumentFormModal({
                 <select value={form.jlpt_level} onChange={event => updateField('jlpt_level', event.target.value)} className="input h-11 rounded-xl"><option value="">{t('library.noLevel')}</option>{levels.map(level => <option key={level} value={level}>{level}</option>)}</select>
               </label>
               <label className="block space-y-1.5"><span className="text-sm font-semibold">{t('library.fields.tags')}</span>
-                <input value={form.tags} onChange={event => updateField('tags', event.target.value)} placeholder={t('library.tagsPlaceholder')} className="input h-11 rounded-xl" />
+                <input value={form.tags} onChange={event => updateField('tags', event.target.value)} list="library-own-tags" placeholder={t('library.tagsPlaceholder')} className="input h-11 rounded-xl" />
               </label>
+              <datalist id="library-own-tags">{(categories?.personal_tags || []).map(tag => <option key={tag} value={tag} />)}</datalist>
+              <p className="col-span-full text-xs text-[color:var(--text-muted)]">{t('library.workspace.tagLimits')}</p>
+              {errors.tags && <p className="col-span-full" role="alert">{errors.tags}</p>}
+              <div className="col-span-full flex flex-wrap gap-2">{(categories?.personal_tags || []).filter(tag => !parseTags(form.tags).includes(tag)).slice(0, 8).map(tag => <button type="button" key={tag} className="rounded-full bg-[color:var(--accent)] px-3 py-1 text-xs text-[color:var(--text)]" onClick={() => updateField('tags', [...parseTags(form.tags), tag].join(', '))}>{tag}</button>)}</div>
             </div>
             <div className="rounded-2xl border border-[color:var(--border)] bg-[color:var(--bg-elevated)] p-4">
               <input
@@ -343,15 +353,18 @@ export default function DocumentFormModal({
                 className="btn btn-outline mt-3 min-h-10 w-full gap-2 rounded-xl px-3 text-[color:var(--primary)]"
               >
                 {parsingFile ? <Loader2 className="h-4 w-4 animate-spin" /> : <UploadCloud className="h-4 w-4" />}
-                {parsingFile ? 'Đang trích xuất văn bản...' : 'Chọn file từ máy tính'}
+                {parsingFile ? t('library.extractingFile') : t('library.chooseFile')}
               </button>
             </div>
 
             <div className="rounded-2xl border border-[color:var(--border)] bg-[color:var(--bg-elevated)] p-4">
               <label className="block space-y-1.5"><span className="flex items-center gap-2 text-sm font-semibold"><ExternalLink className="h-4 w-4 text-[color:var(--primary)]" />{t('library.fields.sourceUrl')}</span>
-                <input type="text" value={form.source_url} onChange={event => updateField('source_url', event.target.value)} placeholder="https://… hoặc tên file tài liệu" disabled={fetchUrlMutation.isLoading} aria-invalid={Boolean(errors.source_url)} className="input h-11 rounded-xl" />
+                <input type="text" value={form.source_url} onChange={event => updateField('source_url', event.target.value)} placeholder={t('library.sourcePlaceholder')} disabled={fetchUrlMutation.isLoading} aria-invalid={Boolean(errors.source_url)} className="input h-11 rounded-xl" />
               </label>
               <p className="mt-2 text-xs leading-5 text-[color:var(--text-muted)]">{t('library.urlImportHint')}</p>
+              <label className="mt-3 block text-sm"><span>{t('library.workspace.extractionLabel')}</span><select aria-label={t('library.workspace.extractionLabel')} value={extractionMode} onChange={event => setExtractionMode(event.target.value as typeof extractionMode)} className="input mt-1 w-full"><option value="selected">{t('library.workspace.extractSelected')}</option><option value="full">{t('library.workspace.extractFull')}</option></select></label>
+              <p className="mt-2 text-xs text-[color:var(--text-muted)]">{t('library.workspace.previewHint')}</p>
+              {!!importWarnings.length && <p role="status" className="text-xs">{t('library.workspace.ruleWarning')}</p>}
               <button type="button" onClick={fetchFromUrl} disabled={fetchUrlMutation.isLoading || !form.source_url.trim()} className="btn btn-outline mt-3 min-h-10 w-full gap-2 rounded-xl px-3 text-[color:var(--primary)]">{fetchUrlMutation.isLoading ? <Loader2 className="h-4 w-4 animate-spin" /> : <ExternalLink className="h-4 w-4" />}{fetchUrlMutation.isLoading ? t('library.fetching') : t('library.fetchFromUrl')}</button>
               {(errors.source_url || fetchError) && <p role="alert" className="mt-2 text-xs text-red-600">{errors.source_url || fetchError}</p>}
             </div>

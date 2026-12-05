@@ -5,13 +5,15 @@ export function uncertainAnswerError(error: unknown) {
   return !status || status >= 500 || status === 409 || status === 408
 }
 
-// This API cannot read an existing attempt. A lost response must never cause a
-// blind second POST; only a new session can clear an uncertain question.
+// A lost response never causes a blind second POST. Restore persisted results
+// from GET /sessions/:id before unlocking an uncertain question.
 export class GrammarSubmission {
   private pending = new Map<number, Promise<GrammarAnswer>>()
   private saved = new Map<number, GrammarAnswer>()
   private uncertain = new Set<number>()
   constructor(private post: (id: number, answer: unknown, time: number) => Promise<GrammarAnswer>) {}
+  read(id:number) { return this.saved.get(id) }
+  restore(answers:Record<string,GrammarAnswer>) { for (const [id,value] of Object.entries(answers)) {this.saved.set(Number(id),value);this.uncertain.delete(Number(id))} }
   submit(id: number, answer: unknown, time: number): Promise<GrammarAnswer> {
     const running = this.pending.get(id)
     if (running) return running

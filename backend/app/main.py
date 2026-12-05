@@ -5,11 +5,12 @@ from fastapi.middleware.trustedhost import TrustedHostMiddleware
 from contextlib import asynccontextmanager
 import os
 import logging
+import asyncio
 
 from .core.config import settings
 from .core.database import engine, Base, SessionLocal
 from .api import auth, chat, chat_conversations, analysis, library, game, kanji, grammar_practice, grammar_lessons, rewards, daily, reminders, notifications, push, listening, internship
-from .api import placement, learning, kanji_writing, chat_feedback, kanji_notes, minigame_learning, flashcards
+from .api import placement, learning, kanji_writing, chat_feedback, kanji_notes, minigame_learning, minigame_rewards, flashcards
 from .services.kanji_dictionary_service import kanji_dictionary_service
 from .services.reminder_scheduler import start_reminder_scheduler, stop_reminder_scheduler
 from .api import dictionary
@@ -28,7 +29,7 @@ async def lifespan(app: FastAPI):
     from .services.data_health import warn_data_state
     warn_data_state(engine, logger, settings)  # Advisory only; never migrates or seeds at application startup.
     # Placement schema evolves through Alembic, including existing attempt columns.
-    Base.metadata.create_all(bind=engine, tables=[table for table in Base.metadata.sorted_tables if not table.name.startswith(("placement_", "exercise_", "weekly_learning_", "kanji_writing_", "chat_answer_feedback", "user_kanji_notes", "minigame_learning_", "flashcard_"))])
+    Base.metadata.create_all(bind=engine, tables=[table for table in Base.metadata.sorted_tables if not table.name.startswith(("placement_", "exercise_", "weekly_learning_", "kanji_writing_", "chat_answer_feedback", "user_kanji_notes", "minigame_learning_", "minigame_reward_", "flashcard_"))])
     if settings.seed_bundled_grammar:
         from .services.bundled_grammar import sync_bundled_grammar
         with SessionLocal() as db:
@@ -40,6 +41,11 @@ async def lifespan(app: FastAPI):
                 raise
         logger.info('[Grammar lessons] bundled sources: %s', grammar_report)
     dictionary_report = kanji_dictionary_service.validate()
+    # Read-only warm-up moves dictionary/tokenizer initialization off the first analysis.
+    from .services.grammar_pipeline import lexicon, morphology,kanji_levels
+    warmups=await asyncio.gather(asyncio.to_thread(lexicon),asyncio.to_thread(morphology),asyncio.to_thread(kanji_levels),return_exceptions=True)
+    for value in warmups:
+        if isinstance(value,Exception):logger.warning('grammar_warmup_failed type=%s',type(value).__name__)
     logger.info("[Dictionary] total entries: %s", dictionary_report["total_entries"])
     logger.info("[Dictionary] valid entries: %s", dictionary_report["valid_entries"])
     logger.info("[Dictionary] missing metadata: %s", dictionary_report["missing_metadata_count"])
@@ -110,6 +116,8 @@ app.include_router(kanji_notes.router)
 app.include_router(kanji_notes.router, prefix="/api")
 app.include_router(minigame_learning.router)
 app.include_router(minigame_learning.router, prefix="/api")
+app.include_router(minigame_rewards.router)
+app.include_router(minigame_rewards.router, prefix="/api")
 app.include_router(chat_conversations.router)
 app.include_router(chat_conversations.router, prefix="/api")
 app.include_router(analysis.router)

@@ -4,15 +4,15 @@ export type Category = 'all' | 'vocabulary' | 'kanji' | 'grammar' | 'reflex' | '
 export type Tone = 'mint' | 'cream' | 'peach' | 'lavender' | 'sky' | 'rose'
 export interface HubGame {
   id: string; title: string; description: string; to: string; category: Exclude<Category, 'all'>
-  tags: Category[]; tone: Tone; icon: string; glyph: string; reward: number
+  tags: Category[]; tone: Tone; icon: string; glyph: string
   label?: 'hot' | 'new'; engine?: Game
 }
 export const CATEGORIES: Category[] = ['all', 'vocabulary', 'kanji', 'grammar', 'reflex', 'ranked']
 /** Study shortcuts and shared-engine games; only engine games need the hub level picker. */
 export const GAMES_DATA: HubGame[] = [
-  { id: 'quiz', title: 'arcade.games.quiz.name', description: 'arcade.games.quiz.description', to: '/quiz', category: 'vocabulary', tags: ['vocabulary', 'reflex'], tone: 'mint', icon: 'zap', glyph: '速', reward: 20, label: 'hot' },
-  { id: 'flashcard', title: 'arcade.games.flashcard.name', description: 'arcade.games.flashcard.description', to: '/flashcard', category: 'vocabulary', tags: ['vocabulary'], tone: 'cream', icon: 'layers', glyph: '覚', reward: 15 },
-  { id: 'shiritori', title: 'arcade.games.shiritori.name', description: 'arcade.games.shiritori.description', to: '/games/shiritori', category: 'reflex', tags: ['vocabulary', 'reflex'], tone: 'sky', icon: 'link', glyph: '繋', reward: 25, label: 'new', engine: 'shiritori' },
+  { id: 'quiz', title: 'arcade.games.quiz.name', description: 'arcade.games.quiz.description', to: '/quiz', category: 'vocabulary', tags: ['vocabulary', 'reflex'], tone: 'mint', icon: 'zap', glyph: '速', label: 'hot' },
+  { id: 'flashcard', title: 'arcade.games.flashcard.name', description: 'arcade.games.flashcard.description', to: '/flashcard', category: 'vocabulary', tags: ['vocabulary'], tone: 'cream', icon: 'layers', glyph: '覚' },
+  { id: 'shiritori', title: 'arcade.games.shiritori.name', description: 'arcade.games.shiritori.description', to: '/games/shiritori', category: 'reflex', tags: ['vocabulary', 'reflex'], tone: 'sky', icon: 'link', glyph: '繋', label: 'new', engine: 'shiritori' },
   ...([
     ['falling', 'kanji', ['kanji', 'reflex'], 'peach', 'falling', '落'],
     ['cipher', 'vocabulary', ['vocabulary'], 'lavender', 'key', '秘'],
@@ -22,7 +22,7 @@ export const GAMES_DATA: HubGame[] = [
     ['wordsearch', 'vocabulary', ['vocabulary'], 'sky', 'search', '探'],
     ['ninja', 'reflex', ['reflex', 'vocabulary'], 'lavender', 'scissors', '忍'],
     ['missing', 'kanji', ['kanji'], 'rose', 'pen', '筆'],
-  ] as [Game, HubGame['category'], Category[], Tone, string, string][]).map(([engine, category, tags, tone, icon, glyph]) => ({ id: engine, engine, category, tags, tone, icon, glyph, reward: 20, label: 'new' as const, title: `minigames.games.${engine}.name`, description: `minigames.games.${engine}.description`, to: `/games/${engine}` })),
+  ] as [Game, HubGame['category'], Category[], Tone, string, string][]).map(([engine, category, tags, tone, icon, glyph]) => ({ id: engine, engine, category, tags, tone, icon, glyph, label: 'new' as const, title: `minigames.games.${engine}.name`, description: `minigames.games.${engine}.description`, to: `/games/${engine}` })),
 ]
 export const normalizeSearch = (text: string) => text.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/g, 'd').replace(/Đ/g, 'D').toLocaleLowerCase().trim()
 export function filterGames(games: HubGame[], category: Category, search: string, translate: (key: string) => string) {

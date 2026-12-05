@@ -5,7 +5,8 @@ import { Pressable, ScrollView, StyleSheet, View } from 'react-native'
 import Ionicons from '@expo/vector-icons/Ionicons'
 import { router, useFocusEffect } from 'expo-router'
 import { useTranslation } from 'react-i18next'
-import { GAMES, LEVELS } from '@games/types'
+import { allowedLevels } from '@games/level-policy'
+import { GAMES } from '@games/types'
 import { availability } from '@games/availability'
 import type { StatStore } from '@games/stats'
 import { useAuth } from '../auth/AuthProvider'
@@ -13,14 +14,14 @@ import { gameStore } from '../features/minigames/native'
 import { AppText, Card, ErrorNotice, Screen } from '../components/ui'
 import { nativeThemes, useTheme } from '../theme/ThemeProvider'
 import { colorAlpha, gradientColors, readableText } from '../theme/nativeStyle'
+import { CoinOverview } from '../components/minigames/CoinOverview'
 
 const GAME_ICONS: Record<Game, keyof typeof Ionicons.glyphMap> = {
   falling: 'text-outline', shiritori: 'link-outline', cipher: 'key-outline',
   memory: 'grid-outline', battle: 'shield-outline', workshop: 'construct-outline',
   wordsearch: 'search-outline', ninja: 'flash-outline', missing: 'brush-outline',
 }
-const FILTERS = ['all', 'N5', 'N4', 'N3'] as const
-type Filter = typeof FILTERS[number]
+type Filter = 'all' | Level
 
 export function MiniGamesScreen() {
   const { t, i18n } = useTranslation('common'), { t: m } = useTranslation('mobile'), { user } = useAuth()
@@ -36,7 +37,9 @@ export function MiniGamesScreen() {
     return () => { alive = false }
   }, [user])
   useFocusEffect(load)
-  const catalog = useMemo(() => GAMES.map(game => ({ game, levels: LEVELS.filter(level => availability(game, level).enabled) })), [])
+  const currentLevel = user?.current_jlpt_level
+  const allowed = allowedLevels(currentLevel)
+  const catalog = useMemo(() => GAMES.map(game => ({ game, levels: allowedLevels(currentLevel).filter(level => availability(game, level).enabled) })), [currentLevel])
   const games = catalog.filter(item => filter === 'all' || item.levels.includes(filter as Level))
   const primaryText = readableText(colors.primary, colors.primaryContrast, [colors.text, colors.bg])
   const secondaryText = readableText(colors.accent, colors.primary, [colors.text])
@@ -44,6 +47,7 @@ export function MiniGamesScreen() {
   // indicator; all navigation, level and action colors follow the active theme.
   const trophy = gradientColors(nativeThemes.classic.palettes.light.primaryGradient, colors.primary)[1]
   return <Screen>
+    {!!user && <CoinOverview account={user.id} />}
     <View style={[layout.notice, { backgroundColor: colors.card, borderColor: colors.border }]}>
       <Ionicons name="information-circle-outline" size={18} color={colors.primary} />
       <AppText style={[layout.noticeText, { color: colors.textMuted }]}>{m('minigames.catalog.notice')}</AppText>
@@ -51,7 +55,7 @@ export function MiniGamesScreen() {
     {error && <ErrorNotice message={m('minigames.storageError')} />}
     {guide && <GameGuide game={guide} onClose={() => setGuide(undefined)} />}
     <ScrollView horizontal style={{ flexGrow: 0 }} showsHorizontalScrollIndicator={false} accessibilityLabel={m('minigames.catalog.filterLabel')} contentContainerStyle={layout.filters}>
-      {FILTERS.map(value => {
+      {(['all',...allowed] as Filter[]).map(value => {
         const selected = filter === value
         return <Pressable key={value} accessibilityRole="button" accessibilityState={{ selected }} accessibilityLabel={value === 'all' ? m('minigames.catalog.all') : value} onPress={() => setFilter(value)} style={({ pressed }) => [layout.filter, { backgroundColor: selected ? colors.primary : colors.card, borderColor: selected ? colors.primary : colors.border, opacity: pressed ? 0.8 : 1 }]}>
           <AppText style={[layout.filterText, { color: selected ? primaryText : colors.textMuted }]}>{value === 'all' ? m('minigames.catalog.all') : value}</AppText>
@@ -81,14 +85,14 @@ export function MiniGamesScreen() {
         <AppText numberOfLines={2} accessibilityLabel={t(`minigames.games.${game}.description`)} style={[layout.description, { color: colors.textMuted }]}>{t(`minigames.games.${game}.description`)}</AppText>
         <View accessible accessibilityLabel={t('minigames.suggestLevels', { levels: levels.join(', ') })} style={layout.levels}>
           {levels.map(level => <View key={level} style={[layout.levelBadge, { backgroundColor: colors.accent }]}><AppText style={[layout.levelText, { color: secondaryText }]}>{level}</AppText></View>)}
-          {!levels.length && <AppText style={[layout.levelText, { color: colors.textMuted }]}>{t('minigames.noLevels')}</AppText>}
+          {!levels.length && <AppText style={[layout.levelText, { color: colors.textMuted }]}>{t('minigames.noLevels')} {t('kanjiSearch.addData')}</AppText>}
         </View>
         <View style={layout.actions}>
           <Pressable accessibilityRole="button" accessibilityLabel={`${t('gameHelp.title')} · ${t(`minigames.games.${game}.name`)}`} onPress={() => setGuide(game)} style={({ pressed }) => [layout.action, { flex: 1, backgroundColor: colors.accent, opacity: pressed ? 0.8 : 1 }]}>
             <Ionicons name="help-circle-outline" size={17} color={secondaryText} />
             <AppText style={[layout.actionText, { color: secondaryText }]}>{t('gameHelp.title')}</AppText>
           </Pressable>
-          <Pressable accessibilityRole="button" accessibilityLabel={`${t('minigames.start')} · ${t(`minigames.games.${game}.name`)}`} onPress={() => router.push({ pathname: '/games/[game]', params: { game } })} style={({ pressed }) => [layout.action, { flex: 1.5, backgroundColor: colors.primary, opacity: pressed ? 0.8 : 1 }]}>
+          <Pressable accessibilityRole="button" accessibilityLabel={`${t('minigames.start')} · ${t(`minigames.games.${game}.name`)}`} onPress={() => router.push({ pathname: '/games/[game]', params: { game, level: filter==='all'?currentLevel:filter } })} style={({ pressed }) => [layout.action, { flex: 1.5, backgroundColor: colors.primary, opacity: pressed ? 0.8 : 1 }]}>
             <Ionicons name="play" size={16} color={primaryText} />
             <AppText style={[layout.actionText, { color: primaryText }]}>{t('minigames.start')}</AppText>
           </Pressable>

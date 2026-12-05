@@ -83,7 +83,7 @@ def seed_documents(db):
     for doc in source_documents():
         titles=[doc['title'],*doc.get('legacy_titles',[])]
         query=db.query(Document).filter(Document.title.in_(titles))
-        if hasattr(Document,'owner_id'):query=query.filter(Document.owner_id.is_(None))
+        query=query.filter(Document.scope == 'system')
         old=query.first()
         if old:
             counts['existing_preserved']+=1;counts['content_conflicts']+=int(old.content!=doc['content']);continue
@@ -129,14 +129,14 @@ def index_library(db,settings):
     original=read_json(path) if path.is_file() else {}
     records=dict(original);known={d['title'] for d in source_documents()}
     query=db.query(Document).filter(Document.title.in_(known))
-    if hasattr(Document,'owner_id'):query=query.filter(Document.owner_id.is_(None))
+    query=query.filter(Document.scope == 'system')
     created=unchanged=0
     for doc in query.order_by(Document.id):
         key=f'{doc.id}_0';old=records.get(key,{})
-        if old.get('content')==doc.content and old.get('metadata',{}).get('title')==doc.title and old.get('metadata',{}).get('bootstrap_embedding_model')=='nomic-embed-text' and valid_vector(old.get('vector')):unchanged+=1;continue
+        if old.get('metadata',{}).get('scope')==doc.scope and old.get('metadata',{}).get('user_id')==doc.user_id and old.get('content')==doc.content and old.get('metadata',{}).get('title')==doc.title and old.get('metadata',{}).get('bootstrap_embedding_model')=='nomic-embed-text' and valid_vector(old.get('vector')):unchanged+=1;continue
         vector=real_embedding(settings,f'{doc.title}\n{doc.content}')
         records[key]={'id':key,'document_id':str(doc.id),'content':doc.content,'vector':vector,'metadata':{
-            'document_id':str(doc.id),'title':doc.title,'document_type':doc.document_type,'type':doc.document_type,'jlpt_level':doc.jlpt_level or '',
+            'document_id':str(doc.id),'scope':doc.scope,'user_id':doc.user_id,'title':doc.title,'document_type':doc.document_type,'type':doc.document_type,'jlpt_level':doc.jlpt_level or '',
             'tags':','.join(doc.tags or []),'source_url':doc.source_url or '','chunk_index':0,'total_chunks':1,'bootstrap_embedding_model':'nomic-embed-text'}}
         created+=1
     if created:

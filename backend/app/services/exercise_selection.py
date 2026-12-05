@@ -53,6 +53,18 @@ class Selection:
     review_keys: set = field(default_factory=set)
     cooldown_relaxed: bool = False
     recent_keys: set = field(default_factory=set)
+    requested_count: int = 0
+    candidate_count: int = 0
+    duplicate_count: int = 0
+
+    def report(self):
+        reasons = []
+        if self.duplicate_count: reasons.append('duplicate_content')
+        if len(self.items) < self.requested_count: reasons.append('bank_exhausted')
+        return {'requested': self.requested_count, 'available': len(self.items), 'candidates': self.candidate_count,
+                'duplicates_removed': self.duplicate_count, 'shortfall': max(0, self.requested_count-len(self.items)),
+                'reasons': reasons, 'actual_levels': dict(Counter(item.level for item in self.items)),
+                'composition': dict(Counter(item.category or item.skill for item in self.items))}
 
     def metadata(self, candidate):
         return {"requested_level": self.requested_level, "actual_level": candidate.level,
@@ -79,7 +91,7 @@ def choose_candidates(candidates, history, level, count, *, now=None, cooldown_d
         fuzzy_buckets.setdefault((numeric_signature(text), len(text)), []).append(row)
     pool, used_keys = [], set(excluded)
     for candidate in candidates:
-        if not candidate.normalized or candidate.level not in ranks or candidate.key in used_keys:
+        if not candidate.normalized or candidate.level not in ranks or candidate.key in used_keys or (distribution and distribution.get(candidate.category, 0) <= 0):
             continue
         matches = list(by_fingerprint.get(candidate.fingerprint, []))
         source = by_source.get(candidate.key)
@@ -101,6 +113,7 @@ def choose_candidates(candidates, history, level, count, *, now=None, cooldown_d
     categories, skills, types = Counter(), Counter(), Counter()
     previous_pattern = None
     relaxed = False
+    duplicates = 0
     # Exhaust unseen/due content across levels before early review, and only
     # relax cooldown after both those pools are exhausted.
     for phase in (0, 1, 2):
@@ -116,13 +129,15 @@ def choose_candidates(candidates, history, level, count, *, now=None, cooldown_d
                 coverage = categories[category] / quota if quota else (1 if distribution else skills[item.skill])
                 last_time = utc(latest.last_served_at).timestamp() if latest else 0
                 # Rank level before freshness; quotas and variety are soft constraints.
-                return (ranks[item.level], freshness, item.pattern == previous_pattern if item.pattern else False, coverage,
+                rest = (ranks[item.level], freshness, item.pattern == previous_pattern if item.pattern else False,
                         types[item.question_type], last_time, tie)
+                return (coverage, *rest) if distribution else (*rest[:3], coverage, *rest[3:])
             available.sort(key=priority)
             accepted = None
             for entry in available:
                 if any(similar_normalized(entry[0].normalized, text) for text in texts):
                     used_keys.add(entry[0].key)
+                    duplicates += 1
                     continue
                 accepted = entry
                 break
@@ -138,12 +153,12 @@ def choose_candidates(candidates, history, level, count, *, now=None, cooldown_d
             relaxed = relaxed or recent
             if recent:
                 recent_keys.add(item.key)
-    return Selection(chosen, level, reviews, relaxed, recent_keys)
+    return Selection(chosen, level, reviews, relaxed, recent_keys, count, len(pool), duplicates)
 
 
 def select_for_user(db, user_id, level, skill, count, context, constraints=None, *, candidates=None, now=None, rng=None):
     """Internal reusable API; adapters can supply placement/quiz candidates later."""
-    constraints = constraints or {}
+    constraints = {**(constraints or {}), 'user_id': user_id}
     db.query(User.id).filter_by(id=user_id).with_for_update().one()
     if candidates is None:
         from .exercise_catalog import load_candidates

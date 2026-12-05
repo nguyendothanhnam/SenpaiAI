@@ -12,7 +12,8 @@ class UserBase(BaseModel):
 
 
 class UserCreate(UserBase):
-    password: str
+    username: str = Field(min_length=3, max_length=20, pattern=r'^[a-zA-Z0-9_]+$')
+    password: str = Field(min_length=6)
 
 
 class UserLogin(BaseModel):
@@ -57,6 +58,9 @@ class UserUpdate(BaseModel):
 class Token(BaseModel):
     access_token: str
     token_type: str
+    expires_in: Optional[int] = None
+    refresh_token: Optional[str] = None
+    refresh_expires_at: Optional[datetime] = None
 
 
 class TokenData(BaseModel):
@@ -136,12 +140,18 @@ class GrammarAnalysisRequest(BaseModel):
     text: str = Field(min_length=1, max_length=6000)
     include_translation: bool = False
     response_language: Optional[Literal['vi', 'en']] = None
+    stage: Literal['rules', 'full'] = 'full'
 
 
 class GrammarAnalysisResponse(BaseModel):
     text: str
     analysis_status: Literal['complete', 'partial'] = 'complete'
     analysis_note: Optional[str] = None
+    analysis_source: Optional[str] = None
+    ai_status: Optional[str] = None
+    difficulty_details: Optional[Dict[str, Any]] = None
+    translation_check: Optional[Dict[str, Any]] = None
+    timings_ms: Dict[str, Any] = Field(default_factory=dict)
     jlpt_level: str
     sentence_meaning: Optional[str] = None
     vocabulary: List[Dict[str, Any]] = Field(default_factory=list)
@@ -153,6 +163,12 @@ class GrammarAnalysisResponse(BaseModel):
 
 
 # Translation Schemas
+class GrammarTranslationReportRequest(BaseModel):
+    text: str=Field(min_length=1,max_length=6000)
+    translation: str=Field(min_length=1,max_length=12000)
+    comment: str=Field(default='',max_length=1000)
+
+
 class TranslationRequest(BaseModel):
     text: str
     source_lang: str  # "ja" or "vi"
@@ -169,6 +185,10 @@ class TranslationResponse(BaseModel):
 
 # Document Schemas
 class Document(BaseModel):
+    scope: Literal["system", "personal"] = "system"
+    is_mine: bool = False
+    can_edit: bool = False
+    can_delete: bool = False
     id: int
     title: str
     content: str
@@ -188,14 +208,29 @@ class Document(BaseModel):
 
 
 class DocumentSearchRequest(BaseModel):
+    mode: Literal['title', 'content', 'semantic'] = 'semantic'
+    sort: Literal['newest', 'oldest', 'alphabetical', 'alphabetical_desc', 'relevance'] = 'relevance'
+    tag: Optional[str] = Field(default=None, max_length=40)
+    scope: Literal["all", "mine", "system"] = "all"
     query: str = Field(..., min_length=1)
     document_type: Optional[str] = None
     jlpt_level: Optional[str] = None
-    limit: int = 10
-    offset: int = 0
+    limit: int = Field(default=10, ge=1, le=100)
+    offset: int = Field(default=0, ge=0)
+
+
+class GrammarDocumentSuggestionsRequest(BaseModel):
+    query: str = Field(default='', max_length=5000)
+    patterns: List[str] = Field(default_factory=list, max_length=30)
+    limit: int = Field(default=24, ge=1, le=100)
+    offset: int = Field(default=0, ge=0)
 
 
 class DocumentSearchResult(BaseModel):
+    scope: Literal["system", "personal"] = "system"
+    is_mine: bool = False
+    can_edit: bool = False
+    can_delete: bool = False
     id: int
     title: str
     document_type: str
@@ -213,6 +248,8 @@ class DocumentSearchResult(BaseModel):
 
 class LibrarySearchResponse(BaseModel):
     results: List[DocumentSearchResult]
+    total: int = 0
+    fallback_used: bool = False
 
 
 class DocumentListResponse(BaseModel):
@@ -223,6 +260,8 @@ class DocumentListResponse(BaseModel):
 
 
 class LibraryCategoriesResponse(BaseModel):
+    tags: List[str] = Field(default_factory=list)
+    personal_tags: List[str] = Field(default_factory=list)
     document_types: List[str]
     jlpt_levels: List[str]
 
@@ -235,10 +274,14 @@ class LibraryStatsResponse(BaseModel):
 
 
 class DocumentFetchUrlRequest(BaseModel):
+    document_type: Literal['vocabulary', 'grammar', 'kanji', 'conversation', 'lesson', 'culture', 'example'] = 'lesson'
+    extraction_mode: Literal['full', 'selected'] = 'full'
     url: str = Field(..., min_length=1)
 
 
 class DocumentFetchUrlResponse(BaseModel):
+    extraction_mode: str = 'full'
+    warnings: List[str] = Field(default_factory=list)
     title: str
     content: str
     source_url: str
@@ -426,6 +469,8 @@ class KanjiRecognitionRequest(BaseModel):
     strokes: Optional[List[List[KanjiStrokePoint]]] = None
     target_kanji: Optional[str] = None
     jlpt_level: Optional[JlptLevel] = None
+    lookup_mode: bool = False
+    expected_strokes: Optional[int] = Field(default=None,ge=1,le=50)
 
 
 class KanjiCorrectionRequest(BaseModel):
@@ -437,6 +482,7 @@ class KanjiCorrectionRequest(BaseModel):
 
 
 class KanjiRecognitionPrediction(BaseModel):
+    model_config = {"protected_namespaces": ()}
     kanji: str
     confidence: float = Field(..., ge=0, le=1)
     meaning: str = "Unknown"
@@ -449,6 +495,8 @@ class KanjiRecognitionPrediction(BaseModel):
     structure: Optional[str] = None
     reason: Optional[str] = None
     reasons: List[str] = Field(default_factory=list)
+    model_confidence: Optional[float] = None
+    geometry_score: Optional[float] = None
 
 
 class KanjiRecognitionResponse(BaseModel):
@@ -459,6 +507,7 @@ class KanjiRecognitionResponse(BaseModel):
     sample_id: Optional[str] = None
     message: Optional[str] = None
     low_confidence: bool = False
+    score_kind: str = 'ranking'
 
 
 class KanjiModelInfoResponse(BaseModel):

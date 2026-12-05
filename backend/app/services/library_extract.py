@@ -5,13 +5,16 @@ import re
 import socket
 import ssl
 import time
-from urllib.parse import urljoin, urlsplit
+import zlib
+from concurrent.futures import ThreadPoolExecutor, TimeoutError as FutureTimeout
+from urllib.parse import quote, urljoin, urlsplit
 
 from fastapi import HTTPException
 
 MAX_FILE_BYTES = 10 * 1024 * 1024
 MAX_TEXT = 50000
 MAX_PAGE_BYTES = 2 * 1024 * 1024
+_resolvers = ThreadPoolExecutor(max_workers=4, thread_name_prefix='library-dns')
 
 
 def error(code, status=422):
@@ -57,19 +60,27 @@ def fetch_public(url):
             port = parsed.port or (443 if parsed.scheme == 'https' else 80)
             if port not in (80, 443):
                 error('library_url_blocked')
-            addresses = socket.getaddrinfo(parsed.hostname, port, type=socket.SOCK_STREAM)
+            hostname = parsed.hostname.encode('idna').decode('ascii')
+            lookup = _resolvers.submit(socket.getaddrinfo, hostname, port, type=socket.SOCK_STREAM)
+            try:
+                addresses = lookup.result(timeout=max(0.01, min(3, deadline - time.monotonic())))
+            except FutureTimeout:
+                lookup.cancel()
+                error('library_url_timeout', 408)
+            except socket.gaierror:
+                error('library_url_dns', 400)
             ips = {entry[4][0] for entry in addresses}
             if not ips or any(not ipaddress.ip_address(ip).is_global for ip in ips):
                 error('library_url_blocked')
             remaining = deadline - time.monotonic()
             if remaining <= 0:
                 error('library_url_timeout', 408)
-            conn = (PinnedHTTPS if parsed.scheme == 'https' else PinnedHTTP)(parsed.hostname, port, sorted(ips)[0], min(5, remaining))
+            conn = (PinnedHTTPS if parsed.scheme == 'https' else PinnedHTTP)(hostname, port, sorted(ips)[0], min(5, remaining))
             try:
-                path = parsed.path or '/'
+                path = quote(parsed.path or '/', safe="/%:@!$&'()*+,;=-._~")
                 if parsed.query:
-                    path += '?' + parsed.query
-                conn.request('GET', path, headers={'User-Agent': 'SenpaiAI-Library/1.0', 'Accept': 'text/html,text/plain'})
+                    path += '?' + quote(parsed.query, safe="/%?:@!$&'()*+,;=-._~")
+                conn.request('GET', path, headers={'User-Agent': 'Mozilla/5.0 (compatible; SenpaiAI-Library/1.0)', 'Accept': 'text/html,text/plain', 'Accept-Encoding':'identity'})
                 response = conn.getresponse()
                 if response.status in (301, 302, 303, 307, 308):
                     target = response.getheader('Location')
@@ -77,8 +88,12 @@ def fetch_public(url):
                         error('library_url_failed', 400)
                     url = urljoin(url, target)
                     continue
+                if response.status in (401,403,429):
+                    error('library_url_denied', 403)
+                if response.status == 404:
+                    error('library_url_not_found', 404)
                 if response.status >= 400:
-                    error('library_url_failed', 400)
+                    error('library_url_upstream', 502)
                 content_type = response.getheader('Content-Type', '')
                 if content_type and not any(kind in content_type.lower() for kind in ('text/html', 'application/xhtml+xml', 'text/plain')):
                     error('library_url_type', 415)
@@ -96,16 +111,33 @@ def fetch_public(url):
                     if size > MAX_PAGE_BYTES:
                         error('library_page_too_large', 413)
                     chunks.append(chunk)
-                charset = response.headers.get_content_charset() or 'utf-8'
+                raw = b''.join(chunks)
+                encoding = response.getheader('Content-Encoding', '').lower()
+                if encoding in ('gzip', 'deflate'):
+                    try:
+                        decoder = zlib.decompressobj(16 + zlib.MAX_WBITS if encoding == 'gzip' else zlib.MAX_WBITS)
+                        raw = decoder.decompress(raw, MAX_PAGE_BYTES + 1)
+                        if len(raw) > MAX_PAGE_BYTES or decoder.unconsumed_tail:
+                            error('library_page_too_large', 413)
+                        if not decoder.eof:
+                            error('library_url_encoding')
+                    except zlib.error:
+                        error('library_url_encoding')
+                elif encoding not in ('', 'identity'):
+                    error('library_url_encoding')
+                declared = re.search(br'charset\s*=\s*["\']?([a-zA-Z0-9_-]+)', raw[:4096])
+                charset = response.headers.get_content_charset() or (declared[1].decode('ascii') if declared else 'utf-8-sig')
                 try:
-                    body = b''.join(chunks).decode(charset)
+                    body = raw.decode(charset)
                 except (UnicodeDecodeError, LookupError):
-                    body = decode_text(b''.join(chunks))
+                    body = decode_text(raw)
                 return body, url
             finally:
                 conn.close()
         except (socket.timeout, TimeoutError):
             error('library_url_timeout', 408)
+        except ssl.SSLError:
+            error('library_url_tls', 400)
         except (OSError, ValueError, http.client.HTTPException):
             error('library_url_failed', 400)
     error('library_url_redirects', 400)

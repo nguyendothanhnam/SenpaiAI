@@ -1,12 +1,16 @@
 import { useTranslation } from 'react-i18next'
-import { AppText, Muted } from '../ui'
+import { router } from 'expo-router'
+import { lessonDestination } from '../../features/phase2/lessonDestination'
+import { AppText, Muted, Button } from '../ui'
 import type { ExplanationDetails } from '../../api/types'
 import { KanjiText } from '../KanjiLookup'
 
 export function AnswerExplanation({ details, incorrect }: { details: ExplanationDetails; incorrect: boolean }) {
   const { t } = useTranslation('common')
   const kanji = details.kanji, word = details.vocabulary, rule = details.grammar_rule
+  const destination=lessonDestination(details.link)
   return <>
+    {incorrect && destination && <Button secondary title={t('answerExplanation.lesson')} onPress={()=>router.push(destination)}/>}
     <AppText selectable>{t('answerExplanation.reason')}: <KanjiText text={details.reason || t('answerExplanation.missing')} /></AppText>
     {rule && <AppText selectable><KanjiText text={[rule.name, rule.pattern, rule.usage].filter(Boolean).join(' · ')} /></AppText>}
     {kanji && <AppText selectable>{kanji.character} · {kanji.meaning} · {t('answerExplanation.on')}: {kanji.onyomi?.join('、') || '—'} · {t('answerExplanation.kun')}: {kanji.kunyomi?.join('、') || '—'}</AppText>}

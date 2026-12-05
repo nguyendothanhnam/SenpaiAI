@@ -7,22 +7,38 @@ import * as jsx from 'react/jsx-runtime'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { createInstance } from 'i18next'
 import ts from 'typescript'
+import * as icons from 'lucide-react'
+import { existsSync } from 'node:fs'
+import { fileURLToPath } from 'node:url'
 
 function render(language, data, id) {
   const translations = JSON.parse(readFileSync(new URL(`../src/i18n/locales/${language}/common.json`, import.meta.url), 'utf8'))
   const i18n = createInstance(); i18n.init({lng:language, resources:{[language]:{common:translations}}, defaultNS:'common', initImmediate:false})
   const modules = {
-    react:{useState:value=>[value,()=>{}]}, 'react/jsx-runtime':jsx,
-    'react-router-dom':{Link:({to,children})=>React.createElement('a',{href:to},children),useParams:()=>({lessonId:id})},
+    react:React, 'react/jsx-runtime':jsx, 'react-dom':{createPortal:child=>child}, 'lucide-react':icons,
+    'react-router-dom':{Link:({to,children})=>React.createElement('a',{href:to},children),useParams:()=>({lessonId:id}),useNavigate:()=>()=>{}},
     'react-query':{useQuery:key=>key[0]==='grammarLesson'?{data}:key[0]==='grammarLessonNext'?{data:null}:{data:data ? [data] : []},useMutation:()=>({mutate(){}}),useQueryClient:()=>({invalidateQueries(){}})},
     'react-i18next':{useTranslation:()=>({i18n,t:(key, options)=>{assert.ok(i18n.exists(key),key);return i18n.t(key,options)}})},
     '../services/api':{api:{}}, '../services/auth':{useAuth:()=>({user:{id:1,current_jlpt_level:'N5'}})},
+    '../../hooks/useDialogFocus':{useDialogFocus:()=>{}},
+    '../../components/kanji/KanjiText':{KanjiText:({text})=>text},
     '../components/layout/GrammarTabs':{default:()=>null}, '../components/kanji/KanjiText':{KanjiText:({text})=>text},
   }
-  const source=readFileSync(new URL('../src/pages/GrammarLessons.tsx',import.meta.url),'utf8')
-  const code=ts.transpileModule(source,{compilerOptions:{module:ts.ModuleKind.CommonJS,jsx:ts.JsxEmit.ReactJSX}}).outputText
-  const exports={};vm.runInNewContext(code,{exports,require:name=>{assert.ok(name in modules,name);return modules[name]}})
-  return renderToStaticMarkup(React.createElement(exports.default))
+  function load(url) {
+    const source=readFileSync(url,'utf8')
+    const code=ts.transpileModule(source,{compilerOptions:{module:ts.ModuleKind.CommonJS,jsx:ts.JsxEmit.ReactJSX}}).outputText
+    const exports={};vm.runInNewContext(code,{exports,document:{body:{}},require:name=>{
+      if(name.endsWith('.css'))return {}
+      if(name in modules)return modules[name]
+      if(name.endsWith('/KanjiText'))return {KanjiText:({text})=>text}
+      assert.ok(name.startsWith('.'),name)
+      const target=new URL(name,url)
+      const path=['.tsx','.ts'].map(extension=>new URL(target.href+extension)).find(value=>existsSync(fileURLToPath(value)))
+      assert.ok(path,name);return load(path)
+    }})
+    return exports
+  }
+  return renderToStaticMarkup(React.createElement(load(new URL('../src/pages/GrammarLessons.tsx',import.meta.url)).default))
 }
 
 test('empty lesson catalog has localized empty state',()=>{

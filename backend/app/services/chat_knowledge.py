@@ -148,7 +148,7 @@ def local_knowledge(db,question,language):
     return '',[],None
 
 
-def library_knowledge(db,question,language):
+def library_knowledge(db,question,language,user_id=None):
     """Find passages with Japanese anchors or substantial topic-word overlap."""
     kind = question_kind(question)
     if kind not in ('culture', 'grammar', 'vocabulary', 'comparison', 'exercise', 'conversation'):
@@ -162,7 +162,7 @@ def library_knowledge(db,question,language):
         return '', [], None
     candidates=[]
     rows = db.query(Document).filter(
-        Document.user_id.is_(None), Document.document_type.in_(CHAT_DOCUMENT_TYPES),
+        Document.scope == "system", Document.document_type.in_(CHAT_DOCUMENT_TYPES),
     ).order_by(Document.id).limit(300)
     for row in rows:
         title = _fold(row.title)

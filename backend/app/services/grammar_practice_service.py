@@ -135,26 +135,9 @@ class GeneratedQuestion(BaseModel):
 
 def parse_generated_questions(raw: str, jlpt_level: str, question_type: str) -> Tuple[List[GeneratedQuestion], int]:
     """Parse JSON or fenced JSON and validate records independently."""
-    text = raw.strip()
-    text = re.sub(r"^```(?:json)?\s*|\s*```$", "", text, flags=re.IGNORECASE)
-    try:
-        parsed = json.loads(text)
-    except (json.JSONDecodeError, TypeError):
-        return [], 1
-    if isinstance(parsed, dict):
-        parsed = parsed.get("questions", [])
-    if not isinstance(parsed, list):
-        return [], 1
-    valid, rejected = [], 0
-    for item in parsed:
-        try:
-            if isinstance(item, dict):
-                item.setdefault("jlpt_level", jlpt_level)
-                item.setdefault("question_type", question_type)
-            valid.append(GeneratedQuestion.model_validate(item))
-        except (ValidationError, TypeError, ValueError):
-            rejected += 1
-    return valid, rejected
+    from .grammar_generation import parse_detailed
+    valid, issues = parse_detailed(raw, jlpt_level, question_type)
+    return [item for _, item in valid], len(issues)
 
 
 def is_duplicate_question(prompt: str, question_type: str, existing: Iterable[Tuple[str, str]]) -> bool:
@@ -172,7 +155,10 @@ conjugation: payload.base_form, payload.target_form, correct_answer chuỗi ho�
 Ví dụ examples dùng khóa ja và vi. Nội dung ngữ pháp phải chính xác."""
     if settings_provider() == "ollama":
         from .ollama_service import ollama_service
-        return await asyncio.to_thread(ollama_service._call_ollama, prompt, "Chỉ xuất JSON hợp lệ, không Markdown.")
+        from .grammar_generation import output_schema
+        return await asyncio.to_thread(ollama_service._call_ollama, prompt, "Chỉ xuất JSON hợp lệ, không Markdown.",
+            response_format=output_schema(jlpt_level, question_type, count), num_predict=min(5000, 650*count),
+            num_ctx=8192, request_timeout=30, max_retries=0, temperature=0.2)
     from .llm_service import japanese_service
     response = await japanese_service.llm.agenerate([[__import__("langchain_core.messages", fromlist=["HumanMessage"]).HumanMessage(content=prompt)]])
     return response.generations[0][0].text
@@ -196,7 +182,10 @@ Tài liệu:
 ---"""
     if settings_provider() == "ollama":
         from .ollama_service import ollama_service
-        return await asyncio.to_thread(ollama_service._call_ollama, prompt, "Chỉ xuất JSON hợp lệ, không Markdown.")
+        from .grammar_generation import output_schema
+        return await asyncio.to_thread(ollama_service._call_ollama, prompt, "Chỉ xuất JSON hợp lệ, không Markdown.",
+            response_format=output_schema(jlpt_level, question_type, count), num_predict=min(5000, 650*count),
+            num_ctx=8192, request_timeout=30, max_retries=0, temperature=0.2)
     from .llm_service import japanese_service
     message_class = __import__("langchain_core.messages", fromlist=["HumanMessage"]).HumanMessage
     response = await japanese_service.llm.agenerate([[message_class(content=prompt)]])

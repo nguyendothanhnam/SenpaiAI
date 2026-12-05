@@ -7,5 +7,5 @@ export const writingAPI = {
   model: async () => (await api.get<ModelInfo>('/kanji/model-info')).data,
   supported: async () => (await api.get<{ kanji: string[] }>('/kanji/supported')).data,
   samples: async (kanji: string) => (await api.get<{ items: { filename: string; image_data: string }[]; total: number }>(`/kanji/${encodeURIComponent(kanji)}/handwriting-samples`, { params: { limit: 3 } })).data,
-  recognize: async (payload: ReturnType<typeof recognitionPayload>, signal: AbortSignal) => (await api.post<Recognition>('/kanji/recognize', payload, { signal, timeout: 20000 })).data,
+  recognize: async (payload: ReturnType<typeof recognitionPayload> & { lookup_mode?: boolean; expected_strokes?: number }, signal: AbortSignal) => (await api.post<Recognition>('/kanji/recognize', payload, { signal, timeout: 20000 })).data,
 }
