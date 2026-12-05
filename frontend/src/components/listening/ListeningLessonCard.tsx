@@ -13,7 +13,7 @@ export default function ListeningLessonCard({ lesson, userId }: { lesson: Listen
   const display = localizeListeningLesson(lesson, t)
   const segments = detail.data?.segments
   return <article className="listening-glass group flex min-w-0 flex-col p-5 sm:p-6">
-    <div className="flex flex-wrap items-center gap-2"><span className="listening-badge">{lesson.jlpt_level}</span><span className="rounded-lg border border-[color:var(--border)] px-2.5 py-1 text-xs font-medium text-[color:var(--text-muted)]">{t(listeningSourceKey(lesson.source))}</span><span className="ml-auto text-xs text-[color:var(--text-muted)]">{display.topic}</span></div>
+    <div className="flex flex-wrap items-center gap-2"><span className="listening-badge">{lesson.jlpt_level}</span><span className="rounded-lg border border-[color:var(--border)] px-2.5 py-1 text-xs font-medium text-[color:var(--text-muted)]">{t(listeningSourceKey(lesson.source))}</span><span className="ml-auto text-xs text-[color:var(--text-muted)]">{display.topic}</span>{lesson.subtitles_unreviewed && <span className="listening-badge">{t('videoLesson.unreviewed')}</span>}</div>
     <h3 className="mt-4 break-words text-lg font-bold leading-7">{display.title}</h3>
     <p className="mt-2 line-clamp-2 text-sm leading-6 text-[color:var(--text-muted)]">{display.description}</p>
     <div className="my-4 min-h-[4.5rem] flex-1 rounded-xl bg-[color:var(--bg-elevated)] px-3.5 py-3">

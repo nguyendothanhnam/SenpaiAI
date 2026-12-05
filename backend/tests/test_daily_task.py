@@ -46,7 +46,7 @@ def db():
         User.__table__, UserGameProfile.__table__, PointTransaction.__table__, DailyTask.__table__,
         DailyTaskItem.__table__, StudyItemStat.__table__,
         ExerciseHistory.__table__, ExerciseDelivery.__table__,
-        Base.metadata.tables['minigame_learning_events'],
+        Base.metadata.tables['minigame_learning_events'],Base.metadata.tables['listening_lessons'],
     ]
     Base.metadata.create_all(engine, tables=tables)
     session = sessionmaker(bind=engine, autoflush=False)()

@@ -17,7 +17,8 @@ from app.services import grammar_practice_service
 @pytest.fixture
 def db_user():
     engine = create_engine("sqlite://", connect_args={"check_same_thread": False}, poolclass=StaticPool)
-    tables = [User.__table__, Document.__table__, GrammarQuestion.__table__, ListeningLesson.__table__]
+    tables = [User.__table__, Document.__table__, GrammarQuestion.__table__, ListeningLesson.__table__,
+        Base.metadata.tables['learning_sessions'],Base.metadata.tables['grammar_generated_sets']]
     Base.metadata.create_all(engine, tables=tables)
     session = sessionmaker(bind=engine, autoflush=False)()
     user = User(email="library@example.test", username="library", hashed_password="test", current_jlpt_level="N4")
@@ -43,10 +44,16 @@ def fill_blank_json(prompt="私は____学生です。"):
 def test_document_question_generator_uses_configured_ollama_provider(monkeypatch):
     import app.services.ollama_service as ollama_module
     monkeypatch.setattr(grammar_practice_service, "settings_provider", lambda: "ollama")
-    monkeypatch.setattr(ollama_module.ollama_service, "_call_ollama", lambda prompt, system: fill_blank_json())
+    calls=[]
+    def generated(prompt,system,**kwargs):
+        calls.append(kwargs)
+        return fill_blank_json()
+    monkeypatch.setattr(ollama_module.ollama_service, "_call_ollama", generated)
     raw = asyncio.run(grammar_practice_service.generate_raw_questions_from_document("N5", "fill_blank", 1, "は topic marker"))
     parsed, rejected = grammar_practice_service.parse_generated_questions(raw, "N5", "fill_blank")
     assert len(parsed) == 1 and rejected == 0
+    assert calls[0]['response_format']['properties']['questions']['maxItems']==1
+    assert calls[0]['num_ctx']==8192 and calls[0]['max_retries']==0
 
 
 def test_grammar_from_library_not_found(db_user):
@@ -80,6 +87,8 @@ def test_grammar_from_library_deduplicates_and_persists_source(db_user, monkeypa
 
 
 def test_grammar_from_library_obeys_hourly_limit(db_user, monkeypatch):
+    from app.core.config import settings
+    monkeypatch.setattr(settings,'grammar_ai_hourly_limit',30)
     db, user, document = db_user
     for index in range(30):
         db.add(GrammarQuestion(jlpt_level="N5", question_type="fill_blank", prompt=f"old {index}",

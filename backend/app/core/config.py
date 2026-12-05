@@ -8,12 +8,21 @@ class Settings(BaseSettings):
     # Database
     database_url: str = "postgresql://senpai:123456@localhost:5432/senpai_db"
     seed_bundled_grammar: bool = True
+    minigame_daily_coin_cap: int = Field(default=100, ge=0, le=10000)
     
     # Security
     secret_key: str = "your-secret-key-change-in-production"
     algorithm: str = "HS256"
-    access_token_expire_minutes: int = 30
+    access_token_expire_minutes: int = Field(default=30, ge=2)
+    refresh_token_expire_days: int = Field(default=14, ge=1)
+    grammar_ai_timeout_seconds: int = Field(default=45, ge=1, le=90)
+    grammar_analysis_ai_seconds: float = Field(default=4, ge=0.05, le=8)
+    grammar_analysis_rules_seconds: float = Field(default=5, ge=0.05, le=5)
+    grammar_analysis_cache_seconds: int = Field(default=300, ge=5, le=3600)
+    grammar_ai_hourly_limit: int = Field(default=100, ge=1, le=500)
     
+    daily_item_weights: dict[str, int] = {"grammar": 3, "kanji": 2, "vocab": 3, "flashcard": 1, "listening": 1}
+
     # LLM Configuration
     llm_provider: str = "ollama"  # "openai" or "ollama"
     openai_api_key: Optional[str] = None

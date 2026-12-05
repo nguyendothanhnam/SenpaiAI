@@ -1,6 +1,9 @@
 // Presentation only. The existing backend remains authoritative for URL/subtitle validation.
 export function youtubePreviewId(raw: string): string | null {
-  if (!raw || raw.length > 500 || raw !== raw.trim()) return null
+  if (!raw || raw.length > 500) return null
+  raw=raw.trim()
+  if (!/^https:\/\//i.test(raw)||raw.includes('\\'))return null
+  if ([...raw].some(char=>char.charCodeAt(0)<=32||char.charCodeAt(0)===127))return null
   try {
     const url = new URL(raw)
     if (url.protocol !== 'https:' || url.username || url.password || (url.port && url.port !== '443')) return null
@@ -11,8 +14,19 @@ export function youtubePreviewId(raw: string): string | null {
       if (values.length === 1) id = values[0]
     } else if (host === 'youtu.be' && /^\/[^/]+$/.test(url.pathname)) id = url.pathname.slice(1)
     else if (['youtube.com', 'www.youtube.com', 'www.youtube-nocookie.com'].includes(host) && url.pathname.startsWith('/embed/')) id = url.pathname.slice(7)
+    else if (['youtube.com','www.youtube.com','m.youtube.com'].includes(host) && /^\/(shorts|live)\/[A-Za-z0-9_-]{11}\/?$/.test(url.pathname)) id=url.pathname.split('/')[2]
     return /^[A-Za-z0-9_-]{11}$/.test(id) ? id : null
   } catch { return null }
+}
+
+export function videoErrorKey(error: unknown): string {
+  const code=(error as {response?:{data?:{detail?:unknown}}})?.response?.data?.detail
+  return typeof code==='string' && ['video_invalid_url','subtitle_too_large','subtitle_segment_limit','subtitle_invalid_format','subtitle_invalid_time','subtitle_invalid_text'].includes(code)
+    ? `videoLesson.errors.${code}` : 'videoLesson.parseError'
+}
+
+export function youtubeErrorKey(code?:number):string {
+  return code===100?'videoLesson.errors.unavailable':code===101||code===150?'videoLesson.errors.embeddingDisabled':code===153?'videoLesson.errors.clientIdentity':'videoLesson.playerError'
 }
 
 export function listeningTimestamp(seconds: number): string {

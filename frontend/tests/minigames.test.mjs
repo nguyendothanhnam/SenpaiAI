@@ -1,3 +1,4 @@
+import { QueryClient, QueryClientProvider } from 'react-query'
 import assert from 'node:assert/strict'
 import { fileURLToPath } from 'node:url'
 import React from 'react'
@@ -48,7 +49,7 @@ try {
         assert.equal((html.match(/class="mg-btn mg-stroke-choice"/g)||[]).length,4)
       }
     }
-    const hub=render(React.createElement(AuthProvider,null,React.createElement(GameHub)))
+    const hub=render(React.createElement(QueryClientProvider,{client:new QueryClient()},React.createElement(AuthProvider,null,React.createElement(GameHub))))
     for(const path of ['/quiz','/flashcard',...engine.GAMES.map(game=>`/games/${game}`)]) assert.ok(hub.includes(`href="${path}"`),path)
     assert.ok(!/minigames2?\./.test(hub))
   }

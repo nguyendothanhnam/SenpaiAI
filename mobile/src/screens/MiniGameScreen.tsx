@@ -7,10 +7,11 @@ import { Stack, router, useFocusEffect, useLocalSearchParams, useNavigation, use
 import { SafeAreaView } from 'react-native-safe-area-context'
 import * as Haptics from 'expo-haptics'
 import { useTranslation } from 'react-i18next'
+import { allowedLevels, initialGameLevel } from '@games/level-policy'
 import { availability } from '@games/availability'
 import { createRound, type Action, type Round } from '@games/session'
 import { EMPTY_STATS, statsKey } from '@games/stats'
-import { LEVELS, GAMES, type Alphabet, type AnswerMode, type Difficulty, type Level } from '@games/types'
+import { GAMES, type Alphabet, type AnswerMode, type Difficulty, type Level } from '@games/types'
 import { firstKana, lastKana } from '@games/shiritori'
 import { useAuth } from '../auth/AuthProvider'
 import { useTheme } from '../theme/ThemeProvider'
@@ -22,6 +23,8 @@ import { Wave2Board } from '../components/minigames/Wave2Board'
 import { ChoiceSheet } from '../components/ChoiceSheet'
 import { GameBoard } from '../components/minigames/GameBoard'
 import { AppText, Button, Card, ErrorNotice, Muted, Screen, Title, styles } from '../components/ui'
+import { useRoundCoins } from '../features/minigames/useRoundCoins'
+import { CoinReward } from '../components/minigames/CoinReward'
 
 export function MiniGameScreen() {
   const { game: param } = useLocalSearchParams<{ game: string }>()
@@ -35,9 +38,13 @@ function InvalidGame() { const { t } = useTranslation('common'); return <Screen>
 function GameScreen({ game }: { game: typeof GAMES[number] }) {
   const { t } = useTranslation('common'), { t: m } = useTranslation('mobile'), { colors } = useTheme(), { user } = useAuth(), navigation = useNavigation()
   const account = String(user?.id || '')
+  const coins = useRoundCoins(user?.id || 0)
+  const completeCoins = coins.complete
   const [guide, setGuide] = useState(false)
   const [exitAction, setExitAction] = useState<Parameters<typeof navigation.dispatch>[0] | null>(null)
-  const [level, setLevel] = useState<Level>('N3'), [difficulty, setDifficulty] = useState<Difficulty>('normal'), [mode, setMode] = useState<AnswerMode>('reading'), [alphabet, setAlphabet] = useState<Alphabet>('hiragana')
+  const { level: requested } = useLocalSearchParams<{ level?: string }>()
+  const allowed = allowedLevels(user?.current_jlpt_level)
+  const [level, setLevel] = useState<Level>(()=>initialGameLevel(game,user?.current_jlpt_level,requested)), [difficulty, setDifficulty] = useState<Difficulty>('normal'), [mode, setMode] = useState<AnswerMode>('reading'), [alphabet, setAlphabet] = useState<Alphabet>('hiragana')
   const [scrollLocked, setScrollLocked] = useState(false), [recipes, setRecipes] = useState<string[]>([]), [recipeError, setRecipeError] = useState(false), [picker, setPicker] = useState<'level' | 'difficulty' | 'mode' | 'alphabet'>(), [round, setRound] = useState<Round>(), [preparing, setPreparing] = useState(false), [error, setError] = useState(''), [saveError, setSaveError] = useState(false), [best, setBest] = useState(0), [reduced, setReduced] = useState(false), [reason, setReason] = useState<{ expected: string; actual: string; tail: string }>()
   const runtime = useRef<GameRuntime | null>(null), generation = useRef(0), alive = useRef(true)
   const focused = useRef(false)
@@ -98,6 +105,7 @@ function GameScreen({ game }: { game: typeof GAMES[number] }) {
     return () => clearInterval(interval)
   }, [round?.session.status])
   useEffect(() => { if (round?.session.status === 'finished') void save(round) }, [round, save])
+  useEffect(() => { if (round?.session.status === 'finished') void completeCoins(round.session) }, [round, completeCoins])
   useEffect(() => { if (round?.workshop?.discovered.length) void saveRecipes(round) }, [round?.workshop?.discovered, round, saveRecipes])
   const send = (action: Action) => {
     const before = runtime.current?.round
@@ -121,6 +129,8 @@ function GameScreen({ game }: { game: typeof GAMES[number] }) {
     void save(round).then(saved => { if (saved && alive.current) navigation.dispatch(action) })
   }, [round, save, navigation])
   const start = async () => {
+    if (preparing || coins.busy) return
+    if (!allowed.includes(level)) return
     const token = ++generation.current
     setPreparing(true); setError(''); setReason(undefined)
     try {
@@ -128,10 +138,12 @@ function GameScreen({ game }: { game: typeof GAMES[number] }) {
       if (!alive.current || generation.current !== token) return
       const available = availability(game, level, difficulty, mode, alphabet, pool)
       if (!available.enabled) {
-        setError(`${t('minigames.insufficientData')} ${t('minigames.dataReport', available)} ${t('minigames.suggestLevels', { levels: LEVELS.filter(value => value !== level && availability(game, value, difficulty, mode, alphabet).enabled).join(', ') })}`)
+        setError(`${t('minigames.insufficientData')} ${t('minigames.dataReport', available)} ${t('minigames.suggestLevels', { levels: allowed.filter(value => value !== level && availability(game, value, difficulty, mode, alphabet).enabled).join(', ') })}`)
         return
       }
       const seed = Date.now(), value = createRound(game, level, difficulty, seed, mode, alphabet, `${account}:${seed}:${Math.random()}`, pool)
+      await coins.begin(value.session)
+      if (!alive.current || generation.current !== token) return
       runtime.current = new GameRuntime(value, setRound)
       if (AppState.currentState !== 'active' || !focused.current) runtime.current.appState('inactive')
       setRound(runtime.current.round)
@@ -139,7 +151,7 @@ function GameScreen({ game }: { game: typeof GAMES[number] }) {
     finally { if (alive.current && generation.current === token) setPreparing(false) }
   }
   const check = availability(game, level, difficulty, mode, alphabet)
-  const options = picker === 'level' ? LEVELS.map(value => {
+  const options = picker === 'level' ? allowed.map(value => {
     const data = availability(game, value, difficulty, mode, alphabet)
     return { value, label: t(data.enabled ? 'minigames.levelAvailable' : 'minigames.levelUnavailable', { level: value, count: data.count }), disabled: !data.enabled }
   }) : picker === 'difficulty' ? ['easy', 'normal', 'hard'].map(value => ({ value, label: t(`minigames.difficulties.${value}`) })) : picker === 'mode' ? ['reading', 'meaning'].map(value => ({ value, label: t(`minigames.modes.${value}`) })) : ['hiragana', 'katakana'].map(value => ({ value, label: t(`minigames.alphabets.${value}`) }))
@@ -148,24 +160,24 @@ function GameScreen({ game }: { game: typeof GAMES[number] }) {
     {guide && <GameGuide game={game} reduced={reduced} onClose={() => setGuide(false)} />}
     <AppDialog visible={!!exitAction} title={t('minigames.quit')} message={t('minigames.confirmExit')} primaryLabel={t('minigames.quit')} reduced={reduced} onClose={() => setExitAction(null)} onConfirm={() => { pendingExit.current = exitAction; setExitAction(null); runtime.current?.dispatch({ type: 'quit' }) }} />
     <Stack.Screen options={{ title: t(`minigames.games.${game}.name`), gestureEnabled: !active }} />
-    {!round ? <Screen><Title>{t(`minigames.games.${game}.name`)}</Title><Muted>{t(`minigames.games.${game}.rules`)}</Muted><Button secondary title={t('gameHelp.title')} onPress={() => setGuide(true)} /><Muted>{t('minigames.localNotice')}</Muted>
+    {!round ? <Screen><Title>{t(`minigames.games.${game}.name`)}</Title><Muted>{t(`minigames.games.${game}.rules`)}</Muted><Button secondary title={t('gameHelp.title')} onPress={() => setGuide(true)} /><Muted>{t('minigames.localNotice')}</Muted><Muted>{t('minigameCoins.rules')}</Muted>{coins.state === 'pending' && <CoinReward state={coins.state} retry={() => void coins.retry()} />}
       <Button secondary disabled={preparing} title={`${t('minigames.level')}: ${level}`} onPress={() => setPicker('level')} />
       <Button secondary disabled={preparing} title={`${t('minigames.difficulty')}: ${t(`minigames.difficulties.${difficulty}`)}`} onPress={() => setPicker('difficulty')} />
       {(game === 'falling' || game === 'ninja') && <Button secondary disabled={preparing} title={`${t('minigames.answerMode')}: ${t(`minigames.modes.${mode}`)}`} onPress={() => setPicker('mode')} />}
       {(game === 'cipher' || game === 'memory' || game === 'wordsearch') && <Button secondary disabled={preparing} title={`${t('minigames.alphabet')}: ${t(`minigames.alphabets.${alphabet}`)}`} onPress={() => setPicker('alphabet')} />}
       {mode === 'meaning' && (game === 'falling' || game === 'ninja') && <Muted>{t('minigames.meaningNotice')}</Muted>}
-      <Muted>{t('minigames.dataReport', check)}</Muted><Muted>{m('minigames.unavailableLevels', { levels: LEVELS.filter(value => !availability(game, value, difficulty, mode, alphabet).enabled).join(', ') })}</Muted>
-      {!check.enabled && <ErrorNotice message={`${t('minigames.insufficientData')} ${t('minigames.suggestLevels', { levels: LEVELS.filter(value => availability(game, value, difficulty, mode, alphabet).enabled).join(', ') })}`} />}
+      <Muted>{t('kanjiSearch.gameLevels')}</Muted>{!check.enabled&&<Muted>{t('kanjiSearch.addData')}</Muted>}<Muted>{t('minigames.dataReport', check)}</Muted><Muted>{m('minigames.unavailableLevels', { levels: allowed.filter(value => !availability(game, value, difficulty, mode, alphabet).enabled).join(', ') })}</Muted>
+      {!check.enabled && <ErrorNotice message={`${t('minigames.insufficientData')} ${t('minigames.suggestLevels', { levels: allowed.filter(value => availability(game, value, difficulty, mode, alphabet).enabled).join(', ') })}`} />}
       <Muted>{t('minigames.highScore', { score: best })}</Muted>
       {error && <ErrorNotice message={error} retry={() => void start()} />}
-      <Button disabled={preparing || !check.enabled} title={preparing ? m('minigames.preparing') : t('minigames.start')} onPress={() => void start()} />
+      <Button disabled={preparing || coins.busy || !check.enabled} title={preparing ? m('minigames.preparing') : t('minigames.start')} onPress={() => void start()} />
       <Button secondary title={t('minigames.back')} onPress={() => router.back()} />
-    </Screen> : round.session.status === 'finished' ? <Screen><Title>{t('minigames.finished')}</Title>{score}<Muted>{t(`minigames.endReasons.${round.session.reason}`)}</Muted><Muted>{t('minigames.highScore', { score: Math.max(best, round.session.score) })}</Muted>
-      <Button title={preparing ? m('minigames.preparing') : t('minigames.replay')} disabled={preparing || saveError || recipeError} onPress={() => void start()} />{error && <ErrorNotice message={error} retry={() => void start()} />}
-      <Button secondary title={t('minigames.changeLevel')} disabled={saveError || recipeError} onPress={() => { runtime.current = null; setRound(undefined) }} />
+    </Screen> : round.session.status === 'finished' ? <Screen><Title>{t('minigames.finished')}</Title><CoinReward state={coins.state} result={coins.result} retry={() => void coins.retry()} />{score}<Muted>{t(`minigames.endReasons.${round.session.reason}`)}</Muted><Muted>{t('minigames.highScore', { score: Math.max(best, round.session.score) })}</Muted>
+      <Button title={preparing ? m('minigames.preparing') : t('minigames.replay')} disabled={preparing || coins.busy || saveError || recipeError} onPress={() => void start()} />{error && <ErrorNotice message={error} retry={() => void start()} />}
+      <Button secondary title={t('minigames.changeLevel')} disabled={coins.busy || saveError || recipeError} onPress={() => { runtime.current = null; setRound(undefined) }} />
       <Button secondary title={t('minigames.back')} onPress={() => router.back()} />
     </Screen> : <View style={{ flex: 1, padding: 12, gap: 8 }}>
-      {score}
+      {score}{coins.state === 'offline' && <Muted>{t('minigameCoins.offline')}</Muted>}
       <View style={styles.row}><Pressable accessibilityRole="button" accessibilityLabel={t('gameHelp.open', { game: t(`minigames.games.${game}.name`) })} onPress={() => { runtime.current?.dispatch({ type: 'pause' }); setGuide(true) }} style={{ width: 48, height: 48, alignItems: 'center', justifyContent: 'center', borderRadius: 12, backgroundColor: colors.accent }}><Feather name="help-circle" size={24} color={colors.text} /></Pressable><View style={{ flex: 1 }}><Button secondary title={t(round.session.status === 'paused' ? 'minigames.resume' : 'minigames.pause')} onPress={() => send({ type: round.session.status === 'paused' ? 'resume' : 'pause' })} /></View><Button secondary title={t('minigames.quit')} onPress={() => router.back()} /></View>
       {round.session.status === 'paused' && <Card><Title>{t('minigames.paused')}</Title><Muted>{t('minigames.pausedHelp')}</Muted></Card>}
       {round.feedback && <AppText accessibilityLiveRegion="polite">{t(`minigames.feedback.${round.feedback}`)}</AppText>}

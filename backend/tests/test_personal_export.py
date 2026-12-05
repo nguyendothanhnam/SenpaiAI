@@ -148,7 +148,8 @@ def test_limits_are_disclosed_and_json_stays_valid(ctx, monkeypatch):
 def test_registry_covers_all_owned_tables_and_no_credentials():
     registered = {model.__tablename__ for model in svc.MODELS}
     owned = {table.name for table in Base.metadata.tables.values() if 'user_id' in table.columns}
-    assert owned - {'push_subscriptions'} <= registered
+    assert owned - {'push_subscriptions', 'auth_sessions'} <= registered
+    assert 'auth_sessions' not in registered  # Never export refresh credentials.
     forbidden = {'hashed_password', 'auth', 'p256dh', 'endpoint', 'request_key', 'payload_hash', 'submission_hash', 'idempotency_key'}
     for model in svc.MODELS:
         fields = svc.FIELDS[model.__tablename__]
@@ -227,5 +228,6 @@ def test_authenticated_document_create_and_upload_assign_owner(ctx, monkeypatch)
     monkeypatch.setattr(library.library_service, 'extract_file_content', lambda *args: ('Japanese notes', '日本語 tiếng Việt'))
     created = asyncio.run(library.create_document(DocumentCreate(title='Notes', content='日本語', document_type='lesson'), users[0], db))
     uploaded = asyncio.run(library.upload_document_file(UploadFile(filename='notes.txt', file=io.BytesIO(b'notes')), 'Notes', 'lesson', None, '', users[0], db))
-    assert created.user_id == uploaded.user_id == users[0].id
+    assert created.is_mine and uploaded.is_mine
+    assert db.get(m.Document, created.id).user_id == db.get(m.Document, uploaded.id).user_id == users[0].id
     assert len(client.get('/auth/me/export/download').json()['tables']['documents']) == 2

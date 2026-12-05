@@ -99,6 +99,7 @@ class VideoSaveRequest(BaseModel):
     topic: str = Field(min_length=1, max_length=80)
     source_note: str = Field(default='', max_length=2000)
     segments: list[VideoSegment] = Field(default_factory=list, max_length=50)
+    subtitle_source: Literal['user','ai'] = 'user'
 
 
 @router.post('/video/parse')
@@ -125,6 +126,7 @@ def create_video_lesson(body: VideoSaveRequest, user: User = Depends(get_current
         segment['idx'] = index
         segment['ja'] = segment['ja'].strip()
         segment['vi'] = segment['vi'].strip()
+        segment['subtitle_source']=body.subtitle_source
         try:
             segment['tokens'] = furigana_tokens(segment['ja'])
         except RuntimeError:
@@ -207,7 +209,8 @@ def list_lessons(jlpt_level: Optional[str] = None, topic: Optional[str] = None,
     lessons = query.order_by(ListeningLesson.jlpt_level, ListeningLesson.id).offset(offset).limit(limit).all()
     return {"items": [{"id": x.id, "title": x.title, "jlpt_level": x.jlpt_level,
                         "topic": x.topic, "description": x.description,
-                        "duration_ms": x.duration_ms, "source": x.source}
+                        "duration_ms": x.duration_ms, "source": x.source,
+                        "subtitles_unreviewed":any(s.get('subtitle_source')=='ai' for s in (x.segments or []) if isinstance(s,dict))}
                        for x in lessons], "total": total, "limit": limit, "offset": offset}
 
 
@@ -238,7 +241,8 @@ def get_lesson(lesson_id: int, current_user: Optional[User] = Depends(optional_c
             "topic": lesson.topic, "description": lesson.description,
             "segments": enriched_segments, "duration_ms": lesson.duration_ms, "source": lesson.source,
             "video_url": lesson.video_url, "video_provider": lesson.video_provider, "video_id": lesson.video_id,
-            "source_note": lesson.source_note}
+            "source_note": lesson.source_note,
+            "subtitles_unreviewed":any(s.get('subtitle_source')=='ai' for s in enriched_segments)}
 
 
 @router.get("/lessons/{lesson_id}/audio")
@@ -310,7 +314,8 @@ def get_lesson_audio(lesson_id: int, range_header: Optional[str] = Header(None, 
 @router.post("/lessons/from-library")
 async def create_library_draft(body: LibraryDraftRequest, current_user: User = Depends(get_current_active_user),
                                db: Session = Depends(get_db)):
-    document = db.query(Document).filter(Document.id == body.document_id).first()
+    from ..services.library_service import library_service
+    document = library_service.get_document(db, body.document_id, user_id=current_user.id)
     if not document:
         raise HTTPException(404, "Library document not found")
     level = document.jlpt_level or current_user.current_jlpt_level or "N5"
@@ -329,7 +334,8 @@ async def create_library_draft(body: LibraryDraftRequest, current_user: User = D
 @router.post("/lessons/from-library/save", status_code=201)
 def save_library_lesson(body: LibraryLessonSaveRequest, current_user: User = Depends(get_current_active_user),
                         db: Session = Depends(get_db)):
-    document = db.query(Document).filter(Document.id == body.document_id).first()
+    from ..services.library_service import library_service
+    document = library_service.get_document(db, body.document_id, user_id=current_user.id)
     if not document:
         raise HTTPException(404, "Library document not found")
     if body.jlpt_level not in {"N5", "N4", "N3", "N2", "N1"}:

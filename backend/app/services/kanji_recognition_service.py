@@ -55,6 +55,10 @@ JLPT_ORDER = {"N5": 0, "N4": 1, "N3": 2, "N2": 3, "N1": 4}
 
 class KanjiRecognitionService:
     def recognize(self, payload: schemas.KanjiRecognitionRequest) -> schemas.KanjiRecognitionResponse:
+        if payload.lookup_mode:
+            from .kanji_lookup_recognition import recognize_lookup
+            raw = predict_kanji(payload.image_data, payload.strokes or [], None, top_k=20) if predict_kanji and payload.image_data else []
+            return recognize_lookup(payload, raw)
         model_info = get_model_info() if get_model_info else {"supported_kanji": [], "model_loaded": False}
         if not model_info.get("available") and not model_info.get("model_loaded"):
             return schemas.KanjiRecognitionResponse(

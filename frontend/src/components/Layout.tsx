@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react'
 import { useState } from 'react'
-import { Link } from 'react-router-dom'
+import { Link, useLocation } from 'react-router-dom'
 import { Coins, Menu, Moon, Sun, X, Flame } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { useAuth } from '../services/auth'
@@ -19,6 +19,7 @@ interface LayoutProps { children: ReactNode; placementRequired?: boolean }
 
 export default function Layout({ children, placementRequired = false }: LayoutProps) {
   const { t } = useTranslation('nav')
+  const wideContent=useLocation().pathname==='/listening'
   const [sidebarOpen, setSidebarOpen] = useState(false)
   const { user, logout } = useAuth()
   const { data: placementStatus } = useQuery(['placement', 'status', user?.id], () => placementAPI.status().then(res => res.data), { enabled: Boolean(user) && !placementRequired, staleTime: 30000, retry: 1 })
@@ -74,7 +75,7 @@ export default function Layout({ children, placementRequired = false }: LayoutPr
             <button type="button" onClick={toggleMode} aria-label={isDark ? t('switchLight') : t('switchDark')} title={t('mode', { mode })} className="rounded-full p-2 text-[color:var(--text-muted)] transition-colors hover:bg-[color:var(--accent)] hover:text-[color:var(--primary)]">{isDark ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}</button>
           </div></div>
         </div>
-        <main className="py-6"><div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">{children}</div></main>
+        <main className="py-6"><div className={wideContent ? "w-full px-4 sm:px-6" : "mx-auto max-w-7xl px-4 sm:px-6 lg:px-8"}>{children}</div></main>
       </div>
     </div>
   </div>

@@ -4,6 +4,7 @@ import { useQuery } from 'react-query'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import { motion, useReducedMotion } from 'framer-motion'
 import { BookOpen, Compass, MessageCircle, PenLine, Search } from 'lucide-react'
+import UnknownKanjiLookup from '../components/kanji/UnknownKanjiLookup'
 import KanjiCanvas from '../components/kanji/KanjiCanvas'
 import KanjiInfoPanel from '../components/kanji/KanjiInfoPanel'
 import KanjiStudy from '../components/kanji/KanjiStudy'
@@ -314,7 +315,7 @@ export default function Kanji() {
   const [params] = useSearchParams()
   const { user } = useAuth()
   const [mode, setMode] = useState(() => ['study', 'practice'].includes(params.get('mode')) ? params.get('mode') : 'recognize')
-  const [targetKanji, setTargetKanji] = useState('月')
+  const [targetKanji, setTargetKanji] = useState(() => params.get('search') || '月')
   const [status, setStatus] = useState('idle')
   const [predictions, setPredictions] = useState([])
   const [recent, setRecent] = useState([])
@@ -325,7 +326,7 @@ export default function Kanji() {
   const [recognitionMessage, setRecognitionMessage] = useState('')
   const [lowConfidence, setLowConfidence] = useState(false)
   const [selectedKanjiSource, setSelectedKanjiSource] = useState(null)
-  const [exploreSearch, setExploreSearch] = useState('')
+  const [exploreSearch, setExploreSearch] = useState(() => params.get('search') || '')
   const [exploreJlpt, setExploreJlpt] = useState(() => placementDefault(params.toString(), user?.current_jlpt_level, [...KANJI_DICTIONARY_LEVELS, 'all'], 'all'))
 
   const dictionaryQuery = useQuery(
@@ -490,7 +491,7 @@ export default function Kanji() {
         </div>
       </div>
 
-      {mode === 'study' ? <KanjiStudy /> : mode === 'practice' ? <KanjiWriting initialKanji={selectedInfo.kanji} /> : mode === 'explore' ? (
+      {mode === 'recognize' ? <UnknownKanjiLookup /> : mode === 'study' ? <KanjiStudy /> : mode === 'practice' ? <KanjiWriting initialKanji={selectedInfo.kanji} /> : mode === 'explore' ? (
         <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_360px]">
           <div className="rounded-3xl border border-[color:var(--border)] bg-[color:var(--card-glass)] p-6 shadow-sm">
             <div className="flex items-center gap-3">

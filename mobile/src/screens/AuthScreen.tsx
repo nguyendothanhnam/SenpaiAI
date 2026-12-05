@@ -1,5 +1,5 @@
 import { KeyboardInput as TextInput, KeyboardScrollView as ScrollView, KeyboardLayout } from '../components/KeyboardLayout'
-import { useRef, useState, type ComponentRef } from 'react'
+import { useEffect, useRef, useState, type ComponentRef } from 'react'
 import { Controller, useForm, type RegisterOptions } from 'react-hook-form'
 import { ActivityIndicator, Pressable, StyleSheet, View } from 'react-native'
 import { router } from 'expo-router'
@@ -18,7 +18,7 @@ import { apiConfiguration } from '../config/env'
 import { gradientColors, nativeColor } from '../theme/nativeStyle'
 
 interface Values { email: string; username: string; password: string; confirmPassword: string }
-export function AuthScreen({ registering = false }: { registering?: boolean }) {
+export function AuthScreen({ registering = false, reauth = false }: { registering?: boolean; reauth?: boolean }) {
   const { t, i18n } = useTranslation('auth')
   const { t: mobile } = useTranslation('mobile')
   const { login, register, expired } = useAuth()
@@ -29,7 +29,9 @@ export function AuthScreen({ registering = false }: { registering?: boolean }) {
   const [focused, setFocused] = useState<keyof Values | null>(null)
   const inputs = useRef<Partial<Record<keyof Values, ComponentRef<typeof TextInput> | null>>>({})
   const [created, setCreated] = useState(false)
-  const { control, handleSubmit, getValues, formState: { isSubmitting } } = useForm<Values>({ defaultValues: { email: '', username: '', password: '', confirmPassword: '' } })
+  const { control, handleSubmit, getValues, reset, formState: { isSubmitting } } = useForm<Values>({ defaultValues: { email: '', username: '', password: '', confirmPassword: '' } })
+
+  useEffect(() => { reset(); setError(null); setCreated(false); setShowPassword(false); setShowConfirmPassword(false) }, [registering, reset])
 
   const fields: { name: keyof Values; label: string; rules: RegisterOptions<Values, keyof Values> }[] = [
     { name: 'email', label: 'email', rules: { required: 'validation.emailRequired', validate: (value) => isValidEmail(value) || 'validation.emailInvalid' } },
@@ -58,11 +60,11 @@ export function AuthScreen({ registering = false }: { registering?: boolean }) {
         <AppText accessibilityRole="header" style={{ fontSize: 40, lineHeight: 48, letterSpacing: -1.4, fontWeight: '800', color: colors.primary }}>SenpaiAI</AppText>
         <AppText style={{ fontSize: 14, color: colors.textMuted, textAlign: 'center' }}>{t('tagline')}</AppText>
       </View>
-      <View accessibilityRole="tablist" style={[authStyles.tabs, { backgroundColor: colors.bgElevated }]}>
+      {!reauth && <View accessibilityRole="tablist" style={[authStyles.tabs, { backgroundColor: colors.bgElevated }]}>
         {([false, true] as const).map(value => <Pressable key={String(value)} accessibilityRole="tab" accessibilityState={{ selected: registering === value, disabled: isSubmitting }} disabled={isSubmitting} onPress={() => { if (registering !== value) router.replace(value ? '/(auth)/register' : '/(auth)/login') }} style={[authStyles.tab, { backgroundColor: registering === value ? colors.primary : 'transparent' }]}>
           <AppText style={{ fontSize: 14, lineHeight: 20, fontWeight: '600', color: registering === value ? colors.primaryContrast : colors.textMuted }}>{t(value ? 'signUpTab' : 'signInTab')}</AppText>
         </Pressable>)}
-      </View>
+      </View>}
       {expired && <AppText accessibilityRole="alert">{i18n.t('unauthorized', { ns: 'errors' })}</AppText>}
       {fields.map(({ name, label, rules }, index) => <Controller key={name} control={control} name={name} rules={rules} render={({ field: { onChange, onBlur, value, ref }, fieldState }) => <View style={{ gap: 8 }}>
         <AppText nativeID={`${name}-label`} style={{ fontSize: 14, lineHeight: 20, fontWeight: '500' }}>{t(label)}</AppText>
@@ -76,7 +78,8 @@ export function AuthScreen({ registering = false }: { registering?: boolean }) {
           placeholderTextColor={colors.textMuted}
           autoCapitalize="none" autoCorrect={false}
           keyboardType={name === 'email' ? 'email-address' : 'default'}
-          autoComplete={name === 'email' ? 'email' : name === 'username' ? 'username' : registering ? 'new-password' : 'current-password'}
+          textContentType={name === 'email' ? (registering ? 'emailAddress' : 'username') : name === 'username' ? 'username' : registering ? 'newPassword' : 'password'}
+          autoComplete={name === 'email' ? (registering ? 'email' : 'username') : name === 'username' ? 'username' : registering ? 'new-password' : 'current-password'}
           secureTextEntry={name === 'password' ? !showPassword : name === 'confirmPassword' ? !showConfirmPassword : false}
           returnKeyType={index === fields.length - 1 ? 'done' : 'next'}
           submitBehavior="submit"

@@ -18,5 +18,7 @@ function serialize<T>(operation: () => Promise<T>): Promise<T> {
 export const secureToken: TokenStorage = {
   get: () => serialize(() => SecureStore.getItemAsync(KEY, options)),
   set: (token) => serialize(() => SecureStore.setItemAsync(KEY, token, options)),
-  remove: () => serialize(() => SecureStore.deleteItemAsync(KEY, options)),
+  remove: () => serialize(async () => { await SecureStore.deleteItemAsync(KEY, options); await SecureStore.deleteItemAsync(`${KEY}.refresh`, options) }),
+  getRefresh: () => serialize(() => SecureStore.getItemAsync(`${KEY}.refresh`, options)),
+  setRefresh: (token) => serialize(() => token ? SecureStore.setItemAsync(`${KEY}.refresh`, token, options) : SecureStore.deleteItemAsync(`${KEY}.refresh`, options)),
 }

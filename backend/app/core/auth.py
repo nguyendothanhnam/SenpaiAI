@@ -1,4 +1,4 @@
-from datetime import datetime, timedelta
+from datetime import datetime, timedelta, timezone
 from typing import Optional
 from jose import JWTError, jwt
 from passlib.context import CryptContext
@@ -63,6 +63,12 @@ def get_current_user(
     user = db.query(User).filter(User.email == token_data.email).first()
     if user is None:
         raise credentials_exception
+    sid = jwt.decode(credentials.credentials, settings.secret_key, algorithms=[settings.algorithm]).get('sid')
+    if sid:
+        from ..models.database import AuthSession
+        session = db.query(AuthSession).filter_by(id=sid, user_id=user.id, revoked=False).first()
+        if not session or (session.expires_at.astimezone(timezone.utc) if session.expires_at.tzinfo else session.expires_at.replace(tzinfo=timezone.utc)) <= datetime.now(timezone.utc):
+            raise credentials_exception
     return user
 
 def get_current_active_user(current_user: User = Depends(get_current_user)):

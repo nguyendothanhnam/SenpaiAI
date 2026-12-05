@@ -171,7 +171,7 @@ async def send_message(message: ChatMessage,
         if not context and kind!='translation':
             level=message.jlpt_level or current_user.current_jlpt_level
             public_ids = {str(doc_id) for (doc_id,) in db.query(Document.id).filter(
-                Document.user_id.is_(None), Document.document_type.in_(CHAT_DOCUMENT_TYPES),
+                Document.scope == "system", Document.document_type.in_(CHAT_DOCUMENT_TYPES),
             )}
             for filters in ([{'jlpt_level': level}, None] if level else [None]):
                 results = chroma_service.search_documents(

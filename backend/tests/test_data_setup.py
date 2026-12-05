@@ -98,9 +98,9 @@ def test_index_failure_does_not_replace_existing_file(db,tmp_path,monkeypatch):
 
 def test_inventory_covers_every_script_and_migration():
     report=health.inventory()
-    assert report['heads']==['0029']
-    assert len(report['migrations'])==29
-    assert report['migrations'][-1]['parent']=='0028'
+    assert report['heads']==['0031']
+    assert len(report['migrations'])==31
+    assert report['migrations'][-1]['parent']=='0030'
     assert next(row for row in report['migrations'] if row['revision']=='0014')['file']=='0014_placement.py'
     assert any(row['path']=='backend/populate_data.py' and row['repeatability']=='unsafe_to_repeat' for row in report['scripts'])
     assert len(report['scripts'])==len(list((health.BACKEND/'scripts').glob('*.py')))+len(list((health.PROJECT/'scripts').glob('*.py')))+1

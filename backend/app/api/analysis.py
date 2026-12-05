@@ -8,6 +8,7 @@ from ..models.database import User
 from ..models.schemas import (
     GrammarAnalysisRequest,
     GrammarAnalysisResponse,
+    GrammarTranslationReportRequest,
     TranslationRequest,
     TranslationResponse,
     ErrorResponse
@@ -15,6 +16,15 @@ from ..models.schemas import (
 from ..services.llm_service import japanese_service
 
 router = APIRouter(prefix="/analysis", tags=["analysis"])
+
+@router.post('/grammar/report',status_code=201)
+def report_translation(payload: GrammarTranslationReportRequest,
+                       current_user: User=Depends(get_current_active_user),db: Session=Depends(get_db)):
+    from ..models.database import GrammarTranslationReport
+    if db.query(GrammarTranslationReport).filter_by(user_id=current_user.id).count()>=100:
+        raise HTTPException(429,'grammar_report_limit')
+    row=GrammarTranslationReport(user_id=current_user.id,**payload.model_dump());db.add(row);db.commit();db.refresh(row)
+    return {'id':row.id,'status':'recorded'}
 
 @router.post("/grammar", response_model=GrammarAnalysisResponse)
 async def analyze_grammar(
@@ -28,16 +38,24 @@ async def analyze_grammar(
         if not text or not re.search(r'[\u3040-\u30ff\u3400-\u9fff]', text):
             raise HTTPException(status_code=422, detail='grammar_japanese_required')
         language = request.response_language or current_user.ui_language or 'vi'
-        analysis_result = await japanese_service.analyze_grammar(text, response_language=language)
+        analysis_result = await japanese_service.analyze_grammar(text,response_language=language,stage=request.stage)
+        leading=len(request.text)-len(request.text.lstrip())
+        vocabulary=[{**word,**({'start':word['start']+leading,'end':word['end']+leading} if 'start'in word and 'end'in word else {})}
+                    for word in analysis_result.get('vocabulary',[])]
 
         
         return GrammarAnalysisResponse(
             text=request.text,
             analysis_status=analysis_result.get('analysis_status', 'complete'),
             analysis_note=analysis_result.get('analysis_note'),
+            analysis_source=analysis_result.get('analysis_source'),
+            ai_status=analysis_result.get('ai_status'),
+            difficulty_details=analysis_result.get('difficulty_details'),
+            translation_check=analysis_result.get('translation_check'),
+            timings_ms=analysis_result.get('timings_ms',{}),
             jlpt_level=analysis_result.get("jlpt_level", "N3"),
             sentence_meaning=analysis_result.get("sentence_meaning"),
-            vocabulary=analysis_result.get("vocabulary", []),
+            vocabulary=vocabulary,
             grammar_patterns=analysis_result.get("grammar_patterns", []),
             grammar_points=analysis_result.get("grammar_points", []),
             translation=analysis_result.get("translation"),

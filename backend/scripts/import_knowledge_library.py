@@ -304,10 +304,11 @@ def upsert_knowledge_items(db, items: List[Dict[str, Any]], dry_run: bool = Fals
                 continue
 
             # Kiểm tra xem tài liệu đã có trong PostgreSQL chưa (theo title hoặc japanese)
-            existing = db.query(Document).filter(Document.title == title).first()
+            existing = db.query(Document).filter(Document.scope == "system", Document.title == title).first()
             if not existing and raw_item.get("japanese"):
                 # Thử tìm theo tiêu đề bắt đầu bằng loại và từ tiếng Nhật
                 existing = db.query(Document).filter(
+                    Document.scope == "system",
                     Document.title.ilike(f"%{raw_item['japanese']}%"),
                     Document.document_type == doc_type
                 ).first()

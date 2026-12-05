@@ -1,6 +1,7 @@
 import { ThemeBackdrop } from '../src/theme/ThemeBackdrop'
 import { useEffect } from 'react'
-import { AppState } from 'react-native'
+import { AppState, Modal, View } from 'react-native'
+import { AuthScreen } from '../src/screens/AuthScreen'
 import { Stack, type ErrorBoundaryProps } from 'expo-router'
 import { StatusBar } from 'expo-status-bar'
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context'
@@ -27,7 +28,7 @@ export function ErrorBoundary({ retry }: ErrorBoundaryProps) {
 }
 
 function Navigation() {
-  const { status, retry, logout } = useAuth()
+  const { status, retry, logout, expired, renewalWarning } = useAuth()
   const { ready: languageReady } = useLanguage()
   const { ready: themeReady, colors, resolvedMode } = useTheme()
   const { t } = useTranslation('mobile')
@@ -42,6 +43,10 @@ function Navigation() {
   </SafeAreaView>
   return <>
     <AccountThemeBridge />
+    {renewalWarning && !expired && <View style={{ padding: 12, backgroundColor: colors.card }}><AppText accessibilityRole="alert">{i18n.t('sessionWarning', { ns: 'auth' })}</AppText></View>}
+    <Modal visible={expired && status === 'authenticated'} animationType="slide" onRequestClose={() => undefined}>
+      <AuthScreen reauth />
+    </Modal>
     <StatusBar style={resolvedMode === 'dark' ? 'light' : 'dark'} />
     <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.screen } }}>
       <Stack.Screen name="index" />
@@ -53,7 +58,7 @@ function Navigation() {
         {['games/index', 'games/[game]'].map(name => <Stack.Screen key={name} name={name} options={{ headerShown: true, title: i18n.t('minigames.title'), headerStyle: { backgroundColor: colors.card }, headerTintColor: colors.text }} />)}
         {['study/index', 'study/quiz', 'study/flashcard', 'study/editor', 'study/import', 'study/quiz-play', 'study/flashcard-play', 'study/flashcard-detail', 'study/flashcard-editor', 'study/flashcard-learn', 'study/flashcard-test', 'study/flashcard-stats'].map(name => <Stack.Screen key={name} name={name} options={{ headerShown: true, title: t('phase4.hub'), headerStyle: { backgroundColor: colors.card }, headerTintColor: colors.text }} />)}
         {['kanji', 'kanji/[character]', 'kanji-quiz', 'kanji-write', 'theme-shop', 'export-data'].map(name => <Stack.Screen key={name} name={name} options={{ headerShown: true, title: t(name.startsWith('kanji') ? 'phase3.kanji' : name === 'theme-shop' ? 'phase3.themeShop' : 'phase3.exportData'), headerStyle: { backgroundColor: colors.card }, headerTintColor: colors.text }} />)}
-        {['grammar', 'grammar-progress', 'chat-folders', 'conversation/[id]'].map(name => <Stack.Screen key={name} name={name} options={{ headerShown: true, title: t(name === 'grammar' ? 'phase2.grammar' : name === 'grammar-progress' ? 'phase2.progress' : name === 'chat-folders' ? 'phase2.manageFolders' : 'phase2.conversation'), headerStyle: { backgroundColor: colors.card }, headerTintColor: colors.text }} />)}
+        {['grammar-lesson/[id]', 'grammar', 'grammar-progress', 'chat-folders', 'conversation/[id]'].map(name => <Stack.Screen key={name} name={name} options={{ headerShown: true, title: t(name.startsWith('grammar-lesson') || name === 'grammar' ? 'phase2.grammar' : name === 'grammar-progress' ? 'phase2.progress' : name === 'chat-folders' ? 'phase2.manageFolders' : 'phase2.conversation'), headerStyle: { backgroundColor: colors.card }, headerTintColor: colors.text }} />)}
         <Stack.Screen name="daily-exercise" options={{ headerShown: true, title: i18n.t('daily.title'), headerStyle: { backgroundColor: colors.card }, headerTintColor: colors.text }} />
         <Stack.Screen name="library-document/[id]" options={{ headerShown: true, title: i18n.t('library.documentDetail'), headerStyle: { backgroundColor: colors.card }, headerTintColor: colors.text }} />
         <Stack.Screen name="library-editor" options={{ headerShown: true, title: i18n.t('library.documentDialog'), headerStyle: { backgroundColor: colors.card }, headerTintColor: colors.text }} />

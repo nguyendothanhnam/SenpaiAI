@@ -87,7 +87,9 @@ try {
   const guidanceVi = renderToStaticMarkup(React.createElement(KanjiInfoPanel))
   assert.ok(guidanceVi.includes('Hướng dẫn sử dụng'))
   assert.ok(!guidanceVi.includes('How to use'))
-  const resultsVi = renderToStaticMarkup(React.createElement(PredictionResult, { status: 'success', predictions: [{ kanji: '猫', meaning: 'cat', confidence: .92, reason: 'CNN match 92%', strokes: 11 }] }))
+  const resultClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+  const resultsVi = renderToStaticMarkup(React.createElement(QueryClientProvider, { client: resultClient }, React.createElement(PredictionResult, { status: 'success', predictions: [{ kanji: '猫', meaning: 'cat', confidence: .92, reason: 'CNN match 92%', strokes: 11 }] })))
+  resultClient.clear()
   assert.ok(resultsVi.includes('Kết quả nhận dạng'))
   assert.ok(resultsVi.includes('mèo'))
   assert.ok(!resultsVi.includes('Unknown meaning'))
@@ -101,13 +103,13 @@ try {
   kanjiClient.clear()
   const { default: ListeningExercises } = await server.ssrLoadModule('/src/components/listening/ListeningExercises.tsx')
   const exerciseClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
-  exerciseClient.setQueryData(['listening-exercises', 17], { lesson_id: 17, revision: 'test-revision', questions: [
+  exerciseClient.setQueryData(['listening-exercises', 17, null], { lesson_id: 17, revision: 'test-revision', questions: [
     { id: 'dictation-0', mode: 'dictation', segment_index: 0, accepts_kana: true },
     { id: 'cloze-0', mode: 'cloze', segment_index: 0, prefix: '日本語を', suffix: '。' },
     { id: 'comprehension-0', mode: 'comprehension', segment_index: 0, options: [{ id: 'a', text: '日本語を勉強します。' }, { id: 'b', text: '学校へ行きます。' }] },
   ] })
-  exerciseClient.setQueryData(['listening-attempts', 17], { items: [] })
-  const exercisesVi = renderToStaticMarkup(React.createElement(QueryClientProvider, { client: exerciseClient }, React.createElement(ListeningExercises, { lessonId: 17, audioReady: true, onPlaySegment: () => {} })))
+  exerciseClient.setQueryData(['listening-attempts', 17, null], { items: [] })
+  const exercisesVi = renderToStaticMarkup(React.createElement(QueryClientProvider, { client: exerciseClient }, React.createElement(AuthProvider, null, React.createElement(ListeningExercises, { lessonId: 17, audioReady: true, onPlaySegment: () => {} }))))
   assert.ok(exercisesVi.includes('Nghe và gõ lại'))
   assert.ok(exercisesVi.includes('Điền chỗ trống'))
   assert.ok(exercisesVi.includes('Chọn đáp án đúng'))

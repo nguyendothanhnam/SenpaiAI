@@ -35,7 +35,7 @@ function render(language='vi',data=model(),failed=false) {
   'lucide-react':new Proxy({},{get:()=>()=>null}),
   'react-query':{useQuery:(key)=>({data:failed?undefined:key[2]==='overview'?data.overview:key[2]==='reports'?{items:[data.report],has_more:false}:undefined,isLoading:false,isError:failed,refetch(){}}),useQueryClient:()=>({invalidateQueries(){}}),useMutation:()=>({mutate(){},reset(){}})},
   '../services/auth':{useAuth:()=>({user:{id:7,current_jlpt_level:'N5'}})},
-  '../services/learning':{learningAPI:{}},
+  '../services/learning':{learningAPI:{}},'../features/learning/section':load('../src/features/learning/section.ts',{}),
   '../components/LoadingSpinner':{default:()=>null,__esModule:true},
  }
  modules['../components/learning/LearningCharts']=load('../src/components/learning/LearningCharts.tsx',modules)
@@ -109,4 +109,20 @@ test('reusable API keeps all endpoints owned and goal saving separate from JLPT 
  assert.equal(calls[3][2].params.period,'month')
  assert.equal(calls[4][1],'/learning/goals')
  assert.ok(calls.every(([,path])=>!path.includes('user_id')&&!path.includes('/auth/')))
+})
+
+test('progress has four translated tabs and one selected section',()=>{
+ for(const language of ['vi','en']){
+  const html=render(language)
+  assert.equal((html.match(/role="tab"/g)||[]).length,4)
+  assert.equal((html.match(/role="tabpanel"/g)||[]).length,4)
+  assert.equal((html.match(/aria-selected="true"/g)||[]).length,1)
+  for(const key of ['roadmap','skills','reports'])assert.match(html,new RegExp(`id="learning-panel-${key}"[^>]*hidden=""`))
+ }
+})
+test('stored section values are bounded and account scoped',()=>{
+ const {learningSection,learningSectionKey}=load('../src/features/learning/section.ts',{})
+ for(const key of ['overview','roadmap','skills','reports'])assert.equal(learningSection(key),key)
+ for(const value of ['bad',null,undefined,{},42])assert.equal(learningSection(value),'overview')
+ assert.notEqual(learningSectionKey(1),learningSectionKey(2))
 })

@@ -22,7 +22,7 @@ interface RegisterFormData {
   confirmPassword: string
 }
 
-export default function Login() {
+export default function Login({ reauth = false, onAuthenticated }: { reauth?: boolean; onAuthenticated?: () => void }) {
   const navigate = useNavigate()
   const { t } = useTranslation('auth')
   const [isLogin, setIsLogin] = useState(true)
@@ -33,8 +33,8 @@ export default function Login() {
   const [sessionExpired, setSessionExpired] = useState(() => sessionStorage.getItem('senpai-session-expired') === '1')
   const { login, register } = useAuth()
 
-  const loginForm = useForm<LoginFormData>()
-  const registerForm = useForm<RegisterFormData>()
+  const loginForm = useForm<LoginFormData>({ defaultValues: { email: '', password: '' } })
+  const registerForm = useForm<RegisterFormData>({ defaultValues: { email: '', username: '', password: '', confirmPassword: '' } })
 
   const inputClassName =
     'w-full rounded-xl border border-[color:var(--border)] bg-[color:var(--card-glass)] px-4 py-3 text-sm text-[color:var(--text)] outline-none transition focus:border-[color:var(--border)] focus:ring-2 focus:ring-[color:var(--primary)]'
@@ -47,7 +47,10 @@ export default function Login() {
       sessionStorage.removeItem('senpai-session-expired')
       setSessionExpired(false)
       toast.success(t('welcome'))
-      navigate('/chat')
+      const destination = sessionStorage.getItem('senpai-return-to')
+      sessionStorage.removeItem('senpai-return-to')
+      onAuthenticated?.()
+      if (!reauth) navigate(destination?.startsWith('/') && !destination.startsWith('//') && !destination.startsWith('/login') ? destination : '/chat')
     } catch (error: any) {
       setLoginError(error)
     } finally {
@@ -65,7 +68,10 @@ export default function Login() {
     try {
       await register(data.email, data.username, data.password)
       toast.success(t('accountCreated'))
-      navigate('/chat')
+      const destination = sessionStorage.getItem('senpai-return-to')
+      sessionStorage.removeItem('senpai-return-to')
+      onAuthenticated?.()
+      if (!reauth) navigate(destination?.startsWith('/') && !destination.startsWith('//') && !destination.startsWith('/login') ? destination : '/chat')
     } catch (error: any) {
       toast.error(getErrorMessage(error))
     } finally {
@@ -85,11 +91,11 @@ export default function Login() {
             <p className="text-sm text-[color:var(--text-muted)]">{t('tagline')}</p>
           </div>
 
-          <div className="rounded-full bg-[color:var(--bg-elevated)] p-1">
+          {!reauth && <div className="rounded-full bg-[color:var(--bg-elevated)] p-1">
             <div className="grid grid-cols-2 gap-1">
               <button
                 type="button"
-                onClick={() => { setIsLogin(true); setLoginError(null) }}
+                onClick={() => { setIsLogin(true); setLoginError(null); loginForm.reset(); registerForm.reset(); setShowPassword(false); setShowConfirmPassword(false) }}
                 className={`rounded-full px-4 py-2 text-sm font-semibold transition ${
                   isLogin
                     ? 'bg-[color:var(--primary)] text-[color:var(--primary-contrast)] shadow-sm'
@@ -100,7 +106,7 @@ export default function Login() {
               </button>
               <button
                 type="button"
-                onClick={() => { setIsLogin(false); setLoginError(null) }}
+                onClick={() => { setIsLogin(false); setLoginError(null); loginForm.reset(); registerForm.reset(); setShowPassword(false); setShowConfirmPassword(false) }}
                 className={`rounded-full px-4 py-2 text-sm font-semibold transition ${
                   !isLogin
                     ? 'bg-[color:var(--primary)] text-[color:var(--primary-contrast)] shadow-sm'
@@ -110,12 +116,12 @@ export default function Login() {
                 {t('signUpTab')}
               </button>
             </div>
-          </div>
+          </div>}
 
           <AnimatePresence mode="wait">
             {isLogin ? (
               <motion.form
-                key="login-form"
+                key="login-form" autoComplete="on"
                 initial={{ opacity: 0, y: 8 }}
                 animate={{ opacity: 1, y: 0 }}
                 exit={{ opacity: 0, y: -8 }}
@@ -134,7 +140,7 @@ export default function Login() {
                   </p>
                 )}
                 <div>
-                  <label htmlFor="email" className="mb-2 block text-sm font-medium text-[color:var(--text)]">
+                  <label htmlFor="login-email" className="mb-2 block text-sm font-medium text-[color:var(--text)]">
                     {t('email')}
                   </label>
                   <input
@@ -142,7 +148,7 @@ export default function Login() {
                       required: 'validation.emailRequired',
                       validate: (value) => isValidEmail(value) || 'validation.emailInvalid'
                     })}
-                    type="email"
+                    id="login-email" autoComplete="username" type="email"
                     className={inputClassName}
                     placeholder={t('emailPlaceholder')}
                   />
@@ -154,7 +160,7 @@ export default function Login() {
                 </div>
 
                 <div>
-                  <label htmlFor="password" className="mb-2 block text-sm font-medium text-[color:var(--text)]">
+                  <label htmlFor="login-password" className="mb-2 block text-sm font-medium text-[color:var(--text)]">
                     {t('password')}
                   </label>
                   <div className="relative">
@@ -162,7 +168,7 @@ export default function Login() {
                       {...loginForm.register('password', {
                         required: 'validation.passwordRequired'
                       })}
-                      type={showPassword ? 'text' : 'password'}
+                      id="login-password" autoComplete="current-password" type={showPassword ? 'text' : 'password'}
                       className={`${inputClassName} pr-11`}
                       placeholder={t('passwordPlaceholder')}
                     />
@@ -203,7 +209,7 @@ export default function Login() {
               </motion.form>
             ) : (
               <motion.form
-                key="register-form"
+                key="register-form" autoComplete="off"
                 initial={{ opacity: 0, y: 8 }}
                 animate={{ opacity: 1, y: 0 }}
                 exit={{ opacity: 0, y: -8 }}
@@ -212,7 +218,7 @@ export default function Login() {
                 className="space-y-5"
               >
                 <div>
-                  <label htmlFor="email" className="mb-2 block text-sm font-medium text-[color:var(--text)]">
+                  <label htmlFor="register-email" className="mb-2 block text-sm font-medium text-[color:var(--text)]">
                     {t('email')}
                   </label>
                   <input
@@ -220,7 +226,7 @@ export default function Login() {
                       required: 'validation.emailRequired',
                       validate: (value) => isValidEmail(value) || 'validation.emailInvalid'
                     })}
-                    type="email"
+                    id="register-email" autoComplete="email" type="email"
                     className={inputClassName}
                     placeholder={t('emailPlaceholder')}
                   />
@@ -232,7 +238,7 @@ export default function Login() {
                 </div>
 
                 <div>
-                  <label htmlFor="username" className="mb-2 block text-sm font-medium text-[color:var(--text)]">
+                  <label htmlFor="register-username" className="mb-2 block text-sm font-medium text-[color:var(--text)]">
                     {t('username')}
                   </label>
                   <input
@@ -240,7 +246,7 @@ export default function Login() {
                       required: 'validation.usernameRequired',
                       validate: (value) => isValidUsername(value) || 'validation.usernameInvalid'
                     })}
-                    type="text"
+                    id="register-username" autoComplete="username" type="text"
                     className={inputClassName}
                     placeholder={t('usernamePlaceholder')}
                   />
@@ -252,7 +258,7 @@ export default function Login() {
                 </div>
 
                 <div>
-                  <label htmlFor="password" className="mb-2 block text-sm font-medium text-[color:var(--text)]">
+                  <label htmlFor="register-password" className="mb-2 block text-sm font-medium text-[color:var(--text)]">
                     {t('password')}
                   </label>
                   <div className="relative">
@@ -261,7 +267,7 @@ export default function Login() {
                         required: 'validation.passwordRequired',
                         validate: (value) => isValidPassword(value) || 'validation.passwordMin'
                       })}
-                      type={showPassword ? 'text' : 'password'}
+                      id="register-password" autoComplete="new-password" type={showPassword ? 'text' : 'password'}
                       className={`${inputClassName} pr-11`}
                       placeholder={t('newPasswordPlaceholder')}
                     />
@@ -286,7 +292,7 @@ export default function Login() {
                 </div>
 
                 <div>
-                  <label htmlFor="confirmPassword" className="mb-2 block text-sm font-medium text-[color:var(--text)]">
+                  <label htmlFor="register-confirm-password" className="mb-2 block text-sm font-medium text-[color:var(--text)]">
                     {t('confirmPassword')}
                   </label>
                   <div className="relative">
@@ -294,7 +300,7 @@ export default function Login() {
                       {...registerForm.register('confirmPassword', {
                         required: 'validation.confirmRequired'
                       })}
-                      type={showConfirmPassword ? 'text' : 'password'}
+                      id="register-confirm-password" autoComplete="new-password" type={showConfirmPassword ? 'text' : 'password'}
                       className={`${inputClassName} pr-11`}
                       placeholder={t('confirmPlaceholder')}
                     />

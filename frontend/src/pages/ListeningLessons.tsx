@@ -22,6 +22,7 @@ export default function ListeningLessons() {
   const [page, setPage] = useState(0)
   const [pageInput, setPageInput] = useState('1')
   const [source, setSource] = useState('')
+  const [extraFilters,setExtraFilters]=useState(false)
   const [createOpen, setCreateOpen] = useState(false)
   const [createTab, setCreateTab] = useState<'video' | 'library'>('video')
   const [documentSearch, setDocumentSearch] = useState('')
@@ -95,30 +96,18 @@ export default function ListeningLessons() {
           ))}
         </div>
       </div>
-      <div className="grid gap-3 border-t border-[color:var(--border)] pt-4 sm:grid-cols-2 xl:grid-cols-[minmax(0,2fr)_minmax(0,1fr)_minmax(0,1fr)]">
-        <label className="grid min-w-0 gap-1.5 text-sm font-semibold sm:col-span-2 xl:col-span-1">
-          <span>{t('listening.searchButton')}</span>
-          <span className="relative block">
-            <Search className="pointer-events-none absolute left-3.5 top-3.5 h-4 w-4 text-[color:var(--text-muted)]" aria-hidden="true" />
-            <input type="search" value={search} onChange={event => { setSearch(event.target.value); setPage(0) }}
-              placeholder={t('listening.search')} className="listening-input listening-filter-search w-full" />
-          </span>
-        </label>
-        <label className="grid min-w-0 gap-1.5 text-sm font-semibold">
-          {t('listening.source')}
-          <select value={source} onChange={event => { setSource(event.target.value); setPage(0) }} className="listening-input w-full">
-            <option value="">{t('listening.allLessons')}</option>
-            <option value="library">{t('listening.myLibraryLessons')}</option>
-          </select>
-        </label>
-        <label className="grid min-w-0 gap-1.5 text-sm font-semibold">
-          {t('listening.topic')}
-          <input type="search" value={topic} onChange={event => { setTopic(event.target.value); setPage(0) }}
-            placeholder={t('listening.ui.topicFilter')} className="listening-input w-full" />
-        </label>
+      <div className="grid gap-3 border-t border-[color:var(--border)] pt-3 lg:grid-cols-2">
+        <label className="grid min-w-0 gap-1.5 text-sm font-semibold"><span>{t('listening.searchButton')}</span><span className="relative block"><Search className="pointer-events-none absolute left-3.5 top-3.5 h-4 w-4 text-[color:var(--text-muted)]" aria-hidden="true"/><input type="search" value={search} onChange={event=>{setSearch(event.target.value);setPage(0)}} placeholder={t('listening.search')} className="listening-input listening-filter-search w-full"/></span></label>
+        <button type="button" className="listening-secondary sm:hidden" aria-expanded={extraFilters} aria-controls="listening-extra-filters" onClick={()=>setExtraFilters(value=>!value)}>{t('listening.filters.more',{count:Number(Boolean(source))+Number(Boolean(topic))})}</button>
+        <div id="listening-extra-filters" className={`${extraFilters?'grid':'hidden'} gap-3 sm:grid sm:grid-cols-2`}>
+          <label className="grid min-w-0 gap-1.5 text-sm font-semibold">{t('listening.source')}<select value={source} onChange={event=>{setSource(event.target.value);setPage(0)}} className="listening-input w-full"><option value="">{t('listening.allLessons')}</option><option value="library">{t('listening.myLibraryLessons')}</option><option value="video">{t('listening.ui.sources.video')}</option></select></label>
+          <label className="grid min-w-0 gap-1.5 text-sm font-semibold">{t('listening.topic')}<input type="search" value={topic} onChange={event=>{setTopic(event.target.value);setPage(0)}} placeholder={t('listening.ui.topicFilter')} className="listening-input w-full"/></label>
+        </div>
       </div>
+      {(source||topic||search) && <button type="button" className="listening-secondary" onClick={()=>{setSource('');setTopic('');setSearch('');setPage(0)}}>{t('listening.filters.clear')}</button>}
+
     </section>
-    {query.isLoading ? <div role="status" className="listening-glass flex items-center justify-center gap-3 p-10 text-center text-[color:var(--text-muted)]"><Loader2 className="h-5 w-5 animate-spin" aria-hidden="true" />{t('listening.loading')}</div> : query.isError ? <div role="alert" className="listening-glass space-y-3 p-8 text-center"><p>{t('listening.loadError')}</p><button type="button" onClick={() => void query.refetch()} className="listening-secondary">{t('listening.retry')}</button></div> : lessons.length === 0 ? <div className="listening-glass space-y-3 p-10 text-center text-[color:var(--text-muted)]"><Headphones className="mx-auto h-8 w-8" aria-hidden="true" /><p>{t('listening.empty')}</p></div> : <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">{lessons.map(lesson => <ListeningLessonCard key={lesson.id} lesson={lesson} userId={user?.id} />)}</div>}
+    {query.isLoading ? <div role="status" className="listening-glass flex items-center justify-center gap-3 p-10 text-center text-[color:var(--text-muted)]"><Loader2 className="h-5 w-5 animate-spin" aria-hidden="true" />{t('listening.loading')}</div> : query.isError ? <div role="alert" className="listening-glass space-y-3 p-8 text-center"><p>{t('listening.loadError')}</p><button type="button" onClick={() => void query.refetch()} className="listening-secondary">{t('listening.retry')}</button></div> : lessons.length === 0 ? <div className="listening-glass space-y-3 p-10 text-center text-[color:var(--text-muted)]"><Headphones className="mx-auto h-8 w-8" aria-hidden="true" /><p>{t('listening.empty')}</p></div> : <div data-listening-grid className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">{lessons.map(lesson => <ListeningLessonCard key={lesson.id} lesson={lesson} userId={user?.id} />)}</div>}
     {query.data && query.data.total > 12 && <div className="listening-glass flex flex-wrap items-center justify-center gap-3 p-4"><button type="button" disabled={page === 0} onClick={() => setPage((value) => value - 1)} className="listening-secondary">{t('listening.previous')}</button><span className="text-sm text-[color:var(--text-muted)]">{t('listening.page', { current: page + 1, total: totalPages })}</span><form onSubmit={(event) => { event.preventDefault(); const target = Number(pageInput); if (Number.isInteger(target) && target >= 1 && target <= totalPages) setPage(target - 1) }} className="flex items-center gap-2"><label htmlFor="listening-page-number" className="sr-only">{t('listening.pageInput')}</label><input id="listening-page-number" type="number" min="1" max={totalPages} step="1" value={pageInput} onChange={(event) => setPageInput(event.target.value)} aria-label={t('listening.pageInput')} className="listening-input w-16 px-2 text-center" /><button type="submit" className="listening-secondary">{t('listening.goToPage')}</button></form><button type="button" disabled={(page + 1) * 12 >= query.data.total} onClick={() => setPage((value) => value + 1)} className="listening-secondary">{t('listening.next')}</button></div>}
   </section>
 }

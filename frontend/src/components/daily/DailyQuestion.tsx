@@ -1,3 +1,4 @@
+import { DailyAudio } from './DailyAudio'
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { ArrowRight, RotateCcw } from 'lucide-react'
@@ -19,7 +20,7 @@ interface Props {
   onNext: () => void
 }
 
-const labelKeys = { grammar: 'daily.types.grammar', kanji: 'daily.types.kanji', vocab: 'daily.types.vocab', flashcard: 'daily.types.flashcard' }
+const labelKeys = { grammar: 'daily.types.grammar', kanji: 'daily.types.kanji', vocab: 'daily.types.vocab', flashcard: 'daily.types.flashcard', listening: 'daily.types.listening' }
 const buttonClass = 'flex min-h-14 items-center gap-3 rounded-2xl border border-[color:var(--border)] bg-[color:var(--bg-elevated)] px-4 py-3 text-left font-semibold text-[color:var(--text)] transition hover:border-[color:var(--primary)] hover:bg-[color:var(--accent)] disabled:opacity-50'
 
 export default function DailyQuestion({ item, index, total, busy, result, onAnswer, onNext }: Props) {
@@ -56,7 +57,8 @@ export default function DailyQuestion({ item, index, total, busy, result, onAnsw
       {item.question_type === 'conjugation' && <QuestionConjugation question={question} value={text} disabled={busy || Boolean(result)} onChange={setText} onSubmit={() => submit(text)} />}
     </div>}
 
-    {(item.item_type === 'kanji' || item.item_type === 'vocab') && <div className="space-y-5">
+    {(item.item_type === 'kanji' || item.item_type === 'vocab' || item.item_type === 'listening') && <div className="space-y-5">
+      {item.item_type==='listening' && payload.audio_lesson_id && <DailyAudio id={payload.audio_lesson_id}/>}
       {payload.kanji && <p lang="ja" className="text-center text-6xl font-bold text-[color:var(--primary)]">{payload.kanji}</p>}
       {payload.word && <p lang="ja" className="text-center text-4xl font-bold text-[color:var(--primary)]">{payload.word}<span className="mt-2 block text-lg font-medium text-[color:var(--text-muted)]">{payload.reading}</span></p>}
       <p className="text-center text-xl font-semibold leading-relaxed text-[color:var(--text)]">{payload.prompt}</p>

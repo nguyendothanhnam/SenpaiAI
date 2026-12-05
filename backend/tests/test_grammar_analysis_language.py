@@ -67,10 +67,11 @@ def test_persistent_english_returns_grounded_partial_without_caching_wrong_langu
     result = asyncio.run(service.analyze_grammar('難しい記事を翻訳したいと思っています。', response_language='vi'))
     assert result['analysis_status'] == 'partial'
     assert result['sentence_meaning'] is None
-    assert result['vocabulary'] == []
-    assert 'Chưa xác minh' in result['analysis_note']
+    assert result['vocabulary']
+    assert all(item['source']!='model'for item in result['vocabulary'])
+    assert result['translation_check']['status']=='rejected'
     assert '～と思う' in [point['pattern'] for point in result['grammar_patterns']]
-    assert len(calls) == 2
+    assert len(calls) == 1
     assert len(service._grammar_analysis_cache) == 0
 
 
