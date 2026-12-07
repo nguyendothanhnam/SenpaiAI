@@ -127,3 +127,153 @@ def test_compact_interview_requires_valid_evidence(monkeypatch, evidence):
     else:
         assert calls == [100, 360]
         assert result["score_cap"] == 69
+
+
+def test_bare_filler_and_fragment_graded_instantly_without_llm(monkeypatch):
+    async def unexpected(*args, **kwargs):
+        pytest.fail("Bare filler/fragment should not invoke the LLM")
+
+    monkeypatch.setattr(interview.japanese_service, "voice_completion", unexpected)
+    question = {
+        "message_ja": "Javaを用いた開発において、パフォーマンス最適化で工夫された点を教えてください。",
+        "expected_criteria": "Indexing, Caching (Redis)",
+        "hints": ["結論から申し上げますと、インデックス設計とキャッシュ導入を行いました。(Kết luận...)"],
+    }
+    for bad in ("はい", "道。", "こんにちは"):
+        res = asyncio.run(interview.evaluate_turn_with_ai("IT", question, bad, {"technical_skills": ["Java", "Redis"]}))
+        assert res["score_cap"] == 25
+        assert res["technical_score"] <= 25
+        assert res["technical_advice_vi"]
+        assert "Cần cải thiện" in res["advice_vi"]
+        assert res["details"]["keigo_tier"]
+
+
+def test_hybrid_calibration_fixes_undergraded_kenjougo_and_overgraded_casual(monkeypatch):
+    # Case 1: Model undergrades a fluent Kenjougo technical answer & puts advice inside strength_vi
+    async def undergrade_completion(*args, **kwargs):
+        return json.dumps({
+            "grammar_score": 39, "keigo_score": 40, "manner_score": 68,
+            "technical_score": 65, "cv_alignment_score": 25,
+            "coverage": "full", "evidence": 1,
+            "strength_vi": "Nêu chi tiết hơn về PostgreSQL và Redis.",
+            "improvement_vi": "Bổ sung số liệu độ trễ trước và sau khi thêm chỉ mục.",
+            "corrected_sentence": "SQLクエリにインデックスを追加し、Redisでキャッシュを導入いたしました。その結果、応答速度が大幅に改善されました。",
+        })
+
+    monkeypatch.setattr(interview.japanese_service, "voice_completion", undergrade_completion)
+    cv = {
+        "technical_skills": ["Java", "Spring Boot", "PostgreSQL", "Redis"],
+        "key_projects": [{"name": "SenpaiAI", "tech_stack": ["PostgreSQL", "Redis"], "responsibilities": "Backend"}],
+    }
+    q = {
+        "message_ja": "パフォーマンス最適化で工夫された点があれば教えてください。",
+        "expected_criteria": "Indexing, Caching (Redis), Query optimization",
+    }
+    res = asyncio.run(interview.evaluate_turn_with_ai(
+        "IT", q,
+        "SQLクエリにインデックスを追加し、Redisでキャッシュを導入いたしました。その結果、応答速度が大幅に改善されました。",
+        cv,
+    ))
+    assert res["keigo_score"] >= 86
+    assert res["grammar_score"] >= 78
+    assert res["cv_alignment_score"] >= 80
+    assert "Nêu chi tiết hơn" not in res["advice_vi"]
+    assert "Điểm làm tốt" in res["advice_vi"]
+    assert "Redis" in res["technical_advice_vi"]
+    assert res["details"]["keigo_tier"] == "kenjougo"
+    assert res["details"]["prep"]["result"] is True
+    assert not res["corrected_sentence"] or "いたいた" not in res["corrected_sentence"]
+
+    # Case 2: Model overgrades casual Tameguchi speech
+    async def overgrade_casual(*args, **kwargs):
+        return json.dumps({
+            "grammar_score": 90, "keigo_score": 92, "manner_score": 88,
+            "coverage": "partial", "evidence": 1,
+            "strength_vi": "Bạn đã nêu đúng ý chính.",
+            "improvement_vi": "Hãy dùng kính ngữ thay vì thể thông thường.",
+            "corrected_sentence": None,
+        })
+
+    monkeypatch.setattr(interview.japanese_service, "voice_completion", overgrade_casual)
+    res_casual = asyncio.run(interview.evaluate_turn_with_ai(
+        "IT", {"message_ja": "バグを見つけた場合どう対応しますか？"},
+        "すぐ先輩に報告するよ。原因を調べて直す。",
+    ))
+    assert res_casual["keigo_score"] <= 42
+    assert res_casual["details"]["keigo_tier"] == "tameguchi"
+
+
+def test_refusal_and_offtopic_question_gets_strict_low_score(monkeypatch):
+    async def unexpected(*args, **kwargs):
+        pytest.fail("Refusal answer should be graded instantly without calling LLM")
+
+    monkeypatch.setattr(interview.japanese_service, "voice_completion", unexpected)
+    q = {
+        "message_ja": "まず自己紹介と、これまでの主な技術スタックについてお話しいただけますでしょうか。",
+        "expected_criteria": "Python, JavaScript, số năm kinh nghiệm, vai trò trong dự án.",
+    }
+    cv = {"candidate_name": "Le An Binh", "technical_skills": ["Python", "JavaScript", "Java", "Spring Boot"]}
+    res = asyncio.run(interview.fast_hybrid_evaluate_turn("IT", q, "わかりません 今 アディ を勉強しますか", cv))
+    assert res["score_cap"] == 25
+    assert res["manner_score"] <= 20
+    assert res["technical_score"] <= 15
+    assert res["cv_alignment_score"] <= 10
+    assert res["corrected_sentence"] and "Le An Binh" in res["corrected_sentence"]
+    assert "わかりません" in res["advice_vi"]
+
+
+def test_fast_hybrid_scores_accurately_across_quality_tiers(monkeypatch):
+    from app.services import interview_evaluator as ev
+
+    # Stub fast classifier to avoid network in unit test
+    monkeypatch.setattr(ev, "_sync_fast_semantic_classify", lambda q, c, s: {"coverage": "full", "evidence": 1, "point": "result"})
+
+    cv = {
+        "candidate_name": "Le An Binh",
+        "technical_skills": ["Java", "Spring Boot", "Python", "PostgreSQL", "Redis"],
+        "key_projects": [{"name": "SenpaiAI", "tech_stack": ["Python", "PostgreSQL"], "responsibilities": "Backend"}],
+    }
+    q_intro = {
+        "message_ja": "まず自己紹介と、これまでの主な技術スタックについてお話しいただけますでしょうか。",
+        "expected_criteria": "Java, Spring Boot, Python, experience, role",
+    }
+    # 1. Fluent Kenjougo self-intro matching CV -> high scores
+    strong = asyncio.run(ev.fast_hybrid_evaluate_turn(
+        "IT", q_intro,
+        "はじめまして。ビンと申します。大学でコンピューターサイエンスを専攻しており、主にJavaやSpring Boot、Pythonを使ってバックエンド開発を勉強してまいりました。本日はよろしくお願いいたします。",
+        cv,
+    ))
+    assert strong["score_cap"] == 100
+    assert strong["keigo_score"] >= 90
+    assert strong["cv_alignment_score"] >= 80
+    assert strong["technical_score"] >= 80
+    assert not strong["corrected_sentence"] or "申いた" not in strong["corrected_sentence"]
+    assert "Code Review" not in strong["technical_advice_vi"]
+
+    # 2. Fluent polite Japanese but completely off-topic -> capped at 25 even if LLM guessed 'full'!
+    off_topic = asyncio.run(ev.fast_hybrid_evaluate_turn(
+        "IT", q_intro,
+        "今日はとてもいい天気ですね。私はラーメンが大好きです。",
+        cv,
+    ))
+    assert off_topic["score_cap"] == 25
+    assert off_topic["manner_score"] <= 25
+    assert off_topic["technical_score"] <= 25
+    assert off_topic["cv_alignment_score"] <= 25
+
+
+def test_japanese_rirekisho_cv_parser_extracts_real_name_and_project():
+    from app.services.cv_service import fast_structured_cv_parser
+
+    sample = (
+        "履歴書\n2026年09月27日現在\nふりがな レー・アン・ビン 男・女\n"
+        "氏 名\nLe An Binh 男\n"
+        "2025 12 Project Management Fundamentals [LINK]\n"
+        "Java / Spring Boot / Python / PostgreSQL / AWS / Docker\n"
+        "大学では「SenpaiAI」というプロジェクトでバックエンドを担当しました。\n"
+    )
+    parsed = fast_structured_cv_parser(sample)
+    assert parsed["candidate_name"] == "Le An Binh"
+    assert parsed["key_projects"][0]["name"] == "SenpaiAI"
+
+

@@ -12,11 +12,27 @@ import {
   Code2,
 } from 'lucide-react'
 
+export interface FeedbackDetails {
+  keigo_tier: string
+  keigo_tier_label: string
+  kenjougo_hits?: string[]
+  upgrade_tips?: string[]
+  prep?: {
+    point: boolean
+    reason: boolean
+    example: boolean
+    result: boolean
+  }
+  matched_cv_skills?: string[]
+  answer_concepts?: string[]
+}
+
 export interface FeedbackBubbleProps {
   userResponse: string
   correctedSentence?: string | null
   adviceVi?: string
   technicalAdviceVi?: string
+  details?: FeedbackDetails | null
   scores?: {
     grammar: number
     keigo: number
@@ -28,11 +44,24 @@ export interface FeedbackBubbleProps {
   onClose?: () => void
 }
 
+const getScoreColor = (val: number) => {
+  if (val >= 80) return 'text-emerald-300'
+  if (val >= 60) return 'text-amber-300'
+  return 'text-rose-300'
+}
+
+const getScoreBadgeClass = (val: number) => {
+  if (val >= 80) return 'bg-emerald-500/15 text-emerald-300 border-emerald-500/40'
+  if (val >= 60) return 'bg-amber-500/15 text-amber-300 border-amber-500/40'
+  return 'bg-rose-500/15 text-rose-300 border-rose-500/40'
+}
+
 export const FeedbackBubble: React.FC<FeedbackBubbleProps> = ({
   userResponse,
   correctedSentence,
   adviceVi,
   technicalAdviceVi,
+  details,
   scores,
   onClose,
 }) => {
@@ -77,7 +106,7 @@ export const FeedbackBubble: React.FC<FeedbackBubbleProps> = ({
               【面接評価記録】 Biên bản đánh giá phản hồi
             </span>
             {avgScore !== null && (
-              <span className="px-1.5 py-0.5 rounded bg-slate-800 text-slate-300 text-[10px] font-mono border border-slate-700">
+              <span className={`px-1.5 py-0.5 rounded text-[10px] font-mono font-bold border ${getScoreBadgeClass(avgScore)}`}>
                 {avgScore}/100
               </span>
             )}
@@ -154,37 +183,77 @@ export const FeedbackBubble: React.FC<FeedbackBubbleProps> = ({
 
           {/* Business & Technical Evaluation Metrics */}
           {scores && (
-            <div className={`grid ${hasTechnical ? 'grid-cols-4' : 'grid-cols-3'} gap-2 py-2 border-y border-slate-800/80`}>
-              {hasTechnical && typeof scores.technical === 'number' && (
-                <div className="flex flex-col items-center justify-center p-2 rounded bg-amber-500/10 border border-amber-500/30">
-                  <span className="text-[9px] font-bold text-amber-400 uppercase tracking-tight">Kỹ thuật (技術)</span>
-                  <span className="text-sm font-mono font-black text-amber-300">{scores.technical}/100</span>
-                </div>
-              )}
-
-              <div className="flex flex-col items-center justify-center p-2 rounded bg-slate-900/60 border border-slate-800">
-                <span className="text-[9px] font-medium text-slate-400 uppercase tracking-tight">Kính ngữ (敬語)</span>
-                <span className="text-sm font-mono font-bold text-slate-100">{scores.keigo}/100</span>
-              </div>
-
-              <div className="flex flex-col items-center justify-center p-2 rounded bg-slate-900/60 border border-slate-800">
-                <span className="text-[9px] font-medium text-slate-400 uppercase tracking-tight">Tác phong (マナー)</span>
-                <span className="text-sm font-mono font-bold text-slate-100">{scores.manner}/100</span>
-              </div>
-
-              {hasTechnical && typeof scores.cv_alignment === 'number' ? (
-                <div className="flex flex-col items-center justify-center p-2 rounded bg-sky-500/10 border border-sky-500/30">
-                  <span className="text-[9px] font-bold text-sky-400 uppercase tracking-tight">Khớp CV (整合)</span>
-                  <span className="text-sm font-mono font-black text-sky-300">{scores.cv_alignment}/100</span>
-                </div>
-              ) : (
-                !hasTechnical && (
-                  <div className="flex flex-col items-center justify-center p-2 rounded bg-slate-900/60 border border-slate-800">
-                    <span className="text-[9px] font-medium text-slate-400 uppercase tracking-tight">Ngữ pháp (文法)</span>
-                    <span className="text-sm font-mono font-bold text-slate-100">{scores.grammar}/100</span>
+            <div className="space-y-2 py-2 border-y border-slate-800/80">
+              <div className={`grid ${hasTechnical ? 'grid-cols-4' : 'grid-cols-3'} gap-2`}>
+                {hasTechnical && typeof scores.technical === 'number' && (
+                  <div className="flex flex-col items-center justify-center p-2 rounded bg-amber-500/10 border border-amber-500/30">
+                    <span className="text-[9px] font-bold text-amber-400 uppercase tracking-tight">Kỹ thuật (技術)</span>
+                    <span className={`text-sm font-mono font-black ${getScoreColor(scores.technical)}`}>{scores.technical}/100</span>
                   </div>
-                )
-              )}
+                )}
+
+                <div className="flex flex-col items-center justify-center p-2 rounded bg-slate-900/60 border border-slate-800">
+                  <span className="text-[9px] font-medium text-slate-400 uppercase tracking-tight">Kính ngữ (敬語)</span>
+                  <span className={`text-sm font-mono font-bold ${getScoreColor(scores.keigo)}`}>{scores.keigo}/100</span>
+                </div>
+
+                <div className="flex flex-col items-center justify-center p-2 rounded bg-slate-900/60 border border-slate-800">
+                  <span className="text-[9px] font-medium text-slate-400 uppercase tracking-tight">Tác phong (マナー)</span>
+                  <span className={`text-sm font-mono font-bold ${getScoreColor(scores.manner)}`}>{scores.manner}/100</span>
+                </div>
+
+                {hasTechnical && typeof scores.cv_alignment === 'number' ? (
+                  <div className="flex flex-col items-center justify-center p-2 rounded bg-sky-500/10 border border-sky-500/30">
+                    <span className="text-[9px] font-bold text-sky-400 uppercase tracking-tight">Khớp CV (整合)</span>
+                    <span className={`text-sm font-mono font-black ${getScoreColor(scores.cv_alignment)}`}>{scores.cv_alignment}/100</span>
+                  </div>
+                ) : (
+                  !hasTechnical && (
+                    <div className="flex flex-col items-center justify-center p-2 rounded bg-slate-900/60 border border-slate-800">
+                      <span className="text-[9px] font-medium text-slate-400 uppercase tracking-tight">Ngữ pháp (文法)</span>
+                      <span className={`text-sm font-mono font-bold ${getScoreColor(scores.grammar)}`}>{scores.grammar}/100</span>
+                    </div>
+                  )
+                )}
+              </div>
+
+              {/* Grammar pill in CV mode + Keigo tier + PREP checklist */}
+              <div className="flex flex-wrap items-center gap-1.5 pt-0.5 text-[10px]">
+                {hasTechnical && (
+                  <span className="px-2 py-0.5 rounded bg-slate-900 border border-slate-700/80 text-slate-300 font-mono">
+                    Ngữ pháp: <strong className={getScoreColor(scores.grammar)}>{scores.grammar}/100</strong>
+                  </span>
+                )}
+                {details?.keigo_tier_label && (
+                  <span className="px-2 py-0.5 rounded bg-indigo-500/15 border border-indigo-500/30 text-indigo-200 font-medium">
+                    {details.keigo_tier_label}
+                  </span>
+                )}
+                {details?.prep && (
+                  <div className="flex items-center gap-1 ml-auto">
+                    {([
+                      ['point', 'P·Kết luận'],
+                      ['reason', 'R·Lý do'],
+                      ['example', 'E·Ví dụ'],
+                      ['result', 'P·Kết quả'],
+                    ] as const).map(([key, label]) => {
+                      const ok = details.prep?.[key]
+                      return (
+                        <span
+                          key={key}
+                          className={`px-1.5 py-0.5 rounded border text-[9px] font-medium ${
+                            ok
+                              ? 'bg-emerald-500/15 border-emerald-500/40 text-emerald-300'
+                              : 'bg-slate-900/70 border-slate-800 text-slate-500'
+                          }`}
+                        >
+                          {ok ? '✓' : '·'} {label}
+                        </span>
+                      )
+                    })}
+                  </div>
+                )}
+              </div>
             </div>
           )}
 

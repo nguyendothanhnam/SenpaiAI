@@ -219,18 +219,35 @@ def fast_structured_cv_parser(cv_text: str) -> Dict[str, Any]:
     if not detected_skills:
         detected_skills = ["Python", "FastAPI", "React", "PostgreSQL", "Docker"]
 
-    # 2. Extract Candidate Name
+    # 2. Extract Candidate Name (supports Vietnamese, English, and Japanese Rirekisho multi-line 氏名)
     candidate_name = "Ứng viên"
-    name_match = re.search(r"(?:Họ\s*(?:và)?\s*tên|Full\s*name|Name|Ứng\s*viên|氏名)\s*[:\-]?\s*([^\n\r,\.]+)", clean_text, re.IGNORECASE)
+    _invalid_name_tokens = [
+        "cv", "resume", "curriculum", "thông tin", "email", "phone", "github", "linkedin",
+        "developer", "kỹ sư", "engineer", "http", "履歴書", "職務経歴書", "ふりがな",
+        "男", "女", "生年月日", "現在", "現住所", "連絡先", "学歴", "職歴", "氏名", "氏 名",
+    ]
+    name_match = re.search(
+        r"(?:Họ\s*(?:và)?\s*tên|Full\s*name|Name|Ứng\s*viên|氏\s*名)\s*[:\-]?\s*([^\n\r,\.]+)",
+        clean_text,
+        re.IGNORECASE,
+    )
     if name_match:
         val = name_match.group(1).strip()
-        if 2 <= len(val) <= 30 and not any(k in val.lower() for k in ["cv", "resume", "thông tin", "email"]):
+        if 2 <= len(val) <= 30 and not any(k in val.lower() for k in _invalid_name_tokens):
             candidate_name = val
-    else:
-        for line in clean_text.splitlines()[:6]:
-            line_str = line.strip()
-            if 2 <= len(line_str) <= 30 and not any(k in line_str.lower() for k in ["cv", "resume", "curriculum", "thông tin", "email", "phone", "github", "linkedin", "developer", "kỹ sư", "engineer", "http"]):
-                # Plausible name line
+    if candidate_name == "Ứng viên":
+        # Check line immediately following 氏 名 / 氏名 (common in Japanese Rirekisho PDFs)
+        lines = [ln.strip() for ln in clean_text.splitlines() if ln.strip()]
+        for idx, line_str in enumerate(lines[:20]):
+            if re.search(r"氏\s*名", line_str) and idx + 1 < len(lines):
+                nxt = re.sub(r"\s+(?:男|女)$", "", lines[idx + 1]).strip()
+                if 2 <= len(nxt) <= 35 and not any(k in nxt.lower() for k in _invalid_name_tokens):
+                    candidate_name = nxt
+                    break
+    if candidate_name == "Ứng viên":
+        for line in clean_text.splitlines()[:12]:
+            line_str = re.sub(r"\s+(?:男|女)$", "", line.strip()).strip()
+            if 2 <= len(line_str) <= 30 and not any(k in line_str.lower() for k in _invalid_name_tokens) and not re.search(r"\d{4}", line_str):
                 candidate_name = line_str
                 break
 
@@ -273,21 +290,40 @@ def fast_structured_cv_parser(cv_text: str) -> Dict[str, Any]:
     else:
         japanese_level = "N3 (Giao tiếp công sở IT)"
 
-    # 6. Extract Key Projects
+    # 6. Extract Key Projects (supports Vietnamese, English, and Japanese 「ProjectName」というプロジェクト)
     key_projects = []
-    # Search for project names in the text
-    project_matches = re.findall(r"(?:Dự\s*án|Project)\s*(?:[\d#:\-]+)?\s*[:\-]?\s*([^\n\r]+)", clean_text, re.IGNORECASE)
-    if project_matches:
-        for p_name in project_matches[:3]:
-            name_clean = p_name.strip(" :-*#")
-            if 3 <= len(name_clean) <= 60:
-                key_projects.append({
-                    "name": name_clean,
-                    "tech_stack": detected_skills[:4],
-                    "description": f"Phát triển hệ thống {name_clean} đáp ứng tiêu chuẩn hiệu năng cao.",
-                    "responsibilities": "Tham gia thiết kế kiến trúc, phát triển API và tích hợp cơ sở dữ liệu.",
-                    "challenges_solved": "Tối ưu hóa thời gian phản hồi truy vấn và xử lý lỗi đồng thời."
-                })
+    seen_proj_names = set()
+    jp_proj_matches = re.findall(r"[「『]([^」』]{2,40})[」』]\s*(?:という)?(?:プロジェクト|アプリ|システム|サービス)", clean_text)
+    for p_name in jp_proj_matches[:3]:
+        name_clean = p_name.strip()
+        if name_clean and name_clean.lower() not in seen_proj_names:
+            seen_proj_names.add(name_clean.lower())
+            key_projects.append({
+                "name": name_clean,
+                "tech_stack": detected_skills[:4],
+                "description": f"Phát triển hệ thống {name_clean} đáp ứng tiêu chuẩn hiệu năng cao.",
+                "responsibilities": "Tham gia thiết kế kiến trúc, phát triển API và tích hợp cơ sở dữ liệu.",
+                "challenges_solved": "Tối ưu hóa thời gian phản hồi truy vấn và xử lý lỗi đồng thời."
+            })
+
+    project_matches = re.findall(r"(?:Dự\s*án|Project)\s*(?:[\d#:\-]+)?\s*[:\-]\s*([^\n\r]+)", clean_text, re.IGNORECASE)
+    for p_name in project_matches[:3]:
+        name_clean = p_name.strip(" :-*#")
+        if (
+            3 <= len(name_clean) <= 60
+            and "[link]" not in name_clean.lower()
+            and "fundamentals" not in name_clean.lower()
+            and "course" not in name_clean.lower()
+            and name_clean.lower() not in seen_proj_names
+        ):
+            seen_proj_names.add(name_clean.lower())
+            key_projects.append({
+                "name": name_clean,
+                "tech_stack": detected_skills[:4],
+                "description": f"Phát triển hệ thống {name_clean} đáp ứng tiêu chuẩn hiệu năng cao.",
+                "responsibilities": "Tham gia thiết kế kiến trúc, phát triển API và tích hợp cơ sở dữ liệu.",
+                "challenges_solved": "Tối ưu hóa thời gian phản hồi truy vấn và xử lý lỗi đồng thời."
+            })
                 
     if not key_projects:
         primary_s = detected_skills[0] if detected_skills else "FastAPI"

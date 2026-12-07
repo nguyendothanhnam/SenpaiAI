@@ -526,6 +526,20 @@ export interface TurnData {
     corrected_sentence: string | null
     advice_vi: string
     technical_advice_vi?: string
+    details?: {
+      keigo_tier: string
+      keigo_tier_label: string
+      kenjougo_hits?: string[]
+      upgrade_tips?: string[]
+      prep?: {
+        point: boolean
+        reason: boolean
+        example: boolean
+        result: boolean
+      }
+      matched_cv_skills?: string[]
+      answer_concepts?: string[]
+    } | null
   } | null
   scores?: {
     grammar: number
@@ -533,6 +547,7 @@ export interface TurnData {
     manner: number
     technical?: number
     cv_alignment?: number
+    overall?: number
   } | null
 }
 

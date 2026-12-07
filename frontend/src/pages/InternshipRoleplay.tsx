@@ -206,10 +206,13 @@ export default function InternshipRoleplay() {
 
   const selectedIndustryData: IndustryInfo | undefined = industries?.[selectedIndustry]
   const currentTurnData = currentSession?.turns?.[currentSession.current_turn - 1]
-  const previousTurnData =
-    currentSession && currentSession.current_turn > 1
-      ? currentSession.turns[currentSession.current_turn - 2]
+  const previousTurnData = currentSession
+    ? currentSession.status === 'completed'
+      ? currentSession.turns[currentSession.turns.length - 1] ?? null
+      : currentSession.current_turn > 1
+      ? currentSession.turns[currentSession.current_turn - 2] ?? null
       : null
+    : null
 
   const handleDistanceChange = useCallback((dist: number, canTalk: boolean) => {
     setDistToBoss(dist)
@@ -358,6 +361,7 @@ export default function InternshipRoleplay() {
                 correctedSentence={previousTurnData.feedback?.corrected_sentence}
                 adviceVi={previousTurnData.feedback?.advice_vi}
                 technicalAdviceVi={previousTurnData.feedback?.technical_advice_vi}
+                details={previousTurnData.feedback?.details}
                 scores={previousTurnData.scores}
                 onClose={() => setIsFeedbackDismissed(true)}
               />
@@ -372,14 +376,16 @@ export default function InternshipRoleplay() {
                 <Sparkles className="w-3.5 h-3.5 text-slate-400" />
                 <span>Xem lại đánh giá</span>
                 {previousTurnData.scores && (
-                  <span className="px-1.5 py-0.5 rounded bg-slate-800 text-[10px] text-slate-300">
-                    {Math.round(
-                      (previousTurnData.scores.grammar +
-                        previousTurnData.scores.keigo +
-                        previousTurnData.scores.manner) /
-                        3
-                    )}
-                    đ
+                  <span className="px-1.5 py-0.5 rounded bg-slate-800 text-[10px] font-mono text-slate-300">
+                    {typeof previousTurnData.scores.overall === 'number'
+                      ? Math.round(previousTurnData.scores.overall)
+                      : Math.round(
+                          (previousTurnData.scores.grammar +
+                            previousTurnData.scores.keigo +
+                            previousTurnData.scores.manner) /
+                            3
+                        )}
+                    /100
                   </span>
                 )}
               </motion.button>
