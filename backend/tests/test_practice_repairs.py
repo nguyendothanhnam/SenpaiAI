@@ -147,8 +147,10 @@ def test_daily_listening_requires_owned_ready_audio(context,tmp_path,monkeypatch
     db,user,other,client,app=context
     monkeypatch.setattr(settings,'listening_media_dir',str(tmp_path))
     for i in range(5):
-        (tmp_path/f'{i}.wav').write_bytes(b'test')
-        db.add(ListeningLesson(title=f'Lesson {i}',jlpt_level='N5',topic='test',segments=[{'ja':f'文{i}','vi':f'cau{i}'}],source='seed',is_published=True,audio_path=f'{i}.wav'))
+        import wave
+        with wave.open(str(tmp_path/f'{i}.wav'),'wb') as audio:
+            audio.setparams((1,2,8000,0,'NONE','not compressed'));audio.writeframes(b'\x00\x10\x00\xf0'*4000)
+        db.add(ListeningLesson(title=f'Lesson {i}',jlpt_level='N5',topic='test',segments=[{'ja':f'文{i}','vi':f'cau{i}','start_ms':0,'end_ms':1000}],source='seed',is_published=True,audio_path=f'{i}.wav'))
     db.add(ListeningLesson(title='Private',jlpt_level='N5',topic='test',segments=[{'ja':'秘密'}],source='library',created_by=other.id,is_published=True,audio_path='0.wav'))
     db.add(ListeningLesson(title='Missing',jlpt_level='N5',topic='test',segments=[{'ja':'音声なし'}],source='seed',is_published=True,audio_path='missing.wav'))
     db.commit()
@@ -188,7 +190,7 @@ def test_missed_kanji_links_to_exact_character(context,monkeypatch):
     monkeypatch.setattr(kanji_dictionary_service,'get_entry',lambda key:{'kanji':key,'meaning_vi':'ngày','jlpt':'N5'})
     monkeypatch.setattr(kanji_dictionary_service,'list_entries',lambda **kwargs:([],0))
     result=explain_daily(db,SimpleNamespace(item_type='kanji',source_id='日',answer_key={},payload={'level':'N5'}),'x',False)
-    assert parse_qs(urlparse(result['link']).query)=={'mode':['study'],'search':['日'],'level':['N5']}
+    assert parse_qs(urlparse(result['link']).query)=={'mode':['study'],'character':['日'],'search':['日'],'level':['N5']}
 
 
 @pytest.mark.parametrize('language',['vi','en'])

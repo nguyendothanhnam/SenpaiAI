@@ -1,10 +1,10 @@
-// Run Vite on 5189 and a separate headless Chrome with --remote-debugging-port=9275
+// Run Vite on 5201 and a separate headless Chrome with --remote-debugging-port=9284
 // at /tests/fixtures/grammar-review.html, then: node tests/grammar-browser.mjs
 import assert from 'node:assert/strict'
 import {mkdir,writeFile} from 'node:fs/promises'
 const artifacts=new URL('../../tmp/grammar-ui-review/',import.meta.url);await mkdir(artifacts,{recursive:true})
-const pages=await fetch(`http://127.0.0.1:${process.env.GRAMMAR_CDP_PORT||9275}/json`).then(response=>response.json())
-const page=pages.find(item=>item.url.includes('/tests/fixtures/grammar-review.html'))
+const pages=await fetch(`http://127.0.0.1:${process.env.GRAMMAR_CDP_PORT||9284}/json`).then(response=>response.json())
+const page=pages.find(item=>item.type==='page')
 assert.ok(page,'Open the grammar review fixture in the isolated Chrome profile first')
 const socket=new WebSocket(page.webSocketDebuggerUrl);await new Promise(resolve=>socket.addEventListener('open',resolve,{once:true}))
 let id=0;const waiting=new Map()
@@ -18,8 +18,8 @@ const shot=async name=>{const capture=await call('Page.captureScreenshot',{forma
 const click=selector=>js(`(()=>{const node=document.querySelector(${JSON.stringify(selector)});if(!node)throw Error('Missing '+${JSON.stringify(selector)});node.focus();node.click()})()`)
 const checks=[]
 try {
- await call('Page.enable');await call('Page.reload')
- await wait(`document.querySelectorAll('.grammar-card').length===6`)
+ await call('Page.enable');await call('Page.navigate',{url:`http://127.0.0.1:${process.env.GRAMMAR_VITE_PORT||5201}/tests/fixtures/grammar-review.html`})
+ await wait(`document.querySelectorAll('.grammar-card').length===20`)
  await call('Emulation.setEmulatedMedia',{features:[{name:'prefers-reduced-motion',value:'reduce'}]})
  for(const theme of ['classic','than-khe','sakura'])for(const mode of ['light','dark'])for(const width of [1440,768,320]){
   await call('Emulation.setDeviceMetricsOverride',{width,height:1100,deviceScaleFactor:1,mobile:width<500})
@@ -31,6 +31,8 @@ try {
    if(document.querySelector('h1').textContent!=='${language==='vi'?'Học ngữ pháp':'Learn Grammar'}' && !document.querySelector('h1').textContent.toLowerCase().includes('grammar'))throw Error('Title translation');
    if(document.querySelector('main').innerText.includes('OpenJLPT'))throw Error('Header has data-source note');
    if(document.body.innerText.includes('grammarLessons.ui.'))throw Error('Missing translations');
+   if(!window.fixtureCalls.some(call=>call.url==='/grammar-lessons'&&call.params.language==='${language}'))throw Error('Content language not requested');
+   if('${language}'==='vi'&&[...document.querySelectorAll('.grammar-card-meaning')].some(node=>node.textContent.includes('recommendation')))throw Error('English content leaked into Vietnamese catalog');
    if(!getComputedStyle(document.querySelector('main')).fontFamily.includes('Be Vietnam Pro'))throw Error('Wrong UI font');
    return {theme:'${theme}',mode:'${mode}',width:${width},language:'${language}'};
   })()`)
@@ -39,9 +41,16 @@ try {
  }
  await call('Emulation.setDeviceMetricsOverride',{width:1440,height:1100,deviceScaleFactor:1,mobile:false})
  await js(`window.theme('classic','light');window.language('vi')`)
- await wait(`document.querySelectorAll('.grammar-view button')[1].textContent.includes('Ngang')`)
- await tap('Ngang (5/trang)');await wait(`document.querySelectorAll('.grammar-card').length===5`)
- await click('.grammar-pagination nav > button:last-child');await wait(`document.querySelector('.grammar-pagination [aria-current=page]').textContent==='2'`)
+ assert.equal(await js(`document.querySelectorAll('.grammar-view').length`),0)
+ assert.equal(await js(`document.querySelectorAll('.grammar-pagination select,.grammar-pagination>p,.grammar-pagination>form').length`),0)
+ await input('.grammar-page-jump input','7');await js(`document.querySelector('.grammar-page-jump').requestSubmit()`)
+ await wait(`document.querySelector('.grammar-pagination [aria-current=page]').textContent==='7'`)
+ assert.equal(await js(`document.querySelectorAll('.grammar-card').length`),19)
+ await input('.grammar-page-jump input','999');await js(`document.querySelector('.grammar-page-jump').requestSubmit()`)
+ assert.equal(await js(`document.querySelector('.grammar-page-jump input').getAttribute('aria-invalid')`),'true')
+ assert.equal(await js(`document.querySelector('.grammar-pagination [aria-current=page]').textContent`),'7')
+ await input('.grammar-page-jump input','1');await js(`document.querySelector('.grammar-page-jump').requestSubmit()`)
+ await wait(`document.querySelectorAll('.grammar-card').length===20`)
  await input('input[type=search]','nen on tap');await wait(`document.querySelectorAll('.grammar-card').length===1`)
  assert.equal(await js(`document.querySelector('.grammar-pagination [aria-current=page]').textContent`),'1')
  await click('.grammar-speech')
@@ -61,7 +70,7 @@ try {
  await js(`window.saveDelay=300;document.querySelectorAll('.grammar-status-choice')[2].click();document.querySelectorAll('.grammar-status-choice')[2].click()`)
  await wait(`!document.querySelector('[role=dialog]')`)
  assert.equal(await js(`window.fixtureCalls.filter(call=>call.method==='put').length`),1)
- assert.ok(await js(`document.querySelector('.grammar-mastery').textContent.includes('2/18')`))
+ assert.ok(await js(`document.querySelector('.grammar-mastery').textContent.includes('2/139')`))
  await click('.grammar-card-open');await wait(`document.querySelectorAll('.grammar-status-choice')[2]?.getAttribute('aria-pressed')==='true'`)
  await click('.grammar-status-choice:nth-child(2)');await wait(`!document.querySelector('[role=dialog]')`)
  assert.ok(await js(`document.querySelector('.grammar-card').classList.contains('status-studied')`))
@@ -73,15 +82,14 @@ try {
  await click('.grammar-status-choice:first-child');await wait(`!document.querySelector('[role=dialog]')`)
  assert.ok(await js(`document.querySelector('.grammar-card').classList.contains('status-not_started')`))
  await input('input[type=search]','not a grammar lesson');await wait(`document.querySelector('.grammar-empty')`)
- await tap('Xóa bộ lọc');await wait(`document.querySelectorAll('.grammar-card').length===5`)
- await input('.grammar-filters select','');await wait(`document.querySelector('.grammar-mastery').textContent.includes('/28')`)
- await tap('Lưới (6/trang)');await wait(`document.querySelectorAll('.grammar-card').length===6`)
+ await tap('Xóa bộ lọc');await wait(`document.querySelectorAll('.grammar-card').length===20`)
+ await input('.grammar-filters select','');await wait(`document.querySelector('.grammar-mastery').textContent.includes('/149')`)
  await js(`window.go('/grammar/lessons/1')`);await wait(`document.querySelector('[role=dialog] ruby')`)
  await click('.grammar-modal-heading button');await wait(`!document.querySelector('[role=dialog]')`)
  await js(`window.noJapaneseVoice();window.go('/grammar/practice')`)
  await wait(`document.body.textContent.includes('Practice fixture')`)
  await js(`window.go('/grammar/lessons')`);await wait(`document.querySelector('.grammar-speech')`)
  assert.ok(await js(`document.querySelector('.grammar-speech').disabled`))
- await writeFile(new URL('checks.json',artifacts),JSON.stringify({layouts:checks,flows:['grid/list pagination','accent-insensitive search','server progress and mastery','mastered to learning to reset','duplicate save suppression','save failure retains modal and progress','Japanese-only speech','missing Japanese voice','deep link','focus restoration and Escape','licenses and practice link']},null,2))
+ await writeFile(new URL('checks.json',artifacts),JSON.stringify({layouts:checks,flows:['grid only, default 20, page jump and validation','accent-insensitive search','server progress and mastery','mastered to learning to reset','duplicate save suppression','save failure retains modal and progress','Japanese-only speech','missing Japanese voice','deep link','focus restoration and Escape','licenses and practice link']},null,2))
  console.log(JSON.stringify({layouts:checks.length,flows:11,artifacts:artifacts.pathname}))
 } finally {socket.close()}

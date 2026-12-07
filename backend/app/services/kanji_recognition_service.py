@@ -55,6 +55,8 @@ JLPT_ORDER = {"N5": 0, "N4": 1, "N3": 2, "N2": 3, "N1": 4}
 
 class KanjiRecognitionService:
     def recognize(self, payload: schemas.KanjiRecognitionRequest) -> schemas.KanjiRecognitionResponse:
+        if payload.cnn_only:
+            return self._recognize_cnn(payload)
         if payload.lookup_mode:
             from .kanji_lookup_recognition import recognize_lookup
             raw = predict_kanji(payload.image_data, payload.strokes or [], None, top_k=20) if predict_kanji and payload.image_data else []
@@ -122,6 +124,37 @@ class KanjiRecognitionService:
             isDemo=False,
             sample_id=sample_id,
             message=self._recognition_error_message(),
+        )
+
+    def _recognize_cnn(self, payload: schemas.KanjiRecognitionRequest) -> schemas.KanjiRecognitionResponse:
+        """CNN-only free recognition; preserve legacy lookup and practice APIs.
+
+        Do not store unlabelled ink or bias image classification by level,
+        target, stroke order or number of pointer lifts.
+        """
+        engine = "kanji-cnn-v1"
+        info = get_model_info() if get_model_info else {}
+        if not (info.get("available") or info.get("model_loaded")) or not predict_kanji:
+            return schemas.KanjiRecognitionResponse(success=False, predictions=[], engine=engine + "-unavailable", message=MODEL_UNAVAILABLE_MESSAGE)
+        try:
+            raw = predict_kanji(payload.image_data or "", top_k=5, augment=True)
+        except (RuntimeError, ValueError, OSError) as error:
+            logger.exception("CNN recognition failed: %s", type(error).__name__)
+            return schemas.KanjiRecognitionResponse(success=False, predictions=[], engine=engine, message="CNN inference failed.")
+        predictions = []
+        for item in raw:
+            metadata = get_metadata(item["kanji"]) if get_metadata else {}
+            score = float(item["confidence"])
+            predictions.append(schemas.KanjiRecognitionPrediction(
+                kanji=item["kanji"], confidence=score, model_confidence=score,
+                meaning=metadata.get("meaning") or "", jlpt=metadata.get("jlpt"),
+                onyomi=metadata.get("onyomi") or [], kunyomi=metadata.get("kunyomi") or [],
+                stroke_count=metadata.get("stroke_count"),
+            ))
+        return schemas.KanjiRecognitionResponse(
+            success=bool(predictions), predictions=predictions, engine=engine,
+            score_kind="cnn_score", low_confidence=bool(predictions and predictions[0].confidence < CONFIDENCE_THRESHOLD),
+            message=None if predictions else self._recognition_error_message(),
         )
 
     def _ml_predictions(self, payload: schemas.KanjiRecognitionRequest) -> List[schemas.KanjiRecognitionPrediction]:

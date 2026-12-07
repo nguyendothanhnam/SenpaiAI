@@ -13,15 +13,18 @@ try {
   const {default:GameFrame}=await server.ssrLoadModule('/src/components/minigames/GameFrame.tsx')
   const {default:GameHub}=await server.ssrLoadModule('/src/pages/GameHub.jsx')
   const {AuthProvider}=await server.ssrLoadModule('/src/services/auth.tsx')
-  const render=node=>renderToStaticMarkup(React.createElement(MemoryRouter,null,node))
+  const render=node=>renderToStaticMarkup(React.createElement(MemoryRouter,null,React.createElement(QueryClientProvider,{client:new QueryClient()},node)))
   for(const language of ['vi','en']) {
     await i18n.changeLanguage(language)
     for(const game of engine.GAMES) {
-      const setup=render(React.createElement(GameFrame,{game,account:7}))
+      const setup=render(React.createElement(GameFrame,{game,account:7,preferredLevel:'N3'}))
       assert.ok(setup.includes(i18n.t(`minigames.games.${game}.name`)))
       assert.ok(!/minigames2?\./.test(setup))
-      if(game==='missing' || game==='falling') assert.ok(setup.includes('<option value="N4">'))
-      else assert.match(setup,/<option value="N4" disabled=""/)
+      for(const level of engine.LEVELS){
+        const option=setup.match(new RegExp(`<option[^>]*value="${level}"[^>]*>`))?.[0]
+        assert.ok(option,`${game} ${level}`)
+        assert.equal(option.includes('disabled'),['N2','N1'].includes(level))
+      }
       const filenames={falling:'FallingGame',shiritori:'ShiritoriGame',cipher:'CipherGame',memory:'MemoryGame',battle:'BattleGame',workshop:'WorkshopGame',wordsearch:'WordSearchGame',ninja:'NinjaGame',missing:'MissingStrokeGame'}
       const {default:Component}=await server.ssrLoadModule(`/src/components/minigames/${filenames[game]}.tsx`)
       const round=engine.createRound(game,'N3','normal',17)

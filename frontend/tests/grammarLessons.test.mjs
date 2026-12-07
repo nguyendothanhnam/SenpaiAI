@@ -11,13 +11,13 @@ import * as icons from 'lucide-react'
 import { existsSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 
-function render(language, data, id) {
+function render(language, data, id, catalog) {
   const translations = JSON.parse(readFileSync(new URL(`../src/i18n/locales/${language}/common.json`, import.meta.url), 'utf8'))
   const i18n = createInstance(); i18n.init({lng:language, resources:{[language]:{common:translations}}, defaultNS:'common', initImmediate:false})
   const modules = {
     react:React, 'react/jsx-runtime':jsx, 'react-dom':{createPortal:child=>child}, 'lucide-react':icons,
     'react-router-dom':{Link:({to,children})=>React.createElement('a',{href:to},children),useParams:()=>({lessonId:id}),useNavigate:()=>()=>{}},
-    'react-query':{useQuery:key=>key[0]==='grammarLesson'?{data}:key[0]==='grammarLessonNext'?{data:null}:{data:data ? [data] : []},useMutation:()=>({mutate(){}}),useQueryClient:()=>({invalidateQueries(){}})},
+    'react-query':{useQuery:key=>key[0]==='grammarLesson'?{data}:key[0]==='grammarLessonNext'?{data:null}:{data:catalog || (data ? [data] : [])},useMutation:()=>({mutate(){}}),useQueryClient:()=>({invalidateQueries(){}})},
     'react-i18next':{useTranslation:()=>({i18n,t:(key, options)=>{assert.ok(i18n.exists(key),key);return i18n.t(key,options)}})},
     '../services/api':{api:{}}, '../services/auth':{useAuth:()=>({user:{id:1,current_jlpt_level:'N5'}})},
     '../../hooks/useDialogFocus':{useDialogFocus:()=>{}},
@@ -26,7 +26,7 @@ function render(language, data, id) {
   }
   function load(url) {
     const source=readFileSync(url,'utf8')
-    const code=ts.transpileModule(source,{compilerOptions:{module:ts.ModuleKind.CommonJS,jsx:ts.JsxEmit.ReactJSX}}).outputText
+    const code=ts.transpileModule(source,{compilerOptions:{target:ts.ScriptTarget.ES2020,module:ts.ModuleKind.CommonJS,jsx:ts.JsxEmit.ReactJSX}}).outputText
     const exports={};vm.runInNewContext(code,{exports,document:{body:{}},require:name=>{
       if(name.endsWith('.css'))return {}
       if(name in modules)return modules[name]
@@ -43,6 +43,40 @@ function render(language, data, id) {
 
 test('empty lesson catalog has localized empty state',()=>{
   for(const lang of ['vi','en']) assert.match(render(lang,null,undefined),lang==='vi'?/Chưa có bài học/:/No lessons match/)
+})
+
+test('catalog always shows 20 lessons with no size selector or extra pagination row',()=>{
+  const catalog=Array.from({length:47},(_,n)=>({id:n+1,grammar_rule_id:n+1,title:'ことだ',pattern:'ことだ',jlpt_level:'N5',status:'not_started',meaning:'Nên ôn tập mỗi ngày.'}))
+  for(const lang of ['vi','en']){
+    const html=render(lang,null,undefined,catalog)
+    assert.equal((html.match(/class="grammar-card grammar-glass /g)||[]).length,20)
+    assert.match(html,/class="grammar-cards is-grid"/)
+    assert.doesNotMatch(html,/grammar-view|is-list/)
+    const footer=html.slice(html.indexOf('<footer'))
+    assert.doesNotMatch(footer,/<select|<label|role="status"|grammar-target-page/)
+    assert.match(footer,/<nav/)
+    assert.doesNotMatch(html,/grammarReview\./)
+  }
+})
+
+test('page jump input occupies an ellipsis gap between numbered page buttons',()=>{
+  const catalog=Array.from({length:139},(_,n)=>({id:n+1,grammar_rule_id:n+1,title:'ことだ',pattern:'ことだ',jlpt_level:'N5',status:'not_started',meaning:'Nên ôn tập.'}))
+  for(const lang of ['vi','en']){
+    const html=render(lang,null,undefined,catalog)
+    const footer=html.slice(html.indexOf('<footer'),html.indexOf('</footer>'))
+    assert.match(footer,/<form class="grammar-page-jump"><input[^>]*inputmode="numeric"/i)
+    assert.match(html,/placeholder="…"/)
+    assert.match(html,lang==='vi'?/Nhập trang từ 1 đến 7/:/Enter a page from 1 to 7/)
+  }
+})
+
+test('Vietnamese detail displays localized explanation and example while retaining English for English UI',()=>{
+  const lesson={id:9,grammar_rule_id:5,title:'ことだ',pattern:'ことだ',jlpt_level:'N5',status:'not_started',meaning:'Nên ôn tập.',usage_notes:'Lời khuyên.',examples:[{ja:'復習することだ。',vi:'Nên ôn tập.',en:'You should review.'}],common_errors:[],comparisons:[],quick_questions:[],translation_method:'offline_machine',content_language:'vi'}
+  const html=render('vi',lesson,'9')
+  assert.match(html,/Nên ôn tập\./)
+  assert.doesNotMatch(html,/You should review/)
+  assert.match(html,/Bản dịch tiếng Việt tự động/)
+  assert.match(render('en',lesson,'9'),/You should review\./)
 })
 
 test('lesson displays supplied ruby, missing fields and filtered practice link',()=>{

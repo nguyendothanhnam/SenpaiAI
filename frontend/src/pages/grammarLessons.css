@@ -66,15 +66,14 @@ main.grammar-module::before { content: ''; position: absolute; inset: 0; z-index
 .grammar-card-bottom { display: flex; align-items: center; gap: 10px; border-top: 1px solid var(--grammar-line); margin-top: 18px; padding-top: 8px; font-size: 11px; }
 .grammar-speech { position: relative; z-index: 1; display: inline-flex; gap: 5px; align-items: center; justify-content: center; min-width: 44px; min-height: 44px; border-radius: 10px; background: var(--grammar-soft); color: var(--grammar-orange-ink); }
 .grammar-detail-link { display: flex; align-items: center; gap: 4px; color: var(--grammar-orange-ink); font-weight: 600; white-space: nowrap; }
-.is-list .grammar-card::before { width: 6px; height: 100%; right: auto; }
-.is-list .grammar-card-content { display: grid; grid-template-columns: minmax(0, 1fr) 310px; column-gap: 24px; padding: 18px 22px; }
-.is-list .grammar-card-content > :first-child { grid-column: 1; margin-bottom: 6px; }
-.is-list .grammar-card-content > h2 { grid-column: 1; }
-.is-list .grammar-card-meaning { grid-column: 1; min-height: 0; margin-top: 6px; }
-.is-list .grammar-card-bottom { grid-column: 2; grid-row: 1 / 4; border: 0; margin: 0; padding: 0; }
-.is-list .grammar-status { margin-left: auto; }
 .grammar-pagination { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 16px 20px; flex-wrap: wrap; }
 .grammar-pagination nav { max-width: 100%; flex-wrap: wrap; }
+.grammar-pagination { justify-content: center; }
+.grammar-page-jump { display: inline-flex; }
+.grammar-page-jump input { width: 48px; min-height: 44px; padding: 0 4px; text-align: center; border: 1px solid transparent; border-radius: 9px; background: transparent; color: var(--text); }
+.grammar-page-jump input::placeholder { color: var(--text-muted); opacity: 1; }
+.grammar-page-jump input:focus { outline: 2px solid var(--primary); border-color: var(--primary); }
+.grammar-page-jump input[aria-invalid=true] { border-color: var(--primary); }
 .grammar-pagination button { display: inline-flex; align-items: center; justify-content: center; min-width: 44px; min-height: 44px; padding: 0 8px; border-radius: 9px; font-size: 12px; }
 .grammar-pagination button[aria-current=page] { background: #f97316; color: #431407; font-weight: 700; }
 .grammar-pagination button:not(:disabled):hover { background: var(--grammar-orange-soft); color: var(--grammar-orange-ink); }
@@ -100,8 +99,6 @@ main.grammar-module::before { content: ''; position: absolute; inset: 0; z-index
 .grammar-status-choice.is-active { background: var(--grammar-orange-soft); border-color: #fb923c; color: var(--grammar-orange-ink); font-weight: 700; }
 @media (max-width: 767px) {
   .grammar-cards.is-grid { grid-template-columns: minmax(0, 1fr); }
-  .is-list .grammar-card-content { display: block; }
-  .is-list .grammar-card-bottom { margin-top: 12px; border-top: 1px solid var(--grammar-line); padding-top: 8px; }
 }
 @media (max-width: 639px) {
   .grammar-filters { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }

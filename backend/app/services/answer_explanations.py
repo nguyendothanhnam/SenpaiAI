@@ -22,7 +22,8 @@ def explain_daily(db, item, answer, correct):
             result['kanji'] = {'character': entry.get('kanji'), 'meaning': entry.get('meaning_vi') or entry.get('meaning'),
                                'onyomi': entry.get('onyomi') or [], 'kunyomi': entry.get('kunyomi') or []}
             result['examples'] = entry.get('examples') or []
-            result['link'] = '/kanji?' + urlencode({'mode': 'study', 'search': str(item.source_id), 'level': entry.get('jlpt') or (item.payload or {}).get('level', 'N5')})
+            # Keep search as an alias for older installed mobile clients.
+            result['link'] = '/kanji?' + urlencode({'mode': 'study', 'character': entry['kanji'], 'search': entry['kanji'], 'level': entry.get('jlpt') or (item.payload or {}).get('level', 'N5')})
         if not correct and isinstance(answer, str):
             entries, _ = kanji_dictionary_service.list_entries(jlpt=(item.payload or {}).get('level'), limit=10000)
             matches = [e for e in entries if e.get('kanji') != str(item.source_id) and

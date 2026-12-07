@@ -205,3 +205,99 @@ def test_unremembered_flashcard_updates_vocab_wrong_stats(db):
     assert stat.attempts == 1
     assert stat.wrong_count == 1
     assert stat.last_wrong_at is not None
+
+
+def _same_level_bank(monkeypatch, sizes):
+    from app.services import daily_task_service as service, daily_listening
+    calls = []
+    words = ['猫雨青', '花火川', '電車駅', '森木山', '水空海', '春風雪', '朝日月', '赤白黒', '北南西', '右左中']
+    def grammar(_db, _user, level, _yesterday):
+        calls.append(level)
+        return [dict(item_type='grammar', source_id=f'{level}-{index}', question_type='fill_blank',
+                     level=level, payload={'prompt': words[index], 'level': level, 'options': ['A','B']},
+                     answer_key={'correct_answer': 'A'}) for index in range(sizes.get(level, 0))]
+    monkeypatch.setattr(service, '_grammar_candidates', grammar)
+    for name in ('_kanji_candidates', '_vocab_candidates', '_flashcard_candidates'):
+        monkeypatch.setattr(service, name, lambda *_: [])
+    monkeypatch.setattr(daily_listening, 'listening_candidates', lambda *_: [])
+    return calls
+
+
+def test_new_daily_tasks_stay_at_requested_level_even_when_other_levels_have_content(db, monkeypatch):
+    session, user_id = db
+    calls = _same_level_bank(monkeypatch, {'N3': 10, 'N4': 10, 'N2': 10})
+    task = create_daily_task(session, user_id, date(2026, 12, 6), 'N3')
+    items = session.query(DailyTaskItem).filter_by(daily_task_id=task.id).all()
+    assert calls == ['N3']
+    assert len(items) == 10
+    assert all(item.payload['level'] == 'N3' and not item.payload['selection']['fallback'] for item in items)
+
+
+def test_daily_reuses_same_level_before_borrowing_unseen_questions(db, monkeypatch):
+    session, user_id = db
+    _same_level_bank(monkeypatch, {'N3': 10, 'N4': 10})
+    create_daily_task(session, user_id, date(2026, 12, 5), 'N3')
+    task = create_daily_task(session, user_id, date(2026, 12, 6), 'N3')
+    items = session.query(DailyTaskItem).filter_by(daily_task_id=task.id).all()
+    assert len(items) == 10
+    assert all(item.payload['level'] == 'N3' and item.payload['selection']['review_mode'] for item in items)
+
+
+def test_daily_shortage_never_fills_with_other_jlpt_levels(db, monkeypatch):
+    session, user_id = db
+    _same_level_bank(monkeypatch, {'N3': 4, 'N4': 10, 'N2': 10})
+    with pytest.raises(DailyTaskError) as error:
+        create_daily_task(session, user_id, date(2026, 12, 6), 'N3')
+    assert error.value.code == 'not_enough_content'
+    assert error.value.selection_report['available'] == 4
+    assert session.query(DailyTask).count() == 0
+
+
+def test_existing_daily_answers_are_preserved_after_level_policy_changes(db):
+    session, user_id = db
+    task = DailyTask(user_id=user_id, task_date=date(2026, 12, 5), status='completed', total_items=1,
+                     points_awarded=37, correct_count=0, streak_after=3)
+    session.add(task); session.flush()
+    item = DailyTaskItem(daily_task_id=task.id, position=1, item_type='grammar', source_id='old-N4', question_type='reorder',
+                         payload={'level': 'N4', 'tokens': ['映画を','見る']}, answer_key={'correct_answer': ['映画を','見る']},
+                         user_answer=['見る','映画を'], is_correct=False, answered_at=datetime.now(timezone.utc))
+    session.add(item); session.commit()
+    found, created = get_or_create_daily_task(session, user_id, task.task_date, 'N3')
+    assert not created and found.id == task.id
+    assert item.payload['level'] == 'N4' and item.user_answer == ['見る','映画を']
+    assert found.points_awarded == 37 and session.query(PointTransaction).count() == 0
+
+
+def test_today_review_returns_saved_answers_for_the_owner_without_awarding_again(db, monkeypatch):
+    from fastapi import FastAPI, Header
+    from fastapi.testclient import TestClient
+    from app.api import daily
+    from app.core.auth import get_current_active_user
+    from app.core.database import get_db
+    session, user_id = db
+    other = User(email='review-other@example.test', username='review-other', hashed_password='test')
+    session.add(other); session.flush()
+    today = date(2026, 12, 5)
+    for owner, character in [(user_id, '水'), (other.id, '火')]:
+        task = DailyTask(user_id=owner, task_date=today, status='completed', total_items=1, points_awarded=20, correct_count=1, streak_after=1)
+        session.add(task); session.flush()
+        session.add(DailyTaskItem(daily_task_id=task.id, position=1, item_type='kanji', source_id=character, question_type='kanji_meaning',
+            payload={'kanji': character, 'level':'N3'}, answer_key={'correct_answer': character}, user_answer=character,
+            is_correct=True, answered_at=datetime.now(timezone.utc)))
+    session.commit()
+    monkeypatch.setattr(daily, 'app_today', lambda: today)
+    monkeypatch.setattr(daily, 'explain_daily', lambda *args: {'reason': 'saved explanation'})
+    app = FastAPI(); app.include_router(daily.router)
+    app.dependency_overrides[get_db] = lambda: session
+    def auth(x_test_user: int = Header(user_id)):
+        return session.get(User, x_test_user)
+    app.dependency_overrides[get_current_active_user] = auth
+    client = TestClient(app)
+    for owner, character in [(user_id, '水'), (other.id, '火')]:
+        data = client.get('/daily/today', headers={'x-test-user': str(owner)}).json()
+        assert data['status'] == 'completed'
+        assert data['items'][0]['user_answer'] == data['items'][0]['correct_answer'] == character
+        assert data['items'][0]['explanation_details']['reason'] == 'saved explanation'
+        assert client.get('/daily/today', headers={'x-test-user': str(owner)}).json() == data
+    assert session.query(PointTransaction).count() == 0
+    assert session.query(DailyTask).count() == 2

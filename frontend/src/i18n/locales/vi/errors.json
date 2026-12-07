@@ -66,7 +66,9 @@
     "library_word_invalid": "Không đọc được tệp Word. Hãy lưu lại ở định dạng DOCX.",
     "library_pdf_invalid": "Không thể đọc PDF. Hãy kiểm tra tệp có mở được và không bị khóa bằng mật khẩu.",
     "library_pdf_scanned": "PDF không có lớp chữ; hãy dùng bản có chữ hoặc OCR trước.",
-    "library_file_empty": "Tệp không có văn bản có thể đọc."
+    "library_file_empty": "Tệp không có văn bản có thể đọc.",
+    "daily_audio_unavailable": "Đoạn nghe chưa dùng được. Vui lòng thử tải lại.",
+    "daily_audio_not_found": "Không tìm thấy đoạn nghe của câu hỏi này."
   },
   "timeout": "Yêu cầu đã quá thời gian chờ. Vui lòng thử lại.",
   "rateLimited": "Bạn thao tác quá nhanh. Vui lòng đợi rồi thử lại."

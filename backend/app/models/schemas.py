@@ -470,6 +470,7 @@ class KanjiRecognitionRequest(BaseModel):
     target_kanji: Optional[str] = None
     jlpt_level: Optional[JlptLevel] = None
     lookup_mode: bool = False
+    cnn_only: bool = False
     expected_strokes: Optional[int] = Field(default=None,ge=1,le=50)
 
 

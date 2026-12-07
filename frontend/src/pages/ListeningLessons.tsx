@@ -22,7 +22,6 @@ export default function ListeningLessons() {
   const [page, setPage] = useState(0)
   const [pageInput, setPageInput] = useState('1')
   const [source, setSource] = useState('')
-  const [extraFilters,setExtraFilters]=useState(false)
   const [createOpen, setCreateOpen] = useState(false)
   const [createTab, setCreateTab] = useState<'video' | 'library'>('video')
   const [documentSearch, setDocumentSearch] = useState('')
@@ -42,6 +41,8 @@ export default function ListeningLessons() {
     onError: () => { toast.error(t('listening.librarySaveError')) },
   })
   const lessons = query.data?.items ?? []
+  const facets = query.data?.facets
+  const sourceName = (value: string) => value === 'library' ? t('listening.myLibraryLessons') : value === 'video' ? t('listening.ui.sources.video') : ['seed','system'].includes(value) ? t('mediaFilters.systemSource') : value
   const totalPages = Math.ceil((query.data?.total ?? 0) / 12)
   useEffect(() => setPageInput(String(page + 1)), [page])
 
@@ -89,7 +90,7 @@ export default function ListeningLessons() {
         <div className="flex flex-wrap gap-2" role="group" aria-labelledby="listening-level-label">
           {['', 'N5', 'N4', 'N3', 'N2', 'N1'].map(item => (
             <button type="button" key={item} aria-pressed={level === item} className="listening-filter-tag"
-              onClick={() => { setLevel(item); setPage(0) }}>
+              onClick={() => { setLevel(item); setSource(''); setTopic(''); setPage(0) }}>
               {level === item && <Check className="h-3.5 w-3.5" aria-hidden="true" />}
               {item || t('listening.ui.allLevels')}
             </button>
@@ -98,12 +99,12 @@ export default function ListeningLessons() {
       </div>
       <div className="grid gap-3 border-t border-[color:var(--border)] pt-3 lg:grid-cols-2">
         <label className="grid min-w-0 gap-1.5 text-sm font-semibold"><span>{t('listening.searchButton')}</span><span className="relative block"><Search className="pointer-events-none absolute left-3.5 top-3.5 h-4 w-4 text-[color:var(--text-muted)]" aria-hidden="true"/><input type="search" value={search} onChange={event=>{setSearch(event.target.value);setPage(0)}} placeholder={t('listening.search')} className="listening-input listening-filter-search w-full"/></span></label>
-        <button type="button" className="listening-secondary sm:hidden" aria-expanded={extraFilters} aria-controls="listening-extra-filters" onClick={()=>setExtraFilters(value=>!value)}>{t('listening.filters.more',{count:Number(Boolean(source))+Number(Boolean(topic))})}</button>
-        <div id="listening-extra-filters" className={`${extraFilters?'grid':'hidden'} gap-3 sm:grid sm:grid-cols-2`}>
-          <label className="grid min-w-0 gap-1.5 text-sm font-semibold">{t('listening.source')}<select value={source} onChange={event=>{setSource(event.target.value);setPage(0)}} className="listening-input w-full"><option value="">{t('listening.allLessons')}</option><option value="library">{t('listening.myLibraryLessons')}</option><option value="video">{t('listening.ui.sources.video')}</option></select></label>
-          <label className="grid min-w-0 gap-1.5 text-sm font-semibold">{t('listening.topic')}<input type="search" value={topic} onChange={event=>{setTopic(event.target.value);setPage(0)}} placeholder={t('listening.ui.topicFilter')} className="listening-input w-full"/></label>
+        <div id="listening-extra-filters" className="grid gap-3 sm:grid-cols-2">
+          <label className="grid min-w-0 gap-1.5 text-sm font-semibold">{t('listening.source')}<select value={source} onChange={event=>{setSource(event.target.value);setPage(0)}} className="listening-input w-full"><option value="">{t('listening.allLessons')}</option>{(facets?.sources || []).map(item=><option key={item.value} value={item.value}>{t('mediaFilters.option',{name:sourceName(item.value),count:item.count})}</option>)}</select></label>
+          <label className="grid min-w-0 gap-1.5 text-sm font-semibold">{t('listening.topic')}<select value={topic} onChange={event=>{setTopic(event.target.value);setPage(0)}} className="listening-input w-full"><option value="">{t('mediaFilters.allTopics')}</option>{(facets?.topics || []).map(item=><option key={item.value} value={item.value}>{t('mediaFilters.option',{name:t(`listening.topics.${item.value}`,{defaultValue:item.value}),count:item.count})}</option>)}</select></label>
         </div>
       </div>
+      <p role="status" className="text-sm text-[color:var(--text-muted)]">{facets ? t('mediaFilters.counts',{sources:facets.sources.length,topics:facets.topics.length}) : t('mediaFilters.loadingCounts')}</p>
       {(source||topic||search) && <button type="button" className="listening-secondary" onClick={()=>{setSource('');setTopic('');setSearch('');setPage(0)}}>{t('listening.filters.clear')}</button>}
 
     </section>

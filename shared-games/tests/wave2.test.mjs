@@ -11,7 +11,7 @@ test('wave 2 eligibility uses actual pairs, same-level compounds and stroke data
     assert.match(recipe.word,/^[\u3400-\u9fff々]{2,}$/)
     assert.ok([...recipe.word].every(c=>g.kanjiFor('N3').some(k=>k.id===c)))
   }
-  for(const level of ['N5','N4']) for(const game of ['battle','workshop','wordsearch','ninja']) assert.equal(g.availability(game,level).enabled,false)
+  for(const level of ['N5','N4']) for(const game of ['battle','workshop','wordsearch','ninja']) assert.equal(g.availability(game,level).enabled,true)
   for(const level of ['N5','N4','N3']) for(const difficulty of ['easy','normal','hard']) assert.equal(g.availability('missing',level,difficulty).enabled,true)
 })
 

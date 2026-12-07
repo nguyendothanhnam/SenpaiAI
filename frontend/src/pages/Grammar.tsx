@@ -7,7 +7,7 @@ import { BookOpen, Loader2, Languages, Star, Lightbulb } from 'lucide-react'
 import { analysisAPI } from '../services/api'
 import toast from 'react-hot-toast'
 import GrammarTabs from '../components/layout/GrammarTabs'
-import AnalysisEvidence, { type AnalysisEvidenceData } from '../components/grammar/AnalysisEvidence'
+import type { AnalysisEvidenceData } from '../components/grammar/AnalysisEvidence'
 import GrammarLibrarySuggestions from '../components/library/GrammarLibrarySuggestions'
 import { getErrorMessage } from '../utils/getErrorMessage'
 
@@ -168,7 +168,6 @@ export default function Grammar() {
           {analyzeMutation.isLoading&&<p role="status">{tc(phase==='rules'?'grammarAudit.progressRules':'grammarAudit.progressAI')}</p>}
           {analysis ? (
             <>
-                <AnalysisEvidence key={`${analysis.text}:${language}`} analysis={analysis} />
                 {analysis.analysis_note && <div role="status" className="rounded-2xl border border-[color:var(--border)] bg-[color:var(--accent)] p-4 text-sm leading-7 text-[color:var(--text)]">{analysis.analysis_note}</div>}
               {/* Basic Info */}
               <div className="card bg-[color:var(--card)] border border-[color:var(--border)] rounded-2xl shadow-md">

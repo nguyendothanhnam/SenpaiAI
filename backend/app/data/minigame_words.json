@@ -1,6 +1,6 @@
 {
   "source": "SenpaiAI shared-games/catalog.json",
-  "sha256": "3dcb13e2634c7843bf8727cba73cb715dde2bf7aca36cb7c3294f7cc6ebe3e41",
+  "sha256": "acdc7ac40a2baaacb1529ec7933a354bb0189e122f6298988268a1c2cef8ec0c",
   "words": [
     {
       "id": "才能",
@@ -2570,6 +2570,1021 @@
       "reading": "いただく",
       "level": "N3",
       "meaning": "nhận (cách nói khiêm nhường)"
+    },
+    {
+      "id": "openjlpt:N5:一月",
+      "word": "一月",
+      "reading": "ひとつき",
+      "meaning": "một tháng",
+      "level": "N5"
+    },
+    {
+      "id": "openjlpt:N5:一人",
+      "word": "一人",
+      "reading": "ひとり",
+      "meaning": "một người",
+      "level": "N5"
+    },
+    {
+      "id": "openjlpt:N5:一日",
+      "word": "一日",
+      "reading": "いちにち",
+      "meaning": "một ngày",
+      "level": "N5"
+    },
+    {
+      "id": "openjlpt:N5:外国",
+      "word": "外国",
+      "reading": "がいこく",
+      "meaning": "nước ngoài",
+      "level": "N5"
+    },
+    {
+      "id": "openjlpt:N5:外国人",
+      "word": "外国人",
+      "reading": "がいこくじん",
+      "meaning": "người nước ngoài",
+      "level": "N5"
+    },
+    {
+      "id": "openjlpt:N5:学校",
+      "word": "学校",
+      "reading": "がっこう",
+      "meaning": "trường học",
+      "level": "N5"
+    },
+    {
+      "id": "openjlpt:N5:学生",
+      "word": "学生",
+      "reading": "がくせい",
+      "meaning": "học sinh, sinh viên",
+      "level": "N5"
+    },
+    {
+      "id": "openjlpt:N5:九日",
+      "word": "九日",
+      "reading": "ここのか",
+      "meaning": "ngày mùng chín; chín ngày",
+      "level": "N5"
+    },
+    {
+      "id": "openjlpt:N5:五日",
+      "word": "五日",
+      "reading": "いつか",
+      "meaning": "ngày mùng năm; năm ngày",
+      "level": "N5"
+    },
+    {
+      "id": "openjlpt:N5:午後",
+      "word": "午後",
+      "reading": "ごご",
+      "meaning": "buổi chiều",
+      "level": "N5"
+    },
+    {
+      "id": "openjlpt:N5:午前",
+      "word": "午前",
+      "reading": "ごぜん",
+      "meaning": "buổi sáng",
+      "level": "N5"
+    },
+    {
+      "id": "openjlpt:N5:今月",
+      "word": "今月",
+      "reading": "こんげつ",
+      "meaning": "tháng này",
+      "level": "N5"
+    },
+    {
+      "id": "openjlpt:N5:今日",
+      "word": "今日",
+      "reading": "きょう",
+      "meaning": "hôm nay",
+      "level": "N5"
+    },
+    {
+      "id": "openjlpt:N5:今年",
+      "word": "今年",
+      "reading": "ことし",
+      "meaning": "năm nay",
+      "level": "N5"
+    },
+    {
+      "id": "openjlpt:N5:三日",
+      "word": "三日",
+      "reading": "みっか",
+      "meaning": "ngày mùng ba; ba ngày",
+      "level": "N5"
+    },
+    {
+      "id": "openjlpt:N5:四日",
+      "word": "四日",
+      "reading": "よっか",
+      "meaning": "ngày mùng bốn; bốn ngày",
+      "level": "N5"
+    },
+    {
+      "id": "openjlpt:N5:時間",
+      "word": "時間",
+      "reading": "じかん",
+      "meaning": "thời gian",
+      "level": "N5"
+    },
+    {
+      "id": "openjlpt:N5:七日",
+      "word": "七日",
+      "reading": "なのか",
+      "meaning": "ngày mùng bảy; bảy ngày",
+      "level": "N5"
+    },
+    {
+      "id": "openjlpt:N5:十日",
+      "word": "十日",
+      "reading": "とおか",
+      "meaning": "ngày mùng mười; mười ngày",
+      "level": "N5"
+    },
+    {
+      "id": "openjlpt:N5:先月",
+      "word": "先月",
+      "reading": "せんげつ",
+      "meaning": "tháng trước",
+      "level": "N5"
+    },
+    {
+      "id": "openjlpt:N5:先生",
+      "word": "先生",
+      "reading": "せんせい",
+      "meaning": "giáo viên",
+      "level": "N5"
+    },
+    {
+      "id": "openjlpt:N5:大学",
+      "word": "大学",
+      "reading": "だいがく",
+      "meaning": "đại học",
+      "level": "N5"
+    },
+    {
+      "id": "openjlpt:N5:大人",
+      "word": "大人",
+      "reading": "おとな",
+      "meaning": "người lớn",
+      "level": "N5"
+    },
+    {
+      "id": "openjlpt:N5:天気",
+      "word": "天気",
+      "reading": "てんき",
+      "meaning": "thời tiết",
+      "level": "N5"
+    },
+    {
+      "id": "openjlpt:N5:電気",
+      "word": "電気",
+      "reading": "でんき",
+      "meaning": "điện",
+      "level": "N5"
+    },
+    {
+      "id": "openjlpt:N5:電車",
+      "word": "電車",
+      "reading": "でんしゃ",
+      "meaning": "tàu điện",
+      "level": "N5"
+    },
+    {
+      "id": "openjlpt:N5:電話",
+      "word": "電話",
+      "reading": "でんわ",
+      "meaning": "điện thoại",
+      "level": "N5"
+    },
+    {
+      "id": "openjlpt:N5:二十日",
+      "word": "二十日",
+      "reading": "はつか",
+      "meaning": "ngày hai mươi; hai mươi ngày",
+      "level": "N5"
+    },
+    {
+      "id": "openjlpt:N5:二人",
+      "word": "二人",
+      "reading": "ふたり",
+      "meaning": "hai người",
+      "level": "N5"
+    },
+    {
+      "id": "openjlpt:N5:二日",
+      "word": "二日",
+      "reading": "ふつか",
+      "meaning": "ngày mùng hai; hai ngày",
+      "level": "N5"
+    },
+    {
+      "id": "openjlpt:N5:八日",
+      "word": "八日",
+      "reading": "ようか",
+      "meaning": "ngày mùng tám; tám ngày",
+      "level": "N5"
+    },
+    {
+      "id": "openjlpt:N5:毎月",
+      "word": "毎月",
+      "reading": "まいげつ",
+      "meaning": "mỗi tháng",
+      "level": "N5"
+    },
+    {
+      "id": "openjlpt:N5:毎日",
+      "word": "毎日",
+      "reading": "まいにち",
+      "meaning": "mỗi ngày",
+      "level": "N5"
+    },
+    {
+      "id": "openjlpt:N5:毎年",
+      "word": "毎年",
+      "reading": "まいねん",
+      "meaning": "mỗi năm",
+      "level": "N5"
+    },
+    {
+      "id": "openjlpt:N5:名前",
+      "word": "名前",
+      "reading": "なまえ",
+      "meaning": "tên",
+      "level": "N5"
+    },
+    {
+      "id": "openjlpt:N5:来月",
+      "word": "来月",
+      "reading": "らいげつ",
+      "meaning": "tháng sau",
+      "level": "N5"
+    },
+    {
+      "id": "openjlpt:N5:来年",
+      "word": "来年",
+      "reading": "らいねん",
+      "meaning": "năm sau",
+      "level": "N5"
+    },
+    {
+      "id": "openjlpt:N5:六日",
+      "word": "六日",
+      "reading": "むいか",
+      "meaning": "ngày mùng sáu; sáu ngày",
+      "level": "N5"
+    },
+    {
+      "id": "openjlpt:N5:あさって",
+      "word": "あさって",
+      "reading": "あさって",
+      "meaning": "ngày kia",
+      "level": "N5"
+    },
+    {
+      "id": "openjlpt:N5:あそこ",
+      "word": "あそこ",
+      "reading": "あそこ",
+      "meaning": "đằng kia",
+      "level": "N5"
+    },
+    {
+      "id": "openjlpt:N5:あなた",
+      "word": "あなた",
+      "reading": "あなた",
+      "meaning": "bạn",
+      "level": "N5"
+    },
+    {
+      "id": "openjlpt:N5:アパート",
+      "word": "アパート",
+      "reading": "アパート",
+      "meaning": "căn hộ",
+      "level": "N5"
+    },
+    {
+      "id": "openjlpt:N5:あびる",
+      "word": "あびる",
+      "reading": "あびる",
+      "meaning": "tắm; dội lên người",
+      "level": "N5"
+    },
+    {
+      "id": "openjlpt:N5:いす",
+      "word": "いす",
+      "reading": "いす",
+      "meaning": "ghế",
+      "level": "N5"
+    },
+    {
+      "id": "openjlpt:N5:いつも",
+      "word": "いつも",
+      "reading": "いつも",
+      "meaning": "luôn luôn",
+      "level": "N5"
+    },
+    {
+      "id": "openjlpt:N5:いろいろ",
+      "word": "いろいろ",
+      "reading": "いろいろ",
+      "meaning": "nhiều loại",
+      "level": "N5"
+    },
+    {
+      "id": "openjlpt:N5:おいしい",
+      "word": "おいしい",
+      "reading": "おいしい",
+      "meaning": "ngon",
+      "level": "N5"
+    },
+    {
+      "id": "openjlpt:N5:おなか",
+      "word": "おなか",
+      "reading": "おなか",
+      "meaning": "bụng",
+      "level": "N5"
+    },
+    {
+      "id": "openjlpt:N5:お菓子",
+      "word": "お菓子",
+      "reading": "おかし",
+      "meaning": "bánh kẹo",
+      "level": "N5"
+    },
+    {
+      "id": "openjlpt:N5:お金",
+      "word": "お金",
+      "reading": "おかね",
+      "meaning": "tiền",
+      "level": "N5"
+    },
+    {
+      "id": "openjlpt:N5:お兄さん",
+      "word": "お兄さん",
+      "reading": "おにいさん",
+      "meaning": "anh trai",
+      "level": "N5"
+    },
+    {
+      "id": "openjlpt:N5:お皿",
+      "word": "お皿",
+      "reading": "おさら",
+      "meaning": "đĩa",
+      "level": "N5"
+    },
+    {
+      "id": "openjlpt:N5:お姉さん",
+      "word": "お姉さん",
+      "reading": "おねえさん",
+      "meaning": "chị gái",
+      "level": "N5"
+    },
+    {
+      "id": "openjlpt:N5:お手洗い",
+      "word": "お手洗い",
+      "reading": "おてあらい",
+      "meaning": "nhà vệ sinh",
+      "level": "N5"
+    },
+    {
+      "id": "openjlpt:N5:お酒",
+      "word": "お酒",
+      "reading": "おさけ",
+      "meaning": "rượu",
+      "level": "N5"
+    },
+    {
+      "id": "openjlpt:N5:お茶",
+      "word": "お茶",
+      "reading": "おちゃ",
+      "meaning": "trà",
+      "level": "N5"
+    },
+    {
+      "id": "openjlpt:N5:お父さん",
+      "word": "お父さん",
+      "reading": "おとうさん",
+      "meaning": "bố",
+      "level": "N5"
+    },
+    {
+      "id": "openjlpt:N5:お風呂",
+      "word": "お風呂",
+      "reading": "おふろ",
+      "meaning": "bồn tắm; việc tắm",
+      "level": "N5"
+    },
+    {
+      "id": "openjlpt:N5:お弁当",
+      "word": "お弁当",
+      "reading": "おべんとう",
+      "meaning": "cơm hộp",
+      "level": "N5"
+    },
+    {
+      "id": "openjlpt:N5:お母さん",
+      "word": "お母さん",
+      "reading": "おかあさん",
+      "meaning": "mẹ",
+      "level": "N5"
+    },
+    {
+      "id": "openjlpt:N5:かぎ",
+      "word": "かぎ",
+      "reading": "かぎ",
+      "meaning": "chìa khóa",
+      "level": "N5"
+    },
+    {
+      "id": "openjlpt:N5:かばん",
+      "word": "かばん",
+      "reading": "かばん",
+      "meaning": "cặp; túi xách",
+      "level": "N5"
+    },
+    {
+      "id": "openjlpt:N5:カメラ",
+      "word": "カメラ",
+      "reading": "カメラ",
+      "meaning": "máy ảnh",
+      "level": "N5"
+    },
+    {
+      "id": "openjlpt:N5:カレー",
+      "word": "カレー",
+      "reading": "カレー",
+      "meaning": "cà ri",
+      "level": "N5"
+    },
+    {
+      "id": "openjlpt:N5:かわいい",
+      "word": "かわいい",
+      "reading": "かわいい",
+      "meaning": "dễ thương",
+      "level": "N5"
+    },
+    {
+      "id": "openjlpt:N5:ギター",
+      "word": "ギター",
+      "reading": "ギター",
+      "meaning": "đàn ghi ta",
+      "level": "N5"
+    },
+    {
+      "id": "openjlpt:N5:きれい",
+      "word": "きれい",
+      "reading": "きれい",
+      "meaning": "đẹp; sạch",
+      "level": "N5"
+    },
+    {
+      "id": "openjlpt:N5:クラス",
+      "word": "クラス",
+      "reading": "クラス",
+      "meaning": "lớp học",
+      "level": "N5"
+    },
+    {
+      "id": "openjlpt:N5:コーヒー",
+      "word": "コーヒー",
+      "reading": "コーヒー",
+      "meaning": "cà phê",
+      "level": "N5"
+    },
+    {
+      "id": "openjlpt:N5:コップ",
+      "word": "コップ",
+      "reading": "コップ",
+      "meaning": "cốc thủy tinh",
+      "level": "N5"
+    },
+    {
+      "id": "openjlpt:N5:シャツ",
+      "word": "シャツ",
+      "reading": "シャツ",
+      "meaning": "áo sơ mi",
+      "level": "N5"
+    },
+    {
+      "id": "openjlpt:N5:シャワー",
+      "word": "シャワー",
+      "reading": "シャワー",
+      "meaning": "vòi sen",
+      "level": "N5"
+    },
+    {
+      "id": "openjlpt:N5:しょうゆ",
+      "word": "しょうゆ",
+      "reading": "しょうゆ",
+      "meaning": "nước tương",
+      "level": "N5"
+    },
+    {
+      "id": "openjlpt:N5:スカート",
+      "word": "スカート",
+      "reading": "スカート",
+      "meaning": "váy",
+      "level": "N5"
+    },
+    {
+      "id": "openjlpt:N5:すぐに",
+      "word": "すぐに",
+      "reading": "すぐに",
+      "meaning": "ngay lập tức",
+      "level": "N5"
+    },
+    {
+      "id": "openjlpt:N4:安心",
+      "word": "安心",
+      "reading": "あんしん",
+      "meaning": "sự yên tâm",
+      "level": "N4"
+    },
+    {
+      "id": "openjlpt:N4:運転手",
+      "word": "運転手",
+      "reading": "うんてんしゅ",
+      "meaning": "tài xế",
+      "level": "N4"
+    },
+    {
+      "id": "openjlpt:N4:会場",
+      "word": "会場",
+      "reading": "かいじょう",
+      "meaning": "địa điểm tổ chức",
+      "level": "N4"
+    },
+    {
+      "id": "openjlpt:N4:教会",
+      "word": "教会",
+      "reading": "きょうかい",
+      "meaning": "nhà thờ",
+      "level": "N4"
+    },
+    {
+      "id": "openjlpt:N4:研究",
+      "word": "研究",
+      "reading": "けんきゅう",
+      "meaning": "nghiên cứu",
+      "level": "N4"
+    },
+    {
+      "id": "openjlpt:N4:研究室",
+      "word": "研究室",
+      "reading": "けんきゅうしつ",
+      "meaning": "phòng nghiên cứu",
+      "level": "N4"
+    },
+    {
+      "id": "openjlpt:N4:工業",
+      "word": "工業",
+      "reading": "こうぎょう",
+      "meaning": "công nghiệp",
+      "level": "N4"
+    },
+    {
+      "id": "openjlpt:N4:工場",
+      "word": "工場",
+      "reading": "こうじょう",
+      "meaning": "nhà máy",
+      "level": "N4"
+    },
+    {
+      "id": "openjlpt:N4:仕方",
+      "word": "仕方",
+      "reading": "しかた",
+      "meaning": "cách làm",
+      "level": "N4"
+    },
+    {
+      "id": "openjlpt:N4:試験",
+      "word": "試験",
+      "reading": "しけん",
+      "meaning": "kỳ thi",
+      "level": "N4"
+    },
+    {
+      "id": "openjlpt:N4:社会",
+      "word": "社会",
+      "reading": "しゃかい",
+      "meaning": "xã hội",
+      "level": "N4"
+    },
+    {
+      "id": "openjlpt:N4:親切",
+      "word": "親切",
+      "reading": "しんせつ",
+      "meaning": "tốt bụng",
+      "level": "N4"
+    },
+    {
+      "id": "openjlpt:N4:世界",
+      "word": "世界",
+      "reading": "せかい",
+      "meaning": "thế giới",
+      "level": "N4"
+    },
+    {
+      "id": "openjlpt:N4:台風",
+      "word": "台風",
+      "reading": "たいふう",
+      "meaning": "bão",
+      "level": "N4"
+    },
+    {
+      "id": "openjlpt:N4:地理",
+      "word": "地理",
+      "reading": "ちり",
+      "meaning": "địa lý",
+      "level": "N4"
+    },
+    {
+      "id": "openjlpt:N4:着物",
+      "word": "着物",
+      "reading": "きもの",
+      "meaning": "kimono",
+      "level": "N4"
+    },
+    {
+      "id": "openjlpt:N4:注意",
+      "word": "注意",
+      "reading": "ちゅうい",
+      "meaning": "chú ý; cẩn thận",
+      "level": "N4"
+    },
+    {
+      "id": "openjlpt:N4:店員",
+      "word": "店員",
+      "reading": "てんいん",
+      "meaning": "nhân viên cửa hàng",
+      "level": "N4"
+    },
+    {
+      "id": "openjlpt:N4:特急",
+      "word": "特急",
+      "reading": "とっきゅう",
+      "meaning": "tàu tốc hành đặc biệt",
+      "level": "N4"
+    },
+    {
+      "id": "openjlpt:N4:特別",
+      "word": "特別",
+      "reading": "とくべつ",
+      "meaning": "đặc biệt",
+      "level": "N4"
+    },
+    {
+      "id": "openjlpt:N4:発音",
+      "word": "発音",
+      "reading": "はつおん",
+      "meaning": "phát âm",
+      "level": "N4"
+    },
+    {
+      "id": "openjlpt:N4:品物",
+      "word": "品物",
+      "reading": "しなもの",
+      "meaning": "hàng hóa",
+      "level": "N4"
+    },
+    {
+      "id": "openjlpt:N4:用意",
+      "word": "用意",
+      "reading": "ようい",
+      "meaning": "sự chuẩn bị",
+      "level": "N4"
+    },
+    {
+      "id": "openjlpt:N4:用事",
+      "word": "用事",
+      "reading": "ようじ",
+      "meaning": "việc cần làm",
+      "level": "N4"
+    },
+    {
+      "id": "openjlpt:N4:旅館",
+      "word": "旅館",
+      "reading": "りょかん",
+      "meaning": "nhà trọ kiểu Nhật",
+      "level": "N4"
+    },
+    {
+      "id": "openjlpt:N4:あげる",
+      "word": "あげる",
+      "reading": "あげる",
+      "meaning": "cho; tặng",
+      "level": "N4"
+    },
+    {
+      "id": "openjlpt:N4:アジア",
+      "word": "アジア",
+      "reading": "アジア",
+      "meaning": "châu Á",
+      "level": "N4"
+    },
+    {
+      "id": "openjlpt:N4:アフリカ",
+      "word": "アフリカ",
+      "reading": "アフリカ",
+      "meaning": "châu Phi",
+      "level": "N4"
+    },
+    {
+      "id": "openjlpt:N4:アメリカ",
+      "word": "アメリカ",
+      "reading": "アメリカ",
+      "meaning": "nước Mỹ",
+      "level": "N4"
+    },
+    {
+      "id": "openjlpt:N4:いじめる",
+      "word": "いじめる",
+      "reading": "いじめる",
+      "meaning": "bắt nạt",
+      "level": "N4"
+    },
+    {
+      "id": "openjlpt:N4:いただく",
+      "word": "いただく",
+      "reading": "いただく",
+      "meaning": "nhận (khiêm nhường)",
+      "level": "N4"
+    },
+    {
+      "id": "openjlpt:N4:いっぱい",
+      "word": "いっぱい",
+      "reading": "いっぱい",
+      "meaning": "đầy",
+      "level": "N4"
+    },
+    {
+      "id": "openjlpt:N4:うかがう",
+      "word": "うかがう",
+      "reading": "うかがう",
+      "meaning": "đến thăm; hỏi (khiêm nhường)",
+      "level": "N4"
+    },
+    {
+      "id": "openjlpt:N4:うそ",
+      "word": "うそ",
+      "reading": "うそ",
+      "meaning": "lời nói dối",
+      "level": "N4"
+    },
+    {
+      "id": "openjlpt:N4:うまい",
+      "word": "うまい",
+      "reading": "うまい",
+      "meaning": "ngon; giỏi",
+      "level": "N4"
+    },
+    {
+      "id": "openjlpt:N4:うれしい",
+      "word": "うれしい",
+      "reading": "うれしい",
+      "meaning": "vui mừng",
+      "level": "N4"
+    },
+    {
+      "id": "openjlpt:N4:おかげ",
+      "word": "おかげ",
+      "reading": "おかげ",
+      "meaning": "nhờ vào",
+      "level": "N4"
+    },
+    {
+      "id": "openjlpt:N4:おかしい",
+      "word": "おかしい",
+      "reading": "おかしい",
+      "meaning": "lạ; buồn cười",
+      "level": "N4"
+    },
+    {
+      "id": "openjlpt:N4:おつり",
+      "word": "おつり",
+      "reading": "おつり",
+      "meaning": "tiền thối lại",
+      "level": "N4"
+    },
+    {
+      "id": "openjlpt:N4:おもちゃ",
+      "word": "おもちゃ",
+      "reading": "おもちゃ",
+      "meaning": "đồ chơi",
+      "level": "N4"
+    },
+    {
+      "id": "openjlpt:N4:お見舞い",
+      "word": "お見舞い",
+      "reading": "おみまい",
+      "meaning": "việc thăm người ốm",
+      "level": "N4"
+    },
+    {
+      "id": "openjlpt:N4:お祭り",
+      "word": "お祭り",
+      "reading": "おまつり",
+      "meaning": "lễ hội",
+      "level": "N4"
+    },
+    {
+      "id": "openjlpt:N4:お祝い",
+      "word": "お祝い",
+      "reading": "おいわい",
+      "meaning": "việc chúc mừng",
+      "level": "N4"
+    },
+    {
+      "id": "openjlpt:N4:お嬢さん",
+      "word": "お嬢さん",
+      "reading": "おじょうさん",
+      "meaning": "cô gái; con gái nhà người khác",
+      "level": "N4"
+    },
+    {
+      "id": "openjlpt:N4:お宅",
+      "word": "お宅",
+      "reading": "おたく",
+      "meaning": "nhà của người khác (lịch sự)",
+      "level": "N4"
+    },
+    {
+      "id": "openjlpt:N4:お土産",
+      "word": "お土産",
+      "reading": "おみやげ",
+      "meaning": "quà lưu niệm",
+      "level": "N4"
+    },
+    {
+      "id": "openjlpt:N4:お礼",
+      "word": "お礼",
+      "reading": "おれい",
+      "meaning": "lời cảm ơn",
+      "level": "N4"
+    },
+    {
+      "id": "openjlpt:N4:カーテン",
+      "word": "カーテン",
+      "reading": "カーテン",
+      "meaning": "rèm cửa",
+      "level": "N4"
+    },
+    {
+      "id": "openjlpt:N4:ガソリン",
+      "word": "ガソリン",
+      "reading": "ガソリン",
+      "meaning": "xăng",
+      "level": "N4"
+    },
+    {
+      "id": "openjlpt:N4:ガラス",
+      "word": "ガラス",
+      "reading": "ガラス",
+      "meaning": "kính",
+      "level": "N4"
+    },
+    {
+      "id": "openjlpt:N4:きっと",
+      "word": "きっと",
+      "reading": "きっと",
+      "meaning": "chắc chắn",
+      "level": "N4"
+    },
+    {
+      "id": "openjlpt:N4:くださる",
+      "word": "くださる",
+      "reading": "くださる",
+      "meaning": "cho (kính ngữ)",
+      "level": "N4"
+    },
+    {
+      "id": "openjlpt:N4:くれる",
+      "word": "くれる",
+      "reading": "くれる",
+      "meaning": "cho mình",
+      "level": "N4"
+    },
+    {
+      "id": "openjlpt:N4:ケーキ",
+      "word": "ケーキ",
+      "reading": "ケーキ",
+      "meaning": "bánh ngọt",
+      "level": "N4"
+    },
+    {
+      "id": "openjlpt:N4:ごちそう",
+      "word": "ごちそう",
+      "reading": "ごちそう",
+      "meaning": "bữa tiệc; món ăn thịnh soạn",
+      "level": "N4"
+    },
+    {
+      "id": "openjlpt:N4:このごろ",
+      "word": "このごろ",
+      "reading": "このごろ",
+      "meaning": "dạo này",
+      "level": "N4"
+    },
+    {
+      "id": "openjlpt:N4:ごみ",
+      "word": "ごみ",
+      "reading": "ごみ",
+      "meaning": "rác",
+      "level": "N4"
+    },
+    {
+      "id": "openjlpt:N4:これから",
+      "word": "これから",
+      "reading": "これから",
+      "meaning": "từ bây giờ",
+      "level": "N4"
+    },
+    {
+      "id": "openjlpt:N4:さっき",
+      "word": "さっき",
+      "reading": "さっき",
+      "meaning": "vừa nãy",
+      "level": "N4"
+    },
+    {
+      "id": "openjlpt:N4:サラダ",
+      "word": "サラダ",
+      "reading": "サラダ",
+      "meaning": "rau trộn",
+      "level": "N4"
+    },
+    {
+      "id": "openjlpt:N4:サンダル",
+      "word": "サンダル",
+      "reading": "サンダル",
+      "meaning": "dép xăng đan",
+      "level": "N4"
+    },
+    {
+      "id": "openjlpt:N4:しっかり",
+      "word": "しっかり",
+      "reading": "しっかり",
+      "meaning": "chắc chắn; vững vàng",
+      "level": "N4"
+    },
+    {
+      "id": "openjlpt:N4:しばらく",
+      "word": "しばらく",
+      "reading": "しばらく",
+      "meaning": "một lúc",
+      "level": "N4"
+    },
+    {
+      "id": "openjlpt:N4:ジャム",
+      "word": "ジャム",
+      "reading": "ジャム",
+      "meaning": "mứt",
+      "level": "N4"
+    },
+    {
+      "id": "openjlpt:N4:ずいぶん",
+      "word": "ずいぶん",
+      "reading": "ずいぶん",
+      "meaning": "rất; khá nhiều",
+      "level": "N4"
+    },
+    {
+      "id": "openjlpt:N4:スーツ",
+      "word": "スーツ",
+      "reading": "スーツ",
+      "meaning": "bộ com lê",
+      "level": "N4"
+    },
+    {
+      "id": "openjlpt:N4:すっかり",
+      "word": "すっかり",
+      "reading": "すっかり",
+      "meaning": "hoàn toàn",
+      "level": "N4"
+    },
+    {
+      "id": "openjlpt:N4:ステーキ",
+      "word": "ステーキ",
+      "reading": "ステーキ",
+      "meaning": "bít tết",
+      "level": "N4"
+    },
+    {
+      "id": "openjlpt:N4:ステレオ",
+      "word": "ステレオ",
+      "reading": "ステレオ",
+      "meaning": "dàn âm thanh",
+      "level": "N4"
+    },
+    {
+      "id": "openjlpt:N4:すり",
+      "word": "すり",
+      "reading": "すり",
+      "meaning": "kẻ móc túi",
+      "level": "N4"
     }
   ]
 }

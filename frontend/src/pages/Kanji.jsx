@@ -1,5 +1,5 @@
 import { kanjiText as k } from '../utils/kanjiLocale'
-import { useMemo, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { useQuery } from 'react-query'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import { motion, useReducedMotion } from 'framer-motion'
@@ -315,6 +315,7 @@ export default function Kanji() {
   const [params] = useSearchParams()
   const { user } = useAuth()
   const [mode, setMode] = useState(() => ['study', 'practice'].includes(params.get('mode')) ? params.get('mode') : 'recognize')
+  useEffect(()=>{if(['study','practice'].includes(params.get('mode')))setMode(params.get('mode'))},[params])
   const [targetKanji, setTargetKanji] = useState(() => params.get('search') || '月')
   const [status, setStatus] = useState('idle')
   const [predictions, setPredictions] = useState([])
@@ -491,7 +492,7 @@ export default function Kanji() {
         </div>
       </div>
 
-      {mode === 'recognize' ? <UnknownKanjiLookup /> : mode === 'study' ? <KanjiStudy /> : mode === 'practice' ? <KanjiWriting initialKanji={selectedInfo.kanji} /> : mode === 'explore' ? (
+      {mode === 'recognize' ? <UnknownKanjiLookup /> : mode === 'study' ? <KanjiStudy key={params.toString()} /> : mode === 'practice' ? <KanjiWriting initialKanji={selectedInfo.kanji} /> : mode === 'explore' ? (
         <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_360px]">
           <div className="rounded-3xl border border-[color:var(--border)] bg-[color:var(--card-glass)] p-6 shadow-sm">
             <div className="flex items-center gap-3">

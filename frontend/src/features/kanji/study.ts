@@ -1,4 +1,9 @@
 import { toHiragana } from '../../data/kanjiDataset'
+export function studyCharacter(search:string):string|undefined {
+  const params=new URLSearchParams(search)
+  const value=params.get('character')||params.get('search')||''
+  return /^[\p{Script=Han}〇]$/u.test(value)?value:undefined
+}
 interface StudyItem { kanji: string; jlpt_level: string; onyomi: string[]; kunyomi: string[]; meaning_vi: string; meaning_en: string }
 export function makeStudyQuestion(items: StudyItem[], target: StudyItem, mode: string, language: string, random = Math.random) {
   const value = (item: StudyItem) => mode === 'reading' ? toHiragana(item.onyomi[0] || item.kunyomi[0] || '') : language === 'en' ? item.meaning_en || item.meaning_vi : item.meaning_vi || item.meaning_en

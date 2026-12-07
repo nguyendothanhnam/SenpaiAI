@@ -213,6 +213,12 @@
     "fallback": "Using a question from another level to fill the exercise. Actual level: {{level}}."
   },
   "kanjiStudy": {
+    "saving": "Saving…",
+    "saveError": "Progress could not be saved. This review has not been counted; please retry.",
+    "progressError": "Saved progress could not be loaded. Retry to see your reviewed count.",
+    "progressLoading": "Loading saved progress…",
+    "targetNotFound": "The Kanji in this lesson link could not be found.",
+    "markReviewed": "Mark as reviewed",
     "activeStudy": "REMEMBER ONE CHARACTER AT A TIME",
     "activeDescription": "Recall before revealing, listen to the readings, then check yourself with a short question.",
     "recallTitle": "Try recalling it",
@@ -223,7 +229,7 @@
     "detailsHidden": "Reveal the answer on the card to see this section.",
     "quizConcealed": "Answer the question to reveal the meaning and readings again.",
     "quizInvitation": "A quick check for your memory",
-    "reviewedBadge": "Reviewed this session",
+    "reviewedBadge": "Reviewed",
     "characterNavigation": "Navigate study characters",
     "characterStrip": "Jump to a character in the list",
     "selectCharacter": "Study {{kanji}}",
@@ -259,7 +265,7 @@
     "notEnoughChoices": "There are not enough distinct answers at this level for a quiz.",
     "progress": "Review progress",
     "reviewed": "Reviewed {{count}} / {{total}} characters",
-    "sessionProgress": "Progress for this session; a character counts after you mark it reviewed or answer correctly."
+    "sessionProgress": "Progress is saved to your account; only explicit reviews or correct quiz answers count."
   },
   "dialogs": {
     "confirmTitle": "One quick confirmation",
@@ -408,6 +414,7 @@
     }
   },
   "arcade": {
+    "lockedLevel": "{{level}} — above your current level",
     "eyebrow": "SenpaiAI • Play & learn",
     "smallSteps": "A little play. A little progress.",
     "featured": "Today's challenge",
@@ -450,7 +457,7 @@
     "reward": "Earn coins after playing",
     "playGame": "Play {{game}}",
     "chooseLevel": "Choose your JLPT level",
-    "levelHelp": "Choose an available level. You can adjust the difficulty before starting your round.",
+    "levelHelp": "Play at your current level or any easier level. Only levels above your current level are locked.",
     "activityHelp": "Choose a level to filter the existing study activity. You will choose your lesson or set on the next screen.",
     "availableLevel": "Choose {{level}}",
     "unavailableLevel": "{{level}}: not enough game data",
@@ -2291,6 +2298,36 @@
     "text33": "Practice progress",
     "text34": "Question {{current}}/{{total}}"
   },
+  "kanjiCnn": {
+    "badge": "CNN recognition",
+    "processing": "Recognizing…",
+    "writeStep": "Write one character",
+    "recognizeStep": "Press recognize",
+    "chooseStep": "Choose a match",
+    "chooseHint": "Tap a character matching your drawing for its meaning and readings.",
+    "insertHint": "Choose the correct character to insert into your message; no result is selected automatically.",
+    "lowShort": "Uncertain — compare the suggestions or write more clearly.",
+    "candidateLabel": "Character {{character}}, suggestion {{rank}}",
+    "view": "View meaning",
+    "insert": "Insert",
+    "about": "Limitations and reading the results",
+    "chatTitle": "Write Kanji to insert into chat",
+    "close": "Close recognition dialog",
+    "title": "Handwritten Kanji recognition",
+    "steps": "1. Write one Kanji → 2. Recognize → 3. Choose a prediction to see its meaning and readings.",
+    "candidates": "CNN predictions",
+    "hint": "The CNN reads the written image without grading stroke order or count. Model scores rank candidates; they are not recognition accuracy. Compare the suggestions.",
+    "coverage": "The CNN currently supports {{count}} characters in {{levels}}. Unsupported characters may be mistaken for others.",
+    "privacy": "Your written image is sent to the server for CNN recognition; this flow does not store it as training data.",
+    "modelLoading": "Checking the CNN model…",
+    "unavailable": "Cannot connect to the CNN model. Try again or check the server recognition service.",
+    "failed": "Could not recognize the character. Check your connection, write one clear character and try again.",
+    "retry": "Check again",
+    "empty": "Write in the canvas, then press Recognize to see predictions.",
+    "low": "The model is uncertain. If none of the suggestions fits, clear the canvas and write again.",
+    "score": "CNN score {{score}}/100",
+    "open": "Tap for meaning and readings"
+  },
   "kanjiSearch": {
     "privacy": "Your image and strokes are sent to the server for lookup; this lookup flow does not store them as training samples.",
     "title": "Find an unknown kanji",
@@ -2421,5 +2458,30 @@
       "insufficient": "This round had no correct answers, so it earned no coins. Try again!",
       "superseded": "This round was closed when you started another. Each round can be rewarded once."
     }
+  },
+  "dailyReview": {
+    "title": "Review today’s exercises",
+    "open": "Review today’s exercises",
+    "readOnly": "Review your answers, correct answers and explanations. Reviewing does not change your score or grant extra rewards.",
+    "yourAnswer": "Your answer",
+    "previous": "Previous question",
+    "backSummary": "Back to today’s results",
+    "navigation": "Review navigation"
+  },
+  "mediaFilters": {
+    "counts": "{{sources}} sources · {{topics}} topics available",
+    "loadingCounts": "Loading source and topic counts…",
+    "allTopics": "All topics",
+    "systemSource": "System lessons",
+    "option": "{{name}} ({{count}} lessons)",
+    "audioError": "Audio could not play. Check your speakers or headphones and reload it before choosing an answer.",
+    "audioHint": "Press play to hear the question. You can replay it before choosing an answer.",
+    "audioLoading": "Loading audio…"
+  },
+  "grammarReview": {
+    "pageRange": "Enter a page from 1 to {{pages}}, then press Enter",
+    "pageInput": "Go to page",
+    "go": "Go",
+    "machineTranslation": "Automatic Vietnamese translation; check against the Japanese sentence when needed."
   }
 }

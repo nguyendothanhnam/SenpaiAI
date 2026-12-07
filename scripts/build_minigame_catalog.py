@@ -28,6 +28,15 @@ def build():
             glyphs.append({'id': row['kanji'], 'level': level, 'viewBox': stroke['viewBox'], 'paths': paths})
             notices.update(re.findall(r'Copyright[^\n]+', stroke.get('svg', '')))
     target = ROOT / 'shared-games/catalog.json'
+    # N5/N4 dictionary examples are sentences, not vocabulary. Use the reviewed,
+    # pinned standalone supplement rather than relabeling N3 words or splitting sentences.
+    supplement = json.loads((ROOT / 'shared-games/vocabulary-n5-n4.json').read_text(encoding='utf-8'))
+    for item in supplement['words']:
+        if item['level'] not in {'N5', 'N4'} or not item['meaning'].strip() or not re.fullmatch('[ぁ-ゖァ-ヺー]+', item['reading']):
+            raise ValueError('Invalid supplemental minigame vocabulary')
+        if any(existing['id'] == item['id'] for existing in words):
+            raise ValueError('Duplicate supplemental word id')
+        words.append(item)
     target.parent.mkdir(exist_ok=True)
     metadata = [{'id': item['id'], 'level': item['level'], 'count': len(item['paths'])} for item in glyphs]
     target.write_text(json.dumps({'kanji': kanji, 'words': words, 'strokeMetadata': metadata}, ensure_ascii=False, indent=2) + '\n', encoding='utf-8')

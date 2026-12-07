@@ -21,6 +21,7 @@ test('previous and resumed graded questions never send a second answer',async()=
 })
 test('lesson destinations open exact grammar lesson and kanji, hide generic or external links',()=>{
  assert.equal(lessonDestination('/grammar/lessons/42'),'/grammar-lesson/42')
+ assert.equal(lessonDestination('/kanji?mode=study&character=%E5%80%92&level=N3'),'/kanji/%E5%80%92')
  assert.equal(lessonDestination('/kanji?mode=study&search=%E6%97%A5&level=N5'),'/kanji/%E6%97%A5')
  for(const link of [null,undefined,'/grammar','/kanji?mode=study','https://evil.test/grammar/lessons/42'])assert.equal(lessonDestination(link),undefined)
 })

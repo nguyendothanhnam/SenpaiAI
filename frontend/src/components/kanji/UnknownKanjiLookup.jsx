@@ -5,50 +5,57 @@ import { api, kanjiRecognitionAPI } from '../../services/api'
 import KanjiCanvas from './KanjiCanvas'
 import KanjiLookupDialog from './KanjiLookupDialog'
 
-export default function UnknownKanjiLookup() {
+export default function UnknownKanjiLookup({ onSelect } = {}) {
   const { t } = useTranslation('common')
-  const canvas = useRef(null)
-  const pending = useRef(null)
-  useEffect(()=>()=>pending.current?.abort(),[])
-  const [mode,setMode] = useState('meaning'), [search,setSearch] = useState(''), [level,setLevel] = useState('all')
-  const [count,setCount] = useState(''), [component,setComponent] = useState(''), [selected,setSelected] = useState(null)
-  const [predictions,setPredictions] = useState([]), [busy,setBusy] = useState(false), [error,setError] = useState('')
-  const params = { jlpt:level, search, search_mode:mode, stroke_count:count || undefined, component:component || undefined, limit:80 }
-  const results = useQuery(['kanji-unknown',params], () => api.get('/kanji/list',{params}).then(r=>r.data), { keepPreviousData:true })
-  const filters = useQuery('kanji-lookup-filters',()=>api.get('/kanji/lookup-filters').then(r=>r.data))
-  const recognize = async () => {
-    if (canvas.current?.isEmpty() || busy) return
-    const request = new AbortController(); pending.current=request
-    setBusy(true);setError('');setPredictions([])
-    try {
-      const { data } = await kanjiRecognitionAPI.recognize({ image_data:canvas.current.getImage(),strokes:canvas.current.getStrokes(),lookup_mode:true,
-        jlpt_level:level==='all'?undefined:level, expected_strokes:count?Number(count):undefined },request.signal)
-      if (request.signal.aborted) return
-      setPredictions(data.predictions || [])
-      if (!data.predictions?.length)setError(t('kanjiSearch.empty'))
-    } catch { if(!request.signal.aborted)setError(t('kanjiSearch.error')) }
-    finally { if(pending.current===request){pending.current=null;setBusy(false)} }
+  const canvas = useRef(null), pending = useRef(null)
+  const [selected, setSelected] = useState(null)
+  const [result, setResult] = useState(null), [busy, setBusy] = useState(false), [error, setError] = useState('')
+  const model = useQuery('kanji-cnn-model', () => api.get('/kanji/model-info').then(r => r.data), { staleTime: 60000 })
+  useEffect(() => () => pending.current?.abort(), [])
+  const invalidate = () => {
+    pending.current?.abort(); pending.current = null
+    setBusy(false); setResult(null); setSelected(null); setError('')
   }
-  const invalidate = () => { pending.current?.abort();pending.current=null;setBusy(false);setPredictions([]);setError('') }
-  const field = 'min-h-[44px] min-w-0 rounded-xl border border-[color:var(--border)] bg-[color:var(--card)] px-3 py-2 text-[color:var(--text)]'
-  return <section className="space-y-4">
-    <h2 className="text-xl font-bold">{t('kanjiSearch.title')}</h2><p className="text-sm text-[color:var(--text-muted)]">{t('kanjiSearch.help')}</p>
-    <div className="grid gap-3 sm:grid-cols-3">
-      <label className="grid gap-1">{t('kanjiSearch.mode')}<select className={field} value={mode} onChange={e=>setMode(e.target.value)}>{['meaning','reading','all'].map(value=><option key={value} value={value}>{t(`kanjiSearch.${value}`)}</option>)}</select></label>
-      <label className="grid gap-1">{t('kanjiSearch.level')}<select className={field} value={level} onChange={e=>{invalidate();setLevel(e.target.value)}}>{['all','N5','N4','N3','N2','N1'].map(value=><option key={value} value={value}>{value==='all'?t('kanjiSearch.any'):value}</option>)}</select></label>
-      <label className="grid gap-1">{t('kanjiSearch.strokes')}<input className={field} type="number" min="1" max="50" value={count} onChange={e=>{invalidate();setCount(e.target.value?String(Math.min(50,Math.max(1,Math.floor(Number(e.target.value))))):'')}} /></label>
+  const recognize = async () => {
+    if (canvas.current?.isEmpty() || pending.current) return
+    const request = new AbortController(); pending.current = request
+    setBusy(true); setError(''); setResult(null)
+    try {
+      const { data } = await kanjiRecognitionAPI.recognize({ image_data: canvas.current.getImage(), cnn_only: true }, request.signal)
+      if (request.signal.aborted) return
+      // Older servers can ignore unknown fields. Never mislabel their ranking.
+      if (data.score_kind !== 'cnn_score' || data.engine !== 'kanji-cnn-v1') {
+        setError(t('kanjiCnn.unavailable')); return
+      }
+      if (!data.success || !data.predictions?.length) { setError(t('kanjiCnn.failed')); return }
+      setResult(data)
+    } catch { if (!request.signal.aborted) setError(t('kanjiCnn.failed')) }
+    finally { if (pending.current === request) { pending.current = null; setBusy(false) } }
+  }
+  return <section className="space-y-4" aria-label={t('kanjiCnn.title')}>
+    <div className="flex flex-wrap items-center justify-between gap-3"><h2 className="text-xl font-bold">{t('kanjiCnn.title')}</h2><span className="rounded-full bg-[color:var(--accent)] px-3 py-1 text-xs font-semibold text-[color:var(--text)]">{t('kanjiCnn.badge')}</span></div>
+    <ol className="flex flex-wrap gap-x-5 gap-y-2 text-sm text-[color:var(--text-muted)]">{['writeStep','recognizeStep','chooseStep'].map((key,index)=><li key={key} className="flex items-center gap-2"><span className="grid h-6 w-6 place-items-center rounded-full bg-[color:var(--accent)] font-bold text-[color:var(--text)]">{index+1}</span>{t(`kanjiCnn.${key}`)}</li>)}</ol>
+    <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,.9fr)]">
+      <KanjiCanvas ref={canvas} mode="free" compact processing={busy} disabled={busy || !model.data?.available} onRecognize={recognize} onStrokeChange={invalidate} />
+      <div className="min-w-0 rounded-2xl border border-[color:var(--border)] bg-[color:var(--card)] p-4 text-[color:var(--text)] sm:p-5" aria-busy={busy}>
+        <h3 className="font-bold">{t('kanjiCnn.candidates')}</h3>
+        <p className="mt-1 text-sm text-[color:var(--text-muted)]">{onSelect ? t('kanjiCnn.insertHint') : t('kanjiCnn.chooseHint')}</p>
+        {model.isLoading && <p className="mt-3" role="status">{t('kanjiCnn.modelLoading')}</p>}
+        {(model.isError || (model.data && !model.data.available)) && <div className="mt-3" role="alert"><p>{t('kanjiCnn.unavailable')}</p><button type="button" className="mt-2 min-h-[44px] underline" onClick={() => model.refetch()}>{t('kanjiCnn.retry')}</button></div>}
+        <div className="mt-4 space-y-2" aria-live="polite">
+          {busy && <p role="status">{t('kanjiSearch.loading')}</p>}
+          {error && <p role="alert">{error}</p>}
+          {!busy && !error && !result && <div className="grid min-h-[220px] place-content-center gap-3 rounded-xl border border-dashed border-[color:var(--border)] p-5 text-center text-[color:var(--text-muted)]"><span aria-hidden="true" className="text-5xl opacity-30">字</span><p className="max-w-xs text-sm">{t('kanjiCnn.empty')}</p></div>}
+          {result?.low_confidence && <p className="rounded-xl bg-[color:var(--accent)] p-3 text-sm">{t('kanjiCnn.lowShort')}</p>}
+          <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">{result?.predictions.map((row, index) => <button className="group flex min-h-[136px] min-w-0 flex-col items-center justify-center gap-2 rounded-xl border border-[color:var(--border)] bg-[color:var(--bg)] p-3 text-center transition hover:border-[color:var(--primary)] hover:bg-[color:var(--accent)] focus-visible:ring-2 focus-visible:ring-[color:var(--primary)]" type="button" key={row.kanji} aria-label={t('kanjiCnn.candidateLabel',{character:row.kanji,rank:index+1})} onClick={() => onSelect ? onSelect(row.kanji) : setSelected(row.kanji)}>
+            <span className="text-[48px] leading-none">{row.kanji}</span>
+            <span className="max-w-full text-xs text-[color:var(--text-muted)]">{t('kanjiCnn.score', { score: Math.round(row.confidence * 100) })}</span>
+            <span className="text-xs font-semibold text-[color:var(--primary)]">{t(onSelect ? 'kanjiCnn.insert' : 'kanjiCnn.view')}</span>
+          </button>)}</div>
+        </div>
+        <details className="mt-4 border-t border-[color:var(--border)] pt-3 text-xs text-[color:var(--text-muted)]"><summary className="cursor-pointer py-2 font-semibold">{t('kanjiCnn.about')}</summary><p className="mt-2">{t('kanjiCnn.hint')}</p>{model.data?.available && <p className="mt-2">{t('kanjiCnn.coverage', { count: model.data.classes_count, levels: model.data.supported_jlpt.join(', ') })}</p>}<p className="mt-2">{t('kanjiCnn.privacy')}</p></details>
+      </div>
     </div>
-    <label className="grid gap-1">{t('kanjiSearch.query')}<input className={field} value={search} onChange={e=>setSearch(e.target.value)} placeholder={t('kanjiSearch.queryHint')} /></label>
-    <details><summary className="cursor-pointer py-2">{t('kanjiSearch.components')}</summary><p className="text-sm text-[color:var(--text-muted)]">{t('kanjiSearch.componentHint')}</p>
-      {filters.isError&&<p role="alert">{t('kanjiSearch.error')}</p>}
-      <div className="mt-2 flex max-h-40 flex-wrap gap-2 overflow-y-auto"><button type="button" className={field} onClick={()=>setComponent('')}>{t('kanjiSearch.any')}</button>{filters.data?.components.map(row=><button type="button" key={row.value} aria-pressed={component===row.value} className={`${field} ${component===row.value?'ring-2 ring-[color:var(--primary)]':''}`} onClick={()=>setComponent(component===row.value?'':row.value)}>{row.value} · {row.count}</button>)}</div>
-      <a className="text-xs underline" href="https://kanjivg.tagaini.net/" target="_blank" rel="noreferrer">KanjiVG · CC BY-SA 3.0</a>
-    </details>
-    <div className="grid gap-4 lg:grid-cols-2"><div><KanjiCanvas ref={canvas} mode="free" disabled={busy} onRecognize={recognize} onStrokeChange={invalidate} /><p className="mt-3 text-sm text-[color:var(--text-muted)]">{t('kanjiSearch.limits')}</p></div>
-      <div className="space-y-3"><h3 className="font-bold">{t('kanjiSearch.candidates')}</h3><p className="text-sm">{t('kanjiSearch.scoreHint')}</p>{busy&&<p role="status">{t('kanjiSearch.loading')}</p>}{error&&<p role="alert">{error}</p>}
-      {predictions.map(row=><button className={`${field} flex w-full items-center gap-4 text-left`} type="button" key={row.kanji} onClick={()=>setSelected(row.kanji)}><span className="text-4xl">{row.kanji}</span><span>{row.meaning}<br/>{t('kanjiSearch.score',{score:Math.round(row.confidence*100)})} · {row.jlpt}</span></button>)}
-      <h3 className="font-bold">{t('kanjiSearch.matches',{count:results.data?.total||0})}</h3>{results.isError&&<p role="alert">{t('kanjiSearch.error')}</p>}<div className="grid max-h-96 grid-cols-2 gap-2 overflow-y-auto sm:grid-cols-3">{results.data?.items.map(row=><button className={`${field} text-center`} type="button" key={row.kanji} onClick={()=>setSelected(row.kanji)}><span className="block text-4xl">{row.kanji}</span><span className="text-sm">{row.meaning_vi||row.meaning} · {row.stroke_count} · {row.jlpt}</span></button>)}</div>
-      {!results.isLoading&&!results.data?.items.length&&<p>{t('kanjiSearch.empty')}</p>}<p className="text-xs text-[color:var(--text-muted)]">{t('kanjiSearch.refine')}</p></div></div>
-    {selected&&<KanjiLookupDialog kanji={selected} onClose={()=>setSelected(null)} />}
+    {selected && <KanjiLookupDialog kanji={selected} onClose={() => setSelected(null)} />}
   </section>
 }

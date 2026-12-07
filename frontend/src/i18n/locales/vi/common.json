@@ -213,6 +213,12 @@
     "fallback": "Đang dùng câu bổ sung từ cấp khác. Cấp thực tế: {{level}}."
   },
   "kanjiStudy": {
+    "saving": "Đang lưu…",
+    "saveError": "Chưa lưu được tiến độ. Nội dung đã ôn chưa được tính; hãy thử lưu lại.",
+    "progressError": "Chưa tải được tiến độ đã lưu. Hãy thử lại để xem đúng số chữ đã ôn.",
+    "progressLoading": "Đang tải tiến độ đã lưu…",
+    "targetNotFound": "Không tìm thấy chữ Kanji trong liên kết bài học.",
+    "markReviewed": "Đánh dấu đã ôn",
     "activeStudy": "NHỚ CHỮ QUA TỪNG LƯỢT",
     "activeDescription": "Thử nhớ trước khi mở nghĩa, nghe cách đọc rồi kiểm tra bằng một câu hỏi ngắn.",
     "recallTitle": "Thử trí nhớ của bạn",
@@ -223,7 +229,7 @@
     "detailsHidden": "Mở đáp án trên thẻ để xem phần này.",
     "quizConcealed": "Hoàn thành câu hỏi bên cạnh để mở lại nghĩa và cách đọc.",
     "quizInvitation": "Một câu nhỏ để kiểm tra trí nhớ",
-    "reviewedBadge": "Đã ôn trong lượt này",
+    "reviewedBadge": "Đã ôn",
     "characterNavigation": "Chuyển chữ đang học",
     "characterStrip": "Chọn nhanh chữ trong danh sách",
     "selectCharacter": "Học chữ {{kanji}}",
@@ -259,7 +265,7 @@
     "notEnoughChoices": "Chưa đủ đáp án khác nhau cùng cấp để tạo quiz.",
     "progress": "Tiến độ ôn tập",
     "reviewed": "Đã ôn {{count}} / {{total}} chữ",
-    "sessionProgress": "Tiến độ trong phiên này; chữ chỉ được tính khi bạn xác nhận đã ôn hoặc trả lời đúng."
+    "sessionProgress": "Tiến độ được lưu theo tài khoản; chỉ tính khi bạn xác nhận đã ôn hoặc trả lời quiz đúng."
   },
   "dialogs": {
     "confirmTitle": "Xác nhận một chút nhé",
@@ -408,6 +414,7 @@
     }
   },
   "arcade": {
+    "lockedLevel": "{{level}} — cao hơn trình độ hiện tại",
     "eyebrow": "SenpaiAI • Chơi mà học",
     "smallSteps": "Chơi một chút. Tiến bộ mỗi ngày.",
     "featured": "Thử thách hôm nay",
@@ -450,7 +457,7 @@
     "reward": "Nhận xu sau ván chơi",
     "playGame": "Chơi {{game}}",
     "chooseLevel": "Chọn cấp độ JLPT",
-    "levelHelp": "Chọn cấp độ có đủ dữ liệu. Bạn có thể chỉnh độ khó trước khi bắt đầu ván chơi.",
+    "levelHelp": "Bạn có thể chơi ở trình độ hiện tại hoặc các cấp dễ hơn. Chỉ các cấp cao hơn trình độ hiện tại bị khóa.",
     "activityHelp": "Chọn cấp độ để lọc hoạt động học hiện có. Bạn sẽ chọn bài học hoặc bộ câu hỏi ở màn hình tiếp theo.",
     "availableLevel": "Chọn cấp {{level}}",
     "unavailableLevel": "{{level}}: chưa đủ dữ liệu trò chơi",
@@ -2291,6 +2298,36 @@
     "text33": "Tiến độ buổi luyện",
     "text34": "Câu {{current}}/{{total}}"
   },
+  "kanjiCnn": {
+    "badge": "Nhận dạng bằng CNN",
+    "processing": "Đang nhận dạng…",
+    "writeStep": "Viết một chữ",
+    "recognizeStep": "Bấm nhận dạng",
+    "chooseStep": "Chọn chữ phù hợp",
+    "chooseHint": "Chạm vào chữ giống nét bạn viết để xem nghĩa và cách đọc.",
+    "insertHint": "Chọn chữ đúng để chèn vào tin nhắn; kết quả chưa được chọn tự động.",
+    "lowShort": "Chưa chắc chắn — hãy đối chiếu các gợi ý hoặc viết lại rõ hơn.",
+    "candidateLabel": "Chữ {{character}}, gợi ý thứ {{rank}}",
+    "view": "Xem nghĩa",
+    "insert": "Chèn chữ",
+    "about": "Giới hạn và cách đọc kết quả",
+    "chatTitle": "Viết Kanji để chèn vào trò chuyện",
+    "close": "Đóng khung nhận dạng",
+    "title": "Nhận dạng Kanji viết tay",
+    "steps": "1. Viết một chữ Kanji → 2. Nhận dạng → 3. Chọn chữ dự đoán để xem nghĩa và cách đọc.",
+    "candidates": "Các chữ CNN dự đoán",
+    "hint": "CNN đọc hình chữ bạn viết, không chấm thứ tự hay số nét. Điểm mô hình chỉ để xếp hạng, không phải tỷ lệ nhận dạng đúng. Hãy đối chiếu các chữ gợi ý.",
+    "coverage": "CNN hiện hỗ trợ {{count}} chữ thuộc {{levels}}. Chữ ngoài bộ này có thể bị đoán thành chữ khác.",
+    "privacy": "Ảnh chữ viết được gửi tới máy chủ để nhận dạng bằng CNN; luồng này không lưu ảnh làm dữ liệu huấn luyện.",
+    "modelLoading": "Đang kiểm tra mô hình CNN…",
+    "unavailable": "Chưa kết nối được mô hình CNN. Hãy thử lại hoặc kiểm tra dịch vụ nhận dạng trên máy chủ.",
+    "failed": "Chưa nhận dạng được chữ. Hãy kiểm tra kết nối, viết rõ một chữ rồi thử lại.",
+    "retry": "Kiểm tra lại",
+    "empty": "Viết chữ trong khung rồi bấm Nhận dạng để xem các chữ dự đoán.",
+    "low": "Mô hình chưa chắc chắn. Nếu không có chữ phù hợp, hãy xóa và viết lại rõ hơn.",
+    "score": "Điểm CNN {{score}}/100",
+    "open": "Chạm để xem nghĩa và cách đọc"
+  },
   "kanjiSearch": {
     "privacy": "Ảnh và nét vẽ được gửi tới máy chủ để tra cứu; luồng tra này không lưu chúng làm mẫu huấn luyện.",
     "title": "Tra kanji chưa biết",
@@ -2421,5 +2458,30 @@
       "insufficient": "Ván này chưa có lần trả lời đúng nên chưa nhận được xu. Thử lại nhé!",
       "superseded": "Lượt này đã đóng khi bạn bắt đầu ván khác. Mỗi lượt chỉ nhận thưởng một lần."
     }
+  },
+  "dailyReview": {
+    "title": "Ôn lại bài hôm nay",
+    "open": "Xem lại bài hôm nay",
+    "readOnly": "Xem lại câu trả lời, đáp án và giải thích. Ôn tập không thay đổi điểm và không nhận thêm thưởng.",
+    "yourAnswer": "Câu trả lời của bạn",
+    "previous": "Câu trước",
+    "backSummary": "Về kết quả hôm nay",
+    "navigation": "Điều hướng ôn tập"
+  },
+  "mediaFilters": {
+    "counts": "Có {{sources}} nguồn · {{topics}} chủ đề",
+    "loadingCounts": "Đang tải số nguồn và chủ đề…",
+    "allTopics": "Tất cả chủ đề",
+    "systemSource": "Bài nghe hệ thống",
+    "option": "{{name}} ({{count}} bài)",
+    "audioError": "Chưa phát được âm thanh. Hãy kiểm tra loa hoặc tai nghe và thử tải lại trước khi chọn đáp án.",
+    "audioHint": "Bấm phát để nghe câu hỏi. Bạn có thể nghe lại trước khi chọn đáp án.",
+    "audioLoading": "Đang tải âm thanh…"
+  },
+  "grammarReview": {
+    "pageRange": "Nhập trang từ 1 đến {{pages}}, nhấn Enter để chuyển",
+    "pageInput": "Đến trang",
+    "go": "Đi",
+    "machineTranslation": "Bản dịch tiếng Việt tự động, có thể cần đối chiếu với câu tiếng Nhật."
   }
 }
