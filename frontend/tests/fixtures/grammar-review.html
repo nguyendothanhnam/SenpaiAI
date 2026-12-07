@@ -24,7 +24,9 @@ window.theme(); window.language=language=>i18n.changeLanguage(language); await i
 localStorage.setItem('access_token','grammar-preview-only')
 
 const levels=['N5','N4','N3','N2','N1']
-const lessons=Array.from({length:28},(_,index)=>({id:index+1,grammar_rule_id:index+100,title:'〜ことだ (koto da)',pattern:index===0?'〜ことだ':`〜ことだ・${index+1}`,jlpt_level:index<18?'N5':levels[(index%4)+1],status:index===1?'mastered':index===2?'studied':'not_started',formation:'Verb (dictionary form) + ことだ',meaning:index===0?'Nên ôn tập mỗi ngày':'A recommendation or advice in a particular situation.',example:{ja:'毎日復習することだ。',vi:'Nên ôn tập hằng ngày.',en:'You should review every day.',romaji:'Mainichi fukushuu suru koto da.'}}))
+function localized(row,language){return row&&{...row,meaning:language==='vi'?(row.id===1?'Nên ôn tập mỗi ngày':'Lời khuyên trong một tình huống cụ thể.'):'A recommendation or advice in a particular situation.',formation:language==='vi'?'Động từ (thể từ điển) + ことだ':'Verb (dictionary form) + ことだ'}}
+const lessons=Array.from({length:149},(_,index)=>({id:index+1,grammar_rule_id:index+100,title:'〜ことだ (koto da)',pattern:index===0?'〜ことだ':`〜ことだ・${index+1}`,jlpt_level:index<139?'N5':levels[(index%4)+1],status:index===1?'mastered':index===2?'studied':'not_started',formation:'Verb (dictionary form) + ことだ',meaning:index===0?'Nên ôn tập mỗi ngày':'A recommendation or advice in a particular situation.',example:{ja:'毎日復習することだ。',vi:'Nên ôn tập hằng ngày.',en:'You should review every day.',romaji:'Mainichi fukushuu suru koto da.'}}))
+localStorage.setItem('grammar-lessons-view:99982',JSON.stringify({view:'list',pageSize:10,level:'N5'}));
 window.fixtureCalls=[];window.fixtureFailures={};window.saveDelay=20;window.speechCalls=[]
 let voices=[{lang:'ja-JP',name:'Japanese fixture'},{lang:'en-US',name:'English fixture'}]
 Object.defineProperty(window,'speechSynthesis',{value:{getVoices:()=>voices,cancel:()=>window.speechCalls.push({cancel:true}),speak:utterance=>window.speechCalls.push({text:utterance.text,lang:utterance.lang,voice:utterance.voice.lang}),addEventListener:()=>{},removeEventListener:()=>{}}})
@@ -37,10 +39,10 @@ api.defaults.adapter=async config=>{
  if(window.fixtureFailures[url]){window.fixtureFailures[url]=false;throw {response:{status:503,data:{detail:'fixture_failure'}},config}}
  let data
  if(url==='/auth/me')data={id:99982,username:'Preview',email:'preview@example.test',current_jlpt_level:'N5',learning_goals:[]}
- else if(url==='/grammar-lessons')data={items:lessons.filter(row=>row.jlpt_level===params.level)}
- else if(url==='/grammar-lessons/next')data={lesson:lessons.find(row=>row.jlpt_level===params.level&&row.status==='not_started')||null}
+ else if(url==='/grammar-lessons')data={items:lessons.filter(row=>row.jlpt_level===params.level).map(row=>localized(row,params.language))}
+ else if(url==='/grammar-lessons/next')data={lesson:localized(lessons.find(row=>row.jlpt_level===params.level&&row.status==='not_started')||null,params.language)}
  else if(method==='put'&&url.endsWith('/progress')){const row=lessons.find(row=>row.id===Number(url.split('/')[2]));row.status=body.status;data={lesson_id:row.id,status:row.status}}
- else if(/^\/grammar-lessons\/\d+$/.test(url)){const row=lessons.find(row=>row.id===Number(url.split('/').at(-1)));data={...row,usage_notes:'Advice on a good habit.',examples:[{...row.example,tokens:[{text:'毎日',reading:'まいにち'},{text:'復習することだ。',reading:''}]}],common_errors:[],comparisons:[],quick_questions:[{id:901,prompt:'毎日 ____',question_type:'fill_blank'}],content_language:'en',sources:[{name:'OpenJLPT v0.2.0',url:'https://github.com/evanclan/OpenJLPT/releases/tag/v0.2.0',license:'CC BY-SA 4.0',license_url:'https://creativecommons.org/licenses/by-sa/4.0/',notice_url:'https://github.com/evanclan/OpenJLPT/blob/v0.2.0/NOTICE.md'}]}}
+ else if(/^\/grammar-lessons\/\d+$/.test(url)){const row=lessons.find(row=>row.id===Number(url.split('/').at(-1)));data={...localized(row,params.language),translation_method:params.language==='vi'?'offline_machine':undefined,usage_notes:params.language==='vi'?'L\u1eddi khuy\u00ean v\u1ec1 th\u00f3i quen t\u1ed1t.':'Advice on a good habit.',examples:[{...row.example,tokens:[{text:'毎日',reading:'まいにち'},{text:'復習することだ。',reading:''}]}],common_errors:[],comparisons:[],quick_questions:[{id:901,prompt:'毎日 ____',question_type:'fill_blank'}],content_language:params.language,sources:[{name:'OpenJLPT v0.2.0',url:'https://github.com/evanclan/OpenJLPT/releases/tag/v0.2.0',license:'CC BY-SA 4.0',license_url:'https://creativecommons.org/licenses/by-sa/4.0/',notice_url:'https://github.com/evanclan/OpenJLPT/blob/v0.2.0/NOTICE.md'}]}}
  else data={items:[]}
  return {data,status:200,statusText:'OK',headers:{},config}
 }

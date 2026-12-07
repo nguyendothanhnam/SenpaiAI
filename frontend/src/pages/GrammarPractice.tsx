@@ -6,8 +6,7 @@ import { BookOpenCheck, Brain, Check, ChevronRight, HelpCircle, Clock3, Loader2,
 import { useMutation, useQuery } from 'react-query'
 import toast from 'react-hot-toast'
 import PracticeReport from '../components/grammar/PracticeReport'
-import SavedPracticeSets from '../components/grammar/SavedPracticeSets'
-import type { GrammarPracticeSession, GenerationReport } from '../services/api'
+import type { GrammarPracticeSession } from '../services/api'
 import SessionSetup from '../components/grammar/SessionSetup'
 import QuestionFillBlank from '../components/grammar/QuestionFillBlank'
 import QuestionReorder from '../components/grammar/QuestionReorder'
@@ -19,7 +18,7 @@ import GrammarTabs from '../components/layout/GrammarTabs'
 import { useAuth } from '../services/auth'
 import { useTranslation } from 'react-i18next'
 import { useLocation, useNavigate } from 'react-router-dom'
-import { grammarPracticeAPI, libraryAPI } from '../services/api'
+import { grammarPracticeAPI } from '../services/api'
 import ExerciseSelectionNotice from '../components/ExerciseSelectionNotice'
 import type {
   GrammarAnswerResult, GrammarPattern, GrammarPracticeMode,
@@ -60,11 +59,6 @@ export default function GrammarPractice() {
   const [questionTypes, setQuestionTypes] = useState<GrammarQuestionType[]>(['fill_blank', 'reorder', 'true_false', 'conjugation'])
   const [count, setCount] = useState<Count>(5)
   const [mode, setMode] = useState<GrammarPracticeMode>('bank')
-  const [librarySearch, setLibrarySearch] = useState('')
-  const [libraryDocumentId, setLibraryDocumentId] = useState<number | ''>('')
-  const [libraryKind, setLibraryKind] = useState<GrammarQuestionType>('fill_blank')
-  const [libraryCount, setLibraryCount] = useState(5)
-  const [libraryResult, setLibraryResult] = useState<GenerationReport | null>(null)
   const [config, setConfig] = useState<SessionConfig | null>(null)
   const [sessionId, setSessionId] = useState<number | null>(null)
   const [questions, setQuestions] = useState<GrammarPracticeQuestion[]>([])
@@ -85,15 +79,6 @@ export default function GrammarPractice() {
   const patternsQuery = useQuery(['grammarPracticePatterns', 'all-levels'], async () => Object.fromEntries(await Promise.all(
     levels.map(async (itemLevel) => [itemLevel, (await grammarPracticeAPI.getPatterns(itemLevel)).data.patterns as GrammarPattern[]]),
   )) as Record<JlptLevel, GrammarPattern[]>)
-  const libraryDocumentsQuery = useQuery(['grammarLibraryDocuments', level, librarySearch], () => libraryAPI.getDocuments({
-    jlpt_level: level, sort: 'alphabetical', limit: 50,
-  }).then(({ data }) => data), { enabled: screen === 'setup' })
-  const libraryDocuments = (libraryDocumentsQuery.data?.items || []).filter((document: any) =>
-    !librarySearch.trim() || document.title.toLocaleLowerCase().includes(librarySearch.trim().toLocaleLowerCase()))
-  const libraryGenerateMutation = useMutation(
-    () => grammarPracticeAPI.generateFromLibrary({ document_id: Number(libraryDocumentId), jlpt_level: level, question_type: libraryKind, count: libraryCount }),
-    { onSuccess: ({ data }) => setLibraryResult(data), onError: (error: any) => { toast.error(errorMessage(error, tGrammar('libraryGenerateError'))) } },
-  )
   const patternsByLevel = useMemo(() => patternsQuery.data || {} as Record<JlptLevel, GrammarPattern[]>, [patternsQuery.data])
   const availableLevels = levels.filter((itemLevel) => (patternsByLevel[itemLevel] || []).length > 0)
   const fallbackLevel = [level, ...levels.filter((itemLevel) => levels.indexOf(itemLevel) < levels.indexOf(level)).reverse(), ...levels.filter((itemLevel) => levels.indexOf(itemLevel) > levels.indexOf(level))]
@@ -325,29 +310,6 @@ export default function GrammarPractice() {
 
       {screen === 'setup' && <>
         <PracticeReport selection={failedReport?.selection_report} generation={failedReport?.generation}/>
-        <SavedPracticeSets onPlay={row => startMutation.mutate({jlpt_level: row.jlpt_level,question_types:row.question_types,count: Math.min(50,row.count),mode:'bank',generated_set_id:row.id})} onResume={id => {
-          void grammarPracticeAPI.resume(id).then(({data})=>{
-            setSessionId(data.session_id);setQuestions(data.questions);setSessionReport(data);setAnswers(data.answers || {});
-            const next = Math.max(0,data.questions.findIndex(q=>!data.answers?.[q.id]));setQuestionIndex(next);setFeedback(data.answers?.[data.questions[next]?.id] || null);
-            setConfig({jlpt_level:data.questions[0]?.jlpt_level || level,question_types:[...new Set(data.questions.map(q=>q.question_type))],count:data.questions.length,mode:'bank'});
-            setResult(null);setSelectedIndexes([]);setTypedAnswer('');setAnswerError(false);setAnswerConflict(false);setRetryAnswer(null);setScreen('session');
-          }).catch(()=>toast.error(tc('practiceC.error')))
-        }}/>
-
-        <section className="theme-card space-y-4 rounded-2xl p-4 sm:p-5">
-          <div><h2 className="text-lg font-bold">{tGrammar('libraryTitle')}</h2><p className="mt-1 text-sm text-[color:var(--text-muted)]">{tGrammar('libraryDescription')}</p></div>
-          <div className="grid gap-3 sm:grid-cols-2">
-            <label className="space-y-1 text-sm font-semibold">{tGrammar('librarySearch')}<input className="input w-full" value={librarySearch} onChange={(event) => setLibrarySearch(event.target.value)} placeholder={tGrammar('librarySearchPlaceholder')} /></label>
-            <label className="space-y-1 text-sm font-semibold">{tGrammar('libraryDocument')}<select className="input w-full" value={libraryDocumentId} onChange={(event) => { setLibraryDocumentId(event.target.value ? Number(event.target.value) : ''); setLibraryResult(null) }}><option value="">{tGrammar('libraryChooseDocument')}</option>{libraryDocuments.map((document: any) => <option key={document.id} value={document.id}>{document.title} · {document.jlpt_level || level}</option>)}</select></label>
-            <label className="space-y-1 text-sm font-semibold">{tGrammar('libraryQuestionType')}<select className="input w-full" value={libraryKind} onChange={(event) => setLibraryKind(event.target.value as GrammarQuestionType)}>{(['fill_blank', 'reorder', 'true_false', 'conjugation'] as GrammarQuestionType[]).map((kind) => <option key={kind} value={kind}>{tGrammar(`libraryType${({ fill_blank: 'FillBlank', reorder: 'Reorder', true_false: 'TrueFalse', conjugation: 'Conjugation' } as Record<GrammarQuestionType, string>)[kind]}`)}</option>)}</select></label>
-            <label className="space-y-1 text-sm font-semibold">{tGrammar('libraryCount')}<input className="input w-full" type="number" min={1} max={50} value={Number.isNaN(libraryCount)?'':libraryCount} onChange={e=>setLibraryCount(e.target.valueAsNumber)}/></label>
-          </div>
-          {libraryDocumentsQuery.isError && <p className="text-sm text-red-600">{tGrammar('libraryLoadError')}</p>}
-          <div className="flex flex-wrap items-center gap-3"><button type="button" disabled={!libraryDocumentId || libraryGenerateMutation.isLoading || !Number.isInteger(libraryCount) || libraryCount<1 || libraryCount>50} onClick={() => { setLibraryResult(null); libraryGenerateMutation.mutate() }} className="inline-flex min-h-11 items-center justify-center rounded-xl bg-[color:var(--primary)] px-4 py-2 text-sm font-bold text-[color:var(--primary-contrast)] disabled:opacity-50 disabled:opacity-50">{libraryGenerateMutation.isLoading ? tGrammar('libraryGenerating') : tGrammar('libraryGenerate')}</button>
-            {libraryResult && <><span className="text-sm text-[color:var(--text-muted)]">{tGrammar('libraryGeneratedResult', { saved: libraryResult.saved, rejected: libraryResult.rejected })}</span>{libraryResult.question_ids.length > 0 && <button type="button" onClick={() => startMutation.mutate({ jlpt_level: level, question_types: [libraryKind], count: Math.max(1, Math.min(50, libraryResult.question_ids.length)) as Count, mode: 'bank', question_ids: libraryResult.question_ids })} disabled={startMutation.isLoading} className="inline-flex min-h-11 items-center justify-center rounded-xl border border-[color:var(--border)] bg-[color:var(--bg-elevated)] px-3 py-2 text-sm font-semibold text-[color:var(--text)] disabled:opacity-50">{tGrammar('libraryStart')}</button>}</>}
-          </div>
-          <PracticeReport generation={libraryResult}/>
-        </section>
         {!patternsQuery.isLoading && availableLevels.length > 0 && isAutomaticFallback && <p className="theme-card rounded-xl px-4 py-3 text-sm text-[color:var(--text-muted)]">{tGrammar('fallbackNotice', { requested: user?.current_jlpt_level, selected: level })}</p>}
         {!patternsQuery.isLoading && !patternsQuery.isError && patterns.length === 0 && <div className="theme-card flex gap-3 rounded-2xl p-4 text-sm text-[color:var(--text-muted)]"><HelpCircle className="h-5 w-5 shrink-0 text-[color:var(--primary)]" /><p>{tGrammar('emptyLevel', { level })}</p></div>}
         <SessionSetup

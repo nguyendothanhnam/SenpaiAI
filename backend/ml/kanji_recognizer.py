@@ -133,7 +133,7 @@ class KanjiRecognizer:
             "dictionary_classes": dictionary_count,
         }
 
-    def predict(self, image_data: str, strokes=None, jlpt_level: str | None = None, top_k: int = 5) -> List[dict[str, Any]]:
+    def predict(self, image_data: str, strokes=None, jlpt_level: str | None = None, top_k: int = 5, *, augment: bool = False) -> List[dict[str, Any]]:
         del strokes, jlpt_level
         self.last_error = None
         if not self.available:
@@ -149,8 +149,16 @@ class KanjiRecognizer:
             return []
 
         with torch.no_grad():
-            logits = self.model(tensor)
-            probabilities = F.softmax(logits, dim=1)[0]
+            # Compare ink widths in one CNN batch; never grade drawing order,
+            # stroke count or level hints in free recognition.
+            if augment:
+                thin = -F.max_pool2d(-tensor, 3, stride=1, padding=1)
+                thick = F.max_pool2d(tensor, 3, stride=1, padding=1)
+                batch = torch.cat((tensor, thin, thick))
+            else:
+                batch = tensor
+            logits = self.model(batch)
+            probabilities = F.softmax(logits, dim=1).mean(dim=0)
             count = min(top_k, probabilities.shape[0])
             scores, indices = torch.topk(probabilities, k=count)
 
@@ -191,6 +199,12 @@ def preprocess_pil_image(image, image_size: int = IMAGE_SIZE):
         image = Image.alpha_composite(background, rgba).convert("L")
     else:
         image = ImageOps.grayscale(image)
+    # A uniform image contains no character, regardless of its background color.
+    # Autocontrast leaves solid black unchanged, which otherwise becomes a
+    # filled ink square and produces arbitrary CNN candidates.
+    low, high = image.getextrema()
+    if low == high:
+        return torch.zeros((1, 1, image_size, image_size), dtype=torch.float32)
     image = ImageOps.autocontrast(image)
     logger.info("[Preprocess] image size: %sx%s", image.width, image.height)
     array = np.asarray(image).astype(np.uint8)
@@ -262,8 +276,8 @@ def _current_recognizer():
     return _recognizer
 
 
-def predict_kanji(image_data: str, strokes=None, jlpt_level: str | None = None, top_k: int = 5) -> List[dict[str, Any]]:
-    return _current_recognizer().predict(image_data, strokes=strokes, jlpt_level=jlpt_level, top_k=top_k)
+def predict_kanji(image_data: str, strokes=None, jlpt_level: str | None = None, top_k: int = 5, *, augment: bool = False) -> List[dict[str, Any]]:
+    return _current_recognizer().predict(image_data, strokes=strokes, jlpt_level=jlpt_level, top_k=top_k, augment=augment)
 
 
 def get_model_info() -> dict[str, Any]:

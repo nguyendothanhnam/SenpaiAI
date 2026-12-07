@@ -18,8 +18,7 @@ import { AppText, Button, Card, ErrorNotice, Muted, Progress, Screen, Title, sty
 import { SkeletonList } from '../components/SkeletonList'
 import { useTheme } from '../theme/ThemeProvider'
 import { getErrorMessage } from '../utils/getErrorMessage'
-import {AnalysisEvidence} from '../components/grammar/AnalysisEvidence'
-import { PracticeReport, SavedPracticeSets } from '../components/grammar/PracticeSets'
+import { PracticeReport } from '../components/grammar/PracticeSets'
 import {useRememberedPage} from '../features/phase2/useRememberedPage'
 import { GrammarLibrarySuggestions } from '../components/library/GrammarLibrarySuggestions'
 
@@ -45,6 +44,7 @@ export function GrammarScreen() {
   const [rule, setRule] = useState<number>()
   useEffect(() => { setLevel((user?.current_jlpt_level as Level) || 'N5'); setRule(undefined) }, [user?.id, user?.current_jlpt_level])
   const [search, setSearch] = useState('')
+  const [pageInput,setPageInput]=useState('1')
   const [types, setTypes] = useState([...questionTypes])
   const [count, setCount] = useState(5)
   const [mode, setMode] = useState<SessionOptions['mode']>('bank')
@@ -103,6 +103,9 @@ export function GrammarScreen() {
     })
   }
   async function finish() { if (session) await run(async () => { setResult(await grammarAPI.finish(session.session_id)); void queryClient.invalidateQueries(['grammar-stats', user?.id]) }) }
+  const rows = (patterns.data?.[effective!] || []).filter(p => `${p.rule_name} ${p.japanese_pattern} ${p.meaning}`.toLowerCase().includes(search.toLowerCase()))
+  const pages=Math.max(1,Math.ceil(rows.length/pager.size)),page=Math.min(pager.page,pages)
+  useEffect(()=>setPageInput(String(page)),[page])
   const q = session?.questions[index]
   if (session && !result) return <Screen>
     <Title>{t('phase2.grammar')}</Title><Progress current={index} total={session.questions.length} />
@@ -128,18 +131,9 @@ export function GrammarScreen() {
     {!!error && <ErrorNotice message={getErrorMessage(error, i18n)} />}
     {!!result.wrong_question_ids.length && <Button title={t('phase2.retryWrong')} disabled={busy} onPress={() => void start({ ...config!, mode: 'bank', grammar_rule_id: undefined, count:Math.max(1,Math.min(50,result.wrong_question_ids.length)),question_ids: result.wrong_question_ids })} />}
     <Button title={t('phase2.continuePractice')} disabled={busy} onPress={() => { setSession(undefined); setResult(undefined); setError(undefined) }} /><Button secondary title={t('phase2.progress')} onPress={() => router.push('/grammar-progress')} /></Screen>
-  const rows = (patterns.data?.[effective!] || []).filter(p => `${p.rule_name} ${p.japanese_pattern} ${p.meaning}`.toLowerCase().includes(search.toLowerCase()))
-  const pages=Math.max(1,Math.ceil(rows.length/pager.size)),page=Math.min(pager.page,pages)
   return <KeyboardLayout style={{ flex: 1 }}><FlatList data={tab === 'practice' ? rows.slice((page-1)*pager.size,page*pager.size) : []} keyExtractor={p => String(p.id)} keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag" style={{ backgroundColor: colors.screen }} contentContainerStyle={[styles.screen, { paddingBottom: 40 }]} ListHeaderComponent={<View style={{ gap: 16 }}>
     <View style={styles.row}>{['analysis', 'practice'].map(value => <Button key={value} title={t(`phase2.${value}`)} secondary={tab !== value} disabled={busy} onPress={() => setTab(value)} />)}</View>
     <Button secondary title={t('phase2.progress')} onPress={() => router.push('/grammar-progress')} />
-      {tab==='practice' && <SavedPracticeSets onPlay={row=>void start({jlpt_level:row.jlpt_level,question_types:row.question_types,count:Math.min(50,row.count),mode:'bank',generated_set_id:row.id})} onResume={id=>void run(async()=>{
-        const restored=await grammarAPI.resume(id);
-        submission.current=new GrammarSubmission((qid,answer,time)=>grammarAPI.answer(id,qid,answer,time));submission.current.restore(restored.answers||{});
-        const next=Math.max(0,restored.questions.findIndex(item=>!restored.answers?.[item.id]));setSession(restored);setIndex(next);setFeedback(restored.answers?.[restored.questions[next]?.id]);setResult(undefined);setUncertain(false);setAllowLeave(false);
-        setConfig({jlpt_level:restored.questions[0].jlpt_level,question_types:[...questionTypes],count:restored.questions.length,mode:'bank'});
-      })}/>}
-
     <PracticeReport selection={failedReport?.selection_report} generation={failedReport?.generation}/>
     {generationNotice && <Card accessibilityLiveRegion="polite"><AppText>{t('phase3.aiFallback')}</AppText></Card>}
     {!!error && <ErrorNotice message={getErrorMessage(error, i18n)} />}
@@ -149,7 +143,7 @@ export function GrammarScreen() {
         const base=await grammarAPI.analyze(sentence,language,'rules',request.signal);if(!valid())return;setAnalysis(base);setAnalysisText(sentence);setAnalysisLanguage(language);if(base.ai_status==='rules_timeout'){setAnalysisPhase('done');return}setAnalysisPhase('ai');
         try{const full=await grammarAPI.analyze(sentence,language,'full',request.signal);if(valid())setAnalysis(full)}catch{if(valid())setAnalysis({...base,ai_status:'unavailable'})}finally{if(valid())setAnalysisPhase('done')} })} />
       {busy&&<Muted>{tc(analysisPhase==='rules'?'grammarAudit.progressRules':'grammarAudit.progressAI')}</Muted>}
-      {analysis && analysisLanguage === language && <><AnalysisEvidence key={`${analysisText}:${language}`} analysis={analysis} text={analysisText}/><Card><Title>{analysis.jlpt_level==='unknown'?tc('grammarAudit.unknown'):analysis.jlpt_level}</Title><AppText>{i18n.t('analysis.difficulty', { ns: 'grammar' })} {analysis.jlpt_level==='unknown'?tc('grammarAudit.unknown'):`${analysis.difficulty_score}/10`}</AppText>{analysis.analysis_note && <AppText selectable>{analysis.analysis_note}</AppText>}<AppText selectable>{analysis.sentence_meaning || analysis.translation}</AppText></Card>
+      {analysis && analysisLanguage === language && <><Card><Title>{analysis.jlpt_level==='unknown'?tc('grammarAudit.unknown'):analysis.jlpt_level}</Title><AppText>{i18n.t('analysis.difficulty', { ns: 'grammar' })} {analysis.jlpt_level==='unknown'?tc('grammarAudit.unknown'):`${analysis.difficulty_score}/10`}</AppText>{analysis.analysis_note && <AppText selectable>{analysis.analysis_note}</AppText>}<AppText selectable>{analysis.sentence_meaning || analysis.translation}</AppText></Card>
       <Muted>{tc('grammarAudit.vocabCount',{shown:Math.min(vocabLimit,analysis.vocabulary.length),total:analysis.vocabulary.length})}</Muted>
       {analysis.vocabulary?.slice(0,vocabLimit).map((v, n) => <Card key={`v${n}`}><AppText selectable>{v.term} · {v.jlpt_level||tc('grammarAudit.unknown')}</AppText><Muted>{v.reading||tc('grammarAudit.unknown')} {v.reading_source==='estimated'&&tc('grammarAudit.readingEstimated')} · {v.part_of_speech?tc(`grammarAudit.posNames.${v.part_of_speech}`,{defaultValue:v.part_of_speech}):tc('grammarAudit.unknown')}</Muted><AppText selectable>{v.meaning||tc(v.source==='rule'?'grammarAudit.functionWord':'grammarAudit.unknownWord')}</AppText></Card>)}
       {analysis.vocabulary.length>vocabLimit&&<Button secondary title={tc('grammarAudit.moreWords')} onPress={()=>setVocabLimit(n=>n+40)}/>}
@@ -167,6 +161,6 @@ export function GrammarScreen() {
       <TextInput value={search} onChangeText={value=>{setSearch(value);pager.setPage(1)}} style={field} placeholder={t('phase2.searchPatterns')} accessibilityLabel={t('phase2.searchPatterns')} placeholderTextColor={colors.textMuted} />
       <Button title={t('phase2.allPatterns')} disabled={busy} secondary={rule !== undefined} onPress={() => setRule(undefined)} />
     </>}
-    {tab==='practice' && <Card><AppText>{tc('practiceC.pageSize')}</AppText><View style={styles.row}>{[10,15,20].map(n=><Button key={n} title={String(n)} secondary={pager.size!==n} onPress={()=>{pager.setSize(n);pager.setPage(1)}}/>)}</View><Muted>{page}/{pages}</Muted><View style={styles.row}><Button secondary title={tc('grammarLessons.ui.previous')} disabled={page<=1} onPress={()=>pager.setPage(page-1)}/><Button secondary title={tc('grammarLessons.ui.nextPage')} disabled={page>=pages} onPress={()=>pager.setPage(page+1)}/></View></Card>}
+    {tab==='practice' && <Card><Muted>{page}/{pages}</Muted><TextInput accessibilityLabel={tc('grammarReview.pageInput')} keyboardType="number-pad" value={pageInput} onChangeText={setPageInput} style={field}/><Button title={tc('grammarReview.go')} disabled={!Number.isInteger(Number(pageInput))||Number(pageInput)<1||Number(pageInput)>pages} onPress={()=>pager.setPage(Number(pageInput))}/><View style={styles.row}><Button secondary title={tc('grammarLessons.ui.previous')} disabled={page<=1} onPress={()=>pager.setPage(page-1)}/><Button secondary title={tc('grammarLessons.ui.nextPage')} disabled={page>=pages} onPress={()=>pager.setPage(page+1)}/></View></Card>}
   </View>} renderItem={({ item }) => <View style={{ marginTop: 10 }}><Button title={`${item.rule_name} · ${item.japanese_pattern}`} disabled={busy} secondary={rule !== item.id} onPress={() => setRule(item.id)} /></View>} /></KeyboardLayout>
 }

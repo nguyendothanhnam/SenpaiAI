@@ -334,7 +334,9 @@ def create_daily_task(db: Session, user_id: int, task_date: date, jlpt_level: st
     source_builders = {"listening": listening_candidates,"grammar": _grammar_candidates, "kanji": _kanji_candidates,
                        "vocab": _vocab_candidates, "flashcard": _flashcard_candidates}
     level_counts: dict[str, dict[str, int]] = {}
-    for level in daily_level_fallback_order(jlpt_level):
+    # Daily work must match the learner's current level. Exhaustion may enter
+    # review at that same level, but must not silently borrow easier/harder items.
+    for level in (jlpt_level.upper(),):
         level_counts[level] = {}
         for name, builder in source_builders.items():
             candidates = builder(db, user_id, level, yesterday)

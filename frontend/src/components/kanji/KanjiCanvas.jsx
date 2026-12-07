@@ -113,10 +113,11 @@ function createRecognitionImage(strokes) {
 }
 
 const KanjiCanvas = forwardRef(function KanjiCanvas(
-  { mode = 'free', templateKanji = '月', referenceStrokes = [], disabled = false, onRecognize, onStrokeChange },
+  { mode = 'free', templateKanji = '月', referenceStrokes = [], disabled = false, compact = false, processing = false, onRecognize, onStrokeChange },
   ref
 ) {
   useTranslation('kanjiUI')
+  const { t } = useTranslation('common')
 
   const canvasRef = useRef(null)
   const normalizedReferenceStrokes = useMemo(() => Array.isArray(referenceStrokes) ? referenceStrokes : [], [referenceStrokes])
@@ -321,8 +322,13 @@ const KanjiCanvas = forwardRef(function KanjiCanvas(
     replayFrameRef.current = window.requestAnimationFrame(tick)
   }
 
+  const recognitionButton = <button type="button" onClick={onRecognize} disabled={disabled || isReplaying || (compact && !strokes.length)} className={compact ? 'mt-4 flex min-h-[48px] w-full items-center justify-center gap-2 rounded-xl bg-[color:var(--primary)] px-4 py-3 font-bold text-[color:var(--primary-contrast)] transition hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-50' : 'inline-flex h-10 items-center gap-2 rounded-xl border border-[color:var(--border)] bg-[color:var(--accent)] px-4 text-sm font-semibold text-[color:var(--text)] shadow-sm transition hover:bg-[color:var(--primary)] hover:text-[color:var(--primary-contrast)] disabled:cursor-not-allowed disabled:opacity-60'}>
+    {processing ? <Sparkles className="h-4 w-4 animate-pulse" /> : <Search className="h-4 w-4" />}
+    {processing ? t('kanjiCnn.processing') : mode === 'practice' ? k('Check') : k('Recognize')}
+  </button>
+
   return (
-    <div className="rounded-2xl border border-[color:var(--border)] bg-[color:var(--card)] p-4 shadow-[0_24px_60px_-38px_rgba(76,29,149,0.42)]">
+    <div className="min-w-0 rounded-2xl border border-[color:var(--border)] bg-[color:var(--card)] p-4">
       <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
         <div>
           <p className="text-sm font-bold text-[color:var(--text)]">{k("Writing canvas")}</p>
@@ -331,16 +337,13 @@ const KanjiCanvas = forwardRef(function KanjiCanvas(
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
-          <button type="button" onClick={replay} disabled={disabled || !strokes.length || isReplaying} className="inline-flex h-10 items-center gap-2 rounded-xl border border-[color:var(--border)] bg-[color:var(--card)] px-3 text-sm font-semibold text-[color:var(--text)] transition hover:border-[color:var(--border)] hover:text-[color:var(--primary)] disabled:cursor-not-allowed disabled:opacity-40">
-            <Play className="h-4 w-4" />{k("Replay")}</button>
+          {!compact && <button type="button" onClick={replay} disabled={disabled || !strokes.length || isReplaying} className="inline-flex h-10 items-center gap-2 rounded-xl border border-[color:var(--border)] bg-[color:var(--card)] px-3 text-sm font-semibold text-[color:var(--text)] transition hover:border-[color:var(--border)] hover:text-[color:var(--primary)] disabled:cursor-not-allowed disabled:opacity-40">
+            <Play className="h-4 w-4" />{k("Replay")}</button>}
           <button type="button" onClick={undo} disabled={disabled || !strokes.length || isReplaying} className="inline-flex h-10 items-center gap-2 rounded-xl border border-[color:var(--border)] bg-[color:var(--card)] px-3 text-sm font-semibold text-[color:var(--text)] transition hover:border-[color:var(--border)] hover:text-[color:var(--primary)] disabled:cursor-not-allowed disabled:opacity-40">
             <RotateCcw className="h-4 w-4" />{k("Undo")}</button>
           <button type="button" onClick={clear} disabled={disabled || !strokes.length} className="inline-flex h-10 items-center gap-2 rounded-xl border border-[color:var(--border)] bg-[color:var(--card)] px-3 text-sm font-semibold text-[color:var(--text)] transition hover:border-[color:var(--border)] hover:text-[color:var(--primary)] disabled:cursor-not-allowed disabled:opacity-40">
             <Eraser className="h-4 w-4" />{k("Clear")}</button>
-          <button type="button" onClick={onRecognize} disabled={disabled || isReplaying} className="inline-flex h-10 items-center gap-2 rounded-xl border border-[color:var(--border)] bg-[color:var(--accent)] px-4 text-sm font-semibold text-[color:var(--text)] shadow-sm transition hover:bg-[color:var(--primary)] hover:text-[color:var(--primary-contrast)] disabled:cursor-not-allowed disabled:opacity-60">
-            {disabled ? <Sparkles className="h-4 w-4 animate-pulse" /> : <Search className="h-4 w-4" />}
-            {mode === 'practice' ? k("Check") : k("Recognize")}
-          </button>
+          {!compact && recognitionButton}
         </div>
       </div>
 
@@ -352,9 +355,10 @@ const KanjiCanvas = forwardRef(function KanjiCanvas(
         onPointerMove={draw}
         onPointerUp={stopDrawing}
         onPointerCancel={stopDrawing}
-        className="theme-writing-surface aspect-square w-full touch-none rounded-2xl border border-[color:var(--border)] bg-white [cursor:crosshair]"
+        className={`theme-writing-surface mx-auto block aspect-square w-full touch-none rounded-2xl border border-[color:var(--border)] bg-white [cursor:crosshair] ${compact ? 'max-w-[420px]' : ''}`}
         aria-label={k("Kanji handwriting canvas")}
       />
+      {compact && recognitionButton}
     </div>
   )
 })

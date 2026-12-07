@@ -68,7 +68,7 @@ test('catalog filters follow actual availability; help and start retain their or
     user.current_jlpt_level='N5'
     await act(async()=>renderer!.update(React.createElement(MiniGamesScreen)))
     assert.equal(renderer!.root.findAll(node=>String(node.type)==='Pressable'&&node.props.accessibilityLabel==='N3').length,0)
-    assert.ok(texts().some(node=>JSON.stringify(node.props.children).includes(resources.vi.common.kanjiSearch.addData)))
+    for(const level of ['N4','N3','N2','N1']) {const button=renderer!.root.find(node=>String(node.type)==='Pressable'&&node.props.accessibilityLabel===i18n.t('arcade.lockedLevel',{level}));assert.equal(button.props.disabled,true)}
     user.current_jlpt_level='N3'
     await act(async()=>renderer!.update(React.createElement(MiniGamesScreen)))
     for (const game of GAMES) {

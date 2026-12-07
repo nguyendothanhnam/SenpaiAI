@@ -25,6 +25,10 @@ test('library labels and scope filters are localized; only personal API permissi
     const code=ts.transpileModule(readFileSync(new URL('../src/pages/Library.tsx',import.meta.url),'utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,jsx:ts.JsxEmit.ReactJSX}}).outputText
     vm.runInNewContext(code,{exports,require:name=>{assert.ok(name in modules,name);return modules[name]}})
     const html=renderToStaticMarkup(React.createElement(exports.default))
+    const filters=html.match(/<div data-library-filters="true"[\s\S]*?<\/div>/)?.[0]
+    assert.ok(filters)
+    assert.equal((filters.match(/<select/g)||[]).length,4)
+    assert.ok(!/<input|<button/.test(filters),'Only four auto-applied select filters remain')
     const stats=html.match(/<div data-library-stats="true"[^>]*>(.*?)<\/div><\/div><\/div>/s)
     assert.ok(stats,'Statistics region is present')
     for(const name of ['totalDocuments','documentTypes','jlptLevels'])assert.ok(html.includes(i18n.t(`library.stats.${name}`)))

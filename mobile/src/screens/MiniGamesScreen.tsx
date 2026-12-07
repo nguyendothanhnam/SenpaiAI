@@ -6,7 +6,7 @@ import Ionicons from '@expo/vector-icons/Ionicons'
 import { router, useFocusEffect } from 'expo-router'
 import { useTranslation } from 'react-i18next'
 import { allowedLevels } from '@games/level-policy'
-import { GAMES } from '@games/types'
+import { GAMES, LEVELS } from '@games/types'
 import { availability } from '@games/availability'
 import type { StatStore } from '@games/stats'
 import { useAuth } from '../auth/AuthProvider'
@@ -55,9 +55,11 @@ export function MiniGamesScreen() {
     {error && <ErrorNotice message={m('minigames.storageError')} />}
     {guide && <GameGuide game={guide} onClose={() => setGuide(undefined)} />}
     <ScrollView horizontal style={{ flexGrow: 0 }} showsHorizontalScrollIndicator={false} accessibilityLabel={m('minigames.catalog.filterLabel')} contentContainerStyle={layout.filters}>
-      {(['all',...allowed] as Filter[]).map(value => {
+      {(['all',...LEVELS] as Filter[]).map(value => {
         const selected = filter === value
-        return <Pressable key={value} accessibilityRole="button" accessibilityState={{ selected }} accessibilityLabel={value === 'all' ? m('minigames.catalog.all') : value} onPress={() => setFilter(value)} style={({ pressed }) => [layout.filter, { backgroundColor: selected ? colors.primary : colors.card, borderColor: selected ? colors.primary : colors.border, opacity: pressed ? 0.8 : 1 }]}>
+        const locked=value!=='all'&&!allowed.includes(value)
+        return <Pressable key={value} disabled={locked} accessibilityRole="button" accessibilityState={{ selected,disabled:locked }} accessibilityLabel={value === 'all' ? m('minigames.catalog.all') : locked?t('arcade.lockedLevel',{level:value}):value} onPress={() => {if(!locked)setFilter(value)}} style={({ pressed }) => [layout.filter, { backgroundColor: selected ? colors.primary : colors.card, borderColor: selected ? colors.primary : colors.border, opacity: locked?0.45:pressed ? 0.8 : 1 }]}>
+          {locked&&<Ionicons name="lock-closed-outline" size={12} color={colors.textMuted}/>}
           <AppText style={[layout.filterText, { color: selected ? primaryText : colors.textMuted }]}>{value === 'all' ? m('minigames.catalog.all') : value}</AppText>
         </Pressable>
       })}
@@ -84,7 +86,7 @@ export function MiniGamesScreen() {
         </View>
         <AppText numberOfLines={2} accessibilityLabel={t(`minigames.games.${game}.description`)} style={[layout.description, { color: colors.textMuted }]}>{t(`minigames.games.${game}.description`)}</AppText>
         <View accessible accessibilityLabel={t('minigames.suggestLevels', { levels: levels.join(', ') })} style={layout.levels}>
-          {levels.map(level => <View key={level} style={[layout.levelBadge, { backgroundColor: colors.accent }]}><AppText style={[layout.levelText, { color: secondaryText }]}>{level}</AppText></View>)}
+          {LEVELS.map(level => <View key={level} accessibilityLabel={t(!allowed.includes(level)?'arcade.lockedLevel':levels.includes(level)?'arcade.availableLevel':'arcade.unavailableLevel',{level})} style={[layout.levelBadge, { backgroundColor: colors.accent,opacity:allowed.includes(level)?1:0.45 }]}>{!allowed.includes(level)&&<Ionicons name="lock-closed-outline" size={10} color={secondaryText}/>}<AppText style={[layout.levelText, { color: secondaryText }]}>{level}</AppText></View>)}
           {!levels.length && <AppText style={[layout.levelText, { color: colors.textMuted }]}>{t('minigames.noLevels')} {t('kanjiSearch.addData')}</AppText>}
         </View>
         <View style={layout.actions}>

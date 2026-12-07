@@ -13,10 +13,11 @@ test('search supports Japanese, romaji, Vietnamese accents and combined filters'
   assert.equal(filterGrammar(items, 'N3', '', '').length, 0)
   assert.equal(filterGrammar(items, '', '', 'missing').length, 0)
 })
-test('view modes paginate without losing or repeating items', () => {
-  for (const size of [5, 6]) {
-    const ids = Array.from({ length: Math.ceil(items.length / size) }, (_, index) => grammarPage(items, index + 1, size).items).flat().map(item => item.id)
-    assert.equal(ids.join(','), items.map(item => item.id).join(','))
+test('all supported page sizes preserve every lesson exactly once', () => {
+  const catalog=Array.from({length:47},(_,id)=>({id}))
+  for (const size of [10,15,20]) {
+    const ids = Array.from({ length: Math.ceil(catalog.length / size) }, (_, index) => grammarPage(catalog, index + 1, size).items).flat().map(item => item.id)
+    assert.equal(ids.join(','), catalog.map(item => item.id).join(','))
   }
 })
 test('pagination clamps after filtering or progress removes the last item', () => {

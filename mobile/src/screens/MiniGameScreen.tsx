@@ -11,7 +11,7 @@ import { allowedLevels, initialGameLevel } from '@games/level-policy'
 import { availability } from '@games/availability'
 import { createRound, type Action, type Round } from '@games/session'
 import { EMPTY_STATS, statsKey } from '@games/stats'
-import { GAMES, type Alphabet, type AnswerMode, type Difficulty, type Level } from '@games/types'
+import { GAMES, LEVELS, type Alphabet, type AnswerMode, type Difficulty, type Level } from '@games/types'
 import { firstKana, lastKana } from '@games/shiritori'
 import { useAuth } from '../auth/AuthProvider'
 import { useTheme } from '../theme/ThemeProvider'
@@ -151,9 +151,9 @@ function GameScreen({ game }: { game: typeof GAMES[number] }) {
     finally { if (alive.current && generation.current === token) setPreparing(false) }
   }
   const check = availability(game, level, difficulty, mode, alphabet)
-  const options = picker === 'level' ? allowed.map(value => {
+  const options = picker === 'level' ? LEVELS.map(value => {
     const data = availability(game, value, difficulty, mode, alphabet)
-    return { value, label: t(data.enabled ? 'minigames.levelAvailable' : 'minigames.levelUnavailable', { level: value, count: data.count }), disabled: !data.enabled }
+    return { value, label: t(!allowed.includes(value)?'arcade.lockedLevel':data.enabled ? 'minigames.levelAvailable' : 'minigames.levelUnavailable', { level: value, count: data.count }), disabled: !allowed.includes(value) }
   }) : picker === 'difficulty' ? ['easy', 'normal', 'hard'].map(value => ({ value, label: t(`minigames.difficulties.${value}`) })) : picker === 'mode' ? ['reading', 'meaning'].map(value => ({ value, label: t(`minigames.modes.${value}`) })) : ['hiragana', 'katakana'].map(value => ({ value, label: t(`minigames.alphabets.${value}`) }))
   const score = <View style={styles.row}><AppText>{t('minigames.score')}: {round?.session.score || 0}</AppText><AppText>{t('minigames.lives')}: {round?.session.lives || 0}</AppText><AppText>{t('minigames.longestChain')}: {round?.session.longestChain || 0}</AppText></View>
   return <SafeAreaView edges={['bottom', 'left', 'right']} style={{ flex: 1, backgroundColor: colors.screen }}>
@@ -187,6 +187,6 @@ function GameScreen({ game }: { game: typeof GAMES[number] }) {
     {game === 'workshop' && <View style={{ maxHeight: 140, padding: 10 }}><AppText>{m('minigames.wave2.recipes', { count: recipes.length })}</AppText><ScrollView>{recipes.map(id => <AppText key={id}>{words.find(item => item.id === id)?.word || id}</AppText>)}</ScrollView></View>}
     {game === 'workshop' && recipeError && <ErrorNotice message={m('minigames.storageError')} retry={round ? () => void saveRecipes(round) : undefined} />}
     {saveError && <ErrorNotice message={m('minigames.storageError')} retry={round?.session.status === 'finished' ? () => void save(round) : undefined} />}
-    <ChoiceSheet title={t(`minigames.${picker === 'mode' ? 'answerMode' : picker || 'level'}`)} value={picker === 'level' ? level : picker === 'difficulty' ? difficulty : picker === 'mode' ? mode : alphabet} options={options} visible={!!picker} onClose={() => setPicker(undefined)} onSelect={value => { setError(''); if (picker === 'level') setLevel(value as Level); else if (picker === 'difficulty') setDifficulty(value as Difficulty); else if (picker === 'mode') setMode(value as AnswerMode); else setAlphabet(value as Alphabet) }} />
+    <ChoiceSheet title={t(`minigames.${picker === 'mode' ? 'answerMode' : picker || 'level'}`)} value={picker === 'level' ? level : picker === 'difficulty' ? difficulty : picker === 'mode' ? mode : alphabet} options={options} visible={!!picker} onClose={() => setPicker(undefined)} onSelect={value => { setError(''); if (picker === 'level') {if(allowed.includes(value as Level))setLevel(value as Level)} else if (picker === 'difficulty') setDifficulty(value as Difficulty); else if (picker === 'mode') setMode(value as AnswerMode); else setAlphabet(value as Alphabet) }} />
   </SafeAreaView>
 }

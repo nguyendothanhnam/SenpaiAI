@@ -10,7 +10,7 @@ import asyncio
 from .core.config import settings
 from .core.database import engine, Base, SessionLocal
 from .api import auth, chat, chat_conversations, analysis, library, game, kanji, grammar_practice, grammar_lessons, rewards, daily, reminders, notifications, push, listening, internship
-from .api import placement, learning, kanji_writing, chat_feedback, kanji_notes, minigame_learning, minigame_rewards, flashcards
+from .api import placement, learning, kanji_writing, chat_feedback, kanji_notes, minigame_learning, minigame_rewards, flashcards, kanji_study
 from .services.kanji_dictionary_service import kanji_dictionary_service
 from .services.reminder_scheduler import start_reminder_scheduler, stop_reminder_scheduler
 from .api import dictionary
@@ -114,6 +114,8 @@ app.include_router(chat_feedback.router)
 app.include_router(chat_feedback.router, prefix="/api")
 app.include_router(kanji_notes.router)
 app.include_router(kanji_notes.router, prefix="/api")
+app.include_router(kanji_study.router)
+app.include_router(kanji_study.router, prefix="/api")
 app.include_router(minigame_learning.router)
 app.include_router(minigame_learning.router, prefix="/api")
 app.include_router(minigame_rewards.router)

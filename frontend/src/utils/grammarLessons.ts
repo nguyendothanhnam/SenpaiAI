@@ -4,7 +4,7 @@ export const grammarLevels = ['N5', 'N4', 'N3', 'N2', 'N1']
 export interface GrammarExample { ja: string; vi?: string; en?: string; romaji?: string; tokens?: { text: string; reading: string }[] }
 export interface GrammarItem { id: number; grammar_rule_id: number; title: string; pattern: string; jlpt_level: string; status: GrammarStatus; formation?: string; meaning?: string; example?: GrammarExample | null }
 export interface GrammarDetail extends GrammarItem {
-  usage_notes: string; examples: GrammarExample[]; common_errors: string[]; comparisons: string[]; content_language?: string
+  usage_notes: string; examples: GrammarExample[]; common_errors: string[]; comparisons: string[]; content_language?: string; translation_method?: string
   sources?: { name: string; url: string; license: string; license_url: string; notice_url: string }[]
   quick_questions: { id: number; prompt: string; question_type: string }[]
 }

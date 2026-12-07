@@ -1,4 +1,6 @@
 import { strokeGlyphs } from '@games/missing-stroke'
+import supplement from '@games/vocabulary-n5-n4.json'
+import type { WordItem } from '@games/types'
 import type { RoundPool } from '@games/pool'
 import type { Level } from '@games/types'
 import type { KanjiPage } from '../../api/phase3Types'
@@ -21,7 +23,9 @@ export class PoolCache {
     return request
   }
   private async load(level: Level): Promise<RoundPool> {
-    const kanji: RoundPool['kanji'] = [], words: RoundPool['words'] = [], seen = new Set<string>(), seenWords = new Set<string>()
+    const kanji: RoundPool['kanji'] = []
+    const words: RoundPool['words'] = (supplement.words as WordItem[]).filter(item=>item.level===level).map(item=>({...item}))
+    const seen = new Set<string>(), seenWords = new Set(words.map(item=>item.word))
     for (let offset = 0; offset < 5000;) {
       const page = await this.list(level, '', offset, 100)
       if (!Array.isArray(page.items) || !Number.isFinite(page.total) || page.total < 0 || page.total > 5000 || (page.total > offset && !page.items.length)) throw new Error('invalid_pool')

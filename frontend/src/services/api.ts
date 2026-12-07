@@ -130,7 +130,7 @@ export const pushAPI = {
 
 export const listeningAPI = {
   getLessons: (params: { jlpt_level?: string; topic?: string; search?: string; source?: string; limit?: number; offset?: number } = {}) =>
-    api.get<{ items: ListeningLessonSummary[]; total: number; limit: number; offset: number }>('/listening/lessons', { params }),
+    api.get<{ items: ListeningLessonSummary[]; total: number; limit: number; offset: number; facets?: { sources: Array<{value:string;count:number}>; topics: Array<{value:string;count:number}> } }>('/listening/lessons', { params }),
   getLesson: (id: number) => api.get<ListeningLesson>(`/listening/lessons/${id}`),
   getAudio: (id: number) => api.get<Blob>(`/listening/lessons/${id}/audio`, { responseType: 'blob' }),
   getExercises: (id: number) => api.get<ListeningExerciseSet>(`/listening/lessons/${id}/exercises`),
@@ -143,6 +143,7 @@ export const listeningAPI = {
 
 export type DailyItemType = 'grammar' | 'kanji' | 'vocab' | 'flashcard' | 'listening'
 export interface DailyTaskItem {
+  explanation_details?: ExplanationDetails
   id: number
   position: number
   item_type: DailyItemType
@@ -195,6 +196,7 @@ export interface DailyHistoryEntry {
   total_items: number
 }
 export const dailyAPI = {
+  getAudio: (itemId: number) => api.get<Blob>(`/daily/items/${itemId}/audio`, { responseType: 'blob', timeout: 15000 }),
   getToday: () => api.get<DailyTask>('/daily/today',{params:{supports_listening:true}}),
   answer: (itemId: number, data: { answer: unknown; time_spent_ms: number }) =>
     api.post<DailyAnswerResult>(`/daily/items/${itemId}/answer`, data),
@@ -423,7 +425,7 @@ export const libraryAPI = {
 }
 
 export const kanjiRecognitionAPI = {
-  recognize: (data: { image_data: string; strokes?: any[]; target_kanji?: string | null; jlpt_level?: string | null; lookup_mode?: boolean; expected_strokes?: number }, signal?: AbortSignal) =>
+  recognize: (data: { image_data: string; strokes?: any[]; target_kanji?: string | null; jlpt_level?: string | null; lookup_mode?: boolean; cnn_only?: boolean; expected_strokes?: number }, signal?: AbortSignal) =>
     api.post('/kanji/recognize', data, { signal, timeout: 20000 }),
   correct: (data: { image_data: string; strokes?: any[]; predicted_kanji?: string | null; correct_kanji: string; jlpt_level?: string | null }) =>
     api.post('/kanji/correction', data),

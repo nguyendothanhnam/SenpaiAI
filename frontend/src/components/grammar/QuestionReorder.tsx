@@ -1,3 +1,4 @@
+import { KanjiText } from '../kanji/KanjiText'
 import { ArrowRight, RotateCcw } from 'lucide-react'
 import type { GrammarPracticeQuestion } from '../../services/api'
 
@@ -13,7 +14,7 @@ export default function QuestionReorder({ question, selectedIndexes, disabled = 
   const tokens = question.tokens || []
   return (
     <div className="space-y-5">
-      <p className="text-xl font-semibold leading-relaxed text-[color:var(--text)]">{question.prompt}</p>
+      <p className="text-xl font-semibold leading-relaxed text-[color:var(--text)]"><KanjiText text={question.prompt || ''} /></p>
       <div className="min-h-24 rounded-2xl border border-dashed border-[color:var(--border)] bg-[color:var(--bg-elevated)] p-4">
         <p className="mb-3 text-xs font-bold uppercase tracking-wider text-[color:var(--text-muted)]">Câu của bạn</p>
         <div className="flex min-h-10 flex-wrap items-center gap-2">

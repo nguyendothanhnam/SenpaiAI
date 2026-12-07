@@ -2,6 +2,7 @@ from datetime import datetime, timedelta, timezone
 from typing import Any
 
 from fastapi import APIRouter, Depends, HTTPException, Query
+from fastapi.responses import Response
 from pydantic import BaseModel, Field
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
@@ -23,6 +24,13 @@ from ..services.daily_task_service import (
 )
 
 router = APIRouter(prefix="/daily", tags=["daily tasks"])
+
+
+@router.get('/items/{item_id}/audio')
+def item_audio(item_id: int, current_user: User = Depends(get_current_active_user), db: Session = Depends(get_db)):
+    from ..services.daily_audio import question_audio
+    return Response(question_audio(db, current_user, item_id), media_type='audio/wav',
+                    headers={'Cache-Control': 'private, no-store'})
 
 
 class AnswerRequest(BaseModel):

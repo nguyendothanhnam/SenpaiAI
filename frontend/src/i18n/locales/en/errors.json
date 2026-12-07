@@ -66,7 +66,9 @@
     "library_word_invalid": "Could not read the Word file. Save it as DOCX.",
     "library_pdf_invalid": "Could not read the PDF. Check that it opens and is not password protected.",
     "library_pdf_scanned": "The PDF has no text layer. Use a searchable PDF or run OCR first.",
-    "library_file_empty": "The file contains no readable text."
+    "library_file_empty": "The file contains no readable text.",
+    "daily_audio_unavailable": "This audio clip is unavailable. Please reload it.",
+    "daily_audio_not_found": "The audio for this question could not be found."
   },
   "timeout": "The request timed out. Please try again.",
   "rateLimited": "You are making requests too quickly. Please wait and try again."

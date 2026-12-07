@@ -10,11 +10,12 @@ import { PlacementAudio } from '../placement/PlacementAudio'
 import { AnswerExplanation } from './AnswerExplanation'
 import { KanjiText } from '../KanjiLookup'
 
-export function QuestionCard({ item, index, total, busy, result, onAnswer, onNext, choiceValues, choiceCorrect, typeLabel, lockOnAnswer = false }: {
+export function QuestionCard({ item, index, total, busy, result, onAnswer, onNext, choiceValues, choiceCorrect, typeLabel, lockOnAnswer = false, audioPath }: {
   item: DailyItem; index: number; total: number; busy: boolean; result?: DailyAnswerResult
   onAnswer: (answer: unknown, time: number) => void; onNext: () => void
   choiceValues?: string[]; choiceCorrect?: boolean[]; typeLabel?: string
   lockOnAnswer?: boolean
+  audioPath?: string
 }) {
   const { t, i18n } = useTranslation('common')
   const { t: mobile } = useTranslation('mobile')
@@ -23,9 +24,10 @@ export function QuestionCard({ item, index, total, busy, result, onAnswer, onNex
   const [text, setText] = useState('')
   const [indexes, setIndexes] = useState<number[]>([])
   const [selected, setSelected] = useState<unknown>()
+  const [audioReady, setAudioReady] = useState(false)
   const answerLocked = useRef(false)
   const payload = item.payload
-  const disabled = busy || !!result
+  const disabled = busy || !!result || item.item_type === 'listening' && !audioReady
   const submit = (answer: unknown) => {
     if (disabled || (lockOnAnswer && answerLocked.current)) return
     if (lockOnAnswer) answerLocked.current = true
@@ -38,7 +40,7 @@ export function QuestionCard({ item, index, total, busy, result, onAnswer, onNex
     <View style={[styles.row, { justifyContent: 'space-between' }]}><Badge>{typeLabel || t(`daily.types.${item.item_type}`)}</Badge><AppText>{t('daily.questionProgress', { current: index + 1, total })}</AppText></View>
     {(payload.level || payload.jlpt_level) && <Muted>{mobile('phase1.daily.actualLevel', { level: payload.level || payload.jlpt_level })}</Muted>}
     {(payload.kanji || payload.word) && <AppText selectable style={{ fontSize: item.item_type === 'kanji' ? 62 : 34, lineHeight: 76, textAlign: 'center', color: colors.primary, fontWeight: '700' }}>{payload.kanji || payload.word}</AppText>}
-    {item.item_type==='listening' && payload.audio_lesson_id && <PlacementAudio attemptId={payload.audio_lesson_id} question={{} as import('../../features/placement/model').PlacementQuestion} disabled={busy} audioPath={`/listening/lessons/${payload.audio_lesson_id}/audio`}/>}
+    {item.item_type==='listening' && payload.audio_lesson_id && <PlacementAudio attemptId={payload.audio_lesson_id} question={{} as import('../../features/placement/model').PlacementQuestion} disabled={busy} audioPath={audioPath || `/listening/lessons/${payload.audio_lesson_id}/audio`} onReady={setAudioReady}/>}
     {payload.prompt_key && <AppText>{t(payload.prompt_key)}</AppText>}
     {payload.reading && <AppText selectable style={{ textAlign: 'center', color: colors.textMuted }}>{payload.reading}</AppText>}
     {item.item_type !== 'flashcard' && payload.prompt && <Title><KanjiText text={payload.prompt} /></Title>}

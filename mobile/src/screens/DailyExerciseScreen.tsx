@@ -1,21 +1,23 @@
 import { useEffect, useRef, useState } from 'react'
 import {PracticeReport} from '../components/grammar/PracticeSets'
-import { ExerciseSelectionNotice } from '../components/ExerciseSelectionNotice'
+import { DailyReview } from '../components/daily/DailyReview'
 import { Alert, AppState } from 'react-native'
-import { router, usePreventRemove } from 'expo-router'
+import { router, useLocalSearchParams, usePreventRemove } from 'expo-router'
 import { useMutation, useQuery } from 'react-query'
 import { useTranslation } from 'react-i18next'
 import { dailyAPI, queryClient, rewardsAPI } from '../api/services'
 import type { DailyAnswerResult, DailyOverview, Rewards } from '../api/types'
 import { useAuth } from '../auth/AuthProvider'
 import { DailySubmission } from '../features/daily/submission'
-import { detailCode, mixedLevels, nextUnanswered } from '../features/daily/logic'
+import { detailCode, nextUnanswered } from '../features/daily/logic'
 import { getErrorMessage } from '../utils/getErrorMessage'
 import { AppText, Button, ErrorNotice, Loading, Muted, Progress, Screen, Title } from '../components/ui'
 import { QuestionCard } from '../components/questions/QuestionCard'
 import { RewardSummary } from '../components/daily/RewardSummary'
 
 export function DailyExerciseScreen() {
+  const params = useLocalSearchParams<{ review?: string }>()
+  const [reviewing, setReviewing] = useState(params.review === '1'), [reviewIndex, setReviewIndex] = useState(0)
   const { user } = useAuth()
   const { t, i18n } = useTranslation('common')
   const { t: mobile } = useTranslation('mobile')
@@ -56,6 +58,7 @@ export function DailyExerciseScreen() {
   useEffect(() => {
     if (!current) return
     if (previousTask.current !== null && previousTask.current !== current.task_id) {
+      setReviewing(false); setReviewIndex(0)
       setFeedback(null); resetAnswer(); resetCompletion(); setAllowLeave(false); attemptedCompletion.current = null
     }
     previousTask.current = current.task_id
@@ -78,14 +81,19 @@ export function DailyExerciseScreen() {
   if (!current) return <Screen><ErrorNotice message={getErrorMessage(task.error, i18n)} retry={() => void task.refetch()} /></Screen>
   const activeFeedback = feedback?.itemId === activeItem?.id ? feedback?.result : undefined
   const reward = completion.data ?? current.reward
+  const reviewItems = current.items.filter(item => item.answered)
+  const reviewed = reviewItems[Math.min(reviewIndex, reviewItems.length-1)]
+  if (reviewing && current.status === 'completed' && reviewed) return <Screen>
+    <Button secondary title={t('dailyReview.backSummary')} onPress={() => setReviewing(false)}/>
+    <Muted>{t('dailyReview.readOnly')}</Muted>
+    <DailyReview key={reviewed.id} item={reviewed} index={reviewIndex} total={reviewItems.length} onPrevious={() => setReviewIndex(index => Math.max(0,index-1))} onNext={() => setReviewIndex(index => Math.min(reviewItems.length-1,index+1))} onClose={() => setReviewing(false)}/>
+  </Screen>
   return <Screen>
     <Button secondary title={t('daily.overview')} onPress={() => router.back()} />
     {task.isError && <ErrorNotice message={getErrorMessage(task.error, i18n)} retry={() => void task.refetch()} />}
     <PracticeReport selection={current.selection_report}/>
-    <ExerciseSelectionNotice selections={current.items.map(item => item.payload.selection)} />
-    {mixedLevels(current, user?.current_jlpt_level) && !current.items.some(item => item.payload.selection?.fallback) && <Muted>{i18n.t('mixedLevels', { ns: 'dailyStatus', level: user?.current_jlpt_level })}</Muted>}
     <Progress current={current.progress.answered_items} total={current.progress.total_items} />
-    {activeItem && current.status !== 'completed' && <QuestionCard key={`${current.task_id}:${activeItem.id}`} item={activeItem} index={current.items.findIndex((item) => item.id === activeItem.id)} total={current.items.length} busy={answering.isLoading || answering.isError} result={activeFeedback} onAnswer={(answer, time) => {
+    {activeItem && current.status !== 'completed' && <QuestionCard key={`${current.task_id}:${activeItem.id}`} audioPath={activeItem.item_type === 'listening' ? `/daily/items/${activeItem.id}/audio` : undefined} item={activeItem} index={current.items.findIndex((item) => item.id === activeItem.id)} total={current.items.length} busy={answering.isLoading || answering.isError} result={activeFeedback} onAnswer={(answer, time) => {
       if (answerLock.current) return
       answerLock.current = true
       answering.mutate({ snapshot: current, itemId: activeItem.id, answer, time })
@@ -95,6 +103,7 @@ export function DailyExerciseScreen() {
       <Title>{t(current.status === 'completed' ? 'daily.alreadyCompleted' : 'daily.completed')}</Title>
       {completion.isLoading && <AppText>{mobile('phase1.daily.completionPending')}</AppText>}
       {reward && <RewardSummary reward={reward} balance={completion.data?.balance ?? rewards.data?.points_balance} />}
+      {current.status === 'completed' && reviewItems.length > 0 && <Button secondary title={t('dailyReview.open')} onPress={() => { setReviewIndex(0); setReviewing(true) }}/>}
       {completion.isError && <ErrorNotice message={getErrorMessage(completion.error, i18n)} retry={() => completion.mutate()} />}
       {!reward && !completion.isLoading && <Button title={mobile('phase1.daily.finish')} onPress={() => completion.mutate()} />}
     </> : null}

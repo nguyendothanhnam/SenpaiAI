@@ -514,6 +514,15 @@ class MinigameLearningEvent(Base):
         Index('ix_minigame_learning_source','user_id','source_type','source_id'))
 
 
+class UserKanjiStudyProgress(Base):
+    __tablename__ = 'user_kanji_study_progress'
+    user_id = Column(Integer, ForeignKey('users.id', ondelete='CASCADE'), primary_key=True)
+    character = Column(String(1), primary_key=True)
+    level = Column(String(2), nullable=False)
+    method = Column(String(12), nullable=False)
+    reviewed_at = Column(DateTime(timezone=True), nullable=False, server_default=func.now())
+
+
 class UserKanjiNote(Base):
     __tablename__ = 'user_kanji_notes'
     id = Column(Integer, primary_key=True)

@@ -17,6 +17,8 @@ def legacy_reading_prompt(language,text):
 
 
 def listening_candidates(db, user_id, level, yesterday):
+    from fastapi import HTTPException
+    from .daily_audio import clip_wav
     from ..api.listening import _library_lesson_visible
     from types import SimpleNamespace
     root=Path(settings.listening_media_dir).resolve()
@@ -26,8 +28,14 @@ def listening_candidates(db, user_id, level, yesterday):
         path=(root/lesson.audio_path).resolve() if lesson.audio_path else None
         if lesson.source=='video' or not path or not path.is_relative_to(root) or not path.is_file(): continue
         if not _library_lesson_visible(lesson,SimpleNamespace(id=user_id)): continue
-        sentences=[segment.get('ja','').strip() for segment in (lesson.segments or []) if segment.get('ja','').strip()]
-        if sentences:usable.append((lesson,sentences))
+        sentences=[str(segment.get('ja') or '').strip() for segment in (lesson.segments or []) if isinstance(segment,dict) and str(segment.get('ja') or '').strip()]
+        if sentences:
+            first = next(segment for segment in lesson.segments if isinstance(segment,dict) and str(segment.get('ja') or '').strip() == sentences[0])
+            try:
+                clip_wav(path, first)
+            except HTTPException:
+                continue
+            usable.append((lesson,sentences))
     candidates=[]
     for lesson,sentences in usable:
         correct=sentences[0]

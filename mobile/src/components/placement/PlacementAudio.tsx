@@ -10,10 +10,11 @@ import { placementMediaPath, type PlacementQuestion } from '../../features/place
 import { AppText, Button, ErrorNotice } from '../ui'
 import { getErrorMessage } from '../../utils/getErrorMessage'
 
-function Clip({ uri, question, disabled }: { uri: string; question: PlacementQuestion; disabled: boolean }) {
+function Clip({ uri, question, disabled, onReady }: { uri: string; question: PlacementQuestion; disabled: boolean; onReady?: (ready:boolean)=>void }) {
   const { t } = useTranslation('mobile')
   const player = useAudioPlayer(uri, { updateInterval: 100 }), status = useAudioPlayerStatus(player)
   const [error, setError] = useState(false), pending = useRef(false)
+  useEffect(() => { onReady?.(Boolean(status.isLoaded && !status.error && !error)) }, [status.isLoaded,status.error,error,onReady])
   const start = (question.start_ms || 0) / 1000, end = (question.end_ms || 0) / 1000
   useEffect(() => {
     if (status.playing && end > start && status.currentTime >= end) player.pause()
@@ -39,7 +40,7 @@ function Clip({ uri, question, disabled }: { uri: string; question: PlacementQue
   return <View style={{ gap: 8 }}><Button secondary title={t(status.playing ? 'placement.pauseAudio' : 'placement.playAudio')} disabled={disabled || !status.isLoaded} onPress={() => void play()} />{(error || status.error) && <AppText accessibilityRole="alert">{t('placement.audioError')}</AppText>}</View>
 }
 
-export function PlacementAudio({ attemptId, question, disabled, audioPath }: { attemptId: number; question: PlacementQuestion; disabled: boolean; audioPath?:string }) {
+export function PlacementAudio({ attemptId, question, disabled, audioPath, onReady }: { attemptId: number; question: PlacementQuestion; disabled: boolean; audioPath?:string; onReady?:(ready:boolean)=>void }) {
   const { t, i18n } = useTranslation('placement'), { t: mobile } = useTranslation('mobile')
   const [uri, setUri] = useState(''), [error, setError] = useState<unknown>(), [retry, setRetry] = useState(0)
   const path = audioPath || placementMediaPath(attemptId, question)
@@ -47,6 +48,7 @@ export function PlacementAudio({ attemptId, question, disabled, audioPath }: { a
     let alive = true, local = '', download: FileSystem.DownloadResumable | undefined
     let timeout: ReturnType<typeof setTimeout> | undefined
     setUri(''); setError(undefined)
+    onReady?.(false)
     void (async () => {
       try {
         if (audioPath) await api.get('/auth/me')
@@ -64,8 +66,8 @@ export function PlacementAudio({ attemptId, question, disabled, audioPath }: { a
       finally { clearTimeout(timeout); if (!alive && local) void FileSystem.deleteAsync(local, { idempotent: true }).catch(() => undefined) }
     })()
     return () => { alive = false; clearTimeout(timeout); void download?.cancelAsync().catch(() => undefined); if (local) void FileSystem.deleteAsync(local, { idempotent: true }).catch(() => undefined) }
-  }, [path, attemptId, retry, audioPath])
+  }, [path, attemptId, retry, audioPath, onReady])
   if (error) return <ErrorNotice message={getErrorMessage(error, i18n)} retry={() => setRetry(value => value + 1)} />
   if (!uri) return <AppText>{t('loadingAudio')}</AppText>
-  return <View style={{ gap: 8 }}><Clip uri={uri} question={question} disabled={disabled} /><Button secondary title={mobile('placement.reloadAudio')} disabled={disabled} onPress={() => setRetry(value => value + 1)} /></View>
+  return <View style={{ gap: 8 }}><Clip uri={uri} question={question} disabled={disabled} onReady={onReady} /><Button secondary title={mobile('placement.reloadAudio')} disabled={disabled} onPress={() => setRetry(value => value + 1)} /></View>
 }

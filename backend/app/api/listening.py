@@ -193,25 +193,33 @@ def list_lessons(jlpt_level: Optional[str] = None, topic: Optional[str] = None,
         query = query.filter(~ListeningLesson.source.in_(["library", "video"]))
     else:
         query = query.filter((~ListeningLesson.source.in_(["library", "video"])) | (ListeningLesson.created_by == current_user.id))
+    if jlpt_level:
+        query = query.filter(ListeningLesson.jlpt_level == jlpt_level.upper())
+    if search:
+        pattern = f"%{search.strip()}%"
+        query = query.filter((ListeningLesson.title.ilike(pattern)) | (ListeningLesson.description.ilike(pattern)))
+    # Facets describe the entire visible level/search result, before pagination
+    # and source/topic filtering. Never enumerate somebody else's private data.
+    from sqlalchemy import func
+    source_counts = query.with_entities(ListeningLesson.source, func.count(ListeningLesson.id)).group_by(ListeningLesson.source).all()
+    topic_counts = query.filter(ListeningLesson.topic.isnot(None), ListeningLesson.topic != '').with_entities(ListeningLesson.topic, func.count(ListeningLesson.id)).group_by(ListeningLesson.topic).all()
+    facets = {'sources': [{'value': value, 'count': count} for value, count in sorted(source_counts, key=lambda row: row[0] or '') if value],
+              'topics': [{'value': value, 'count': count} for value, count in sorted(topic_counts)]}
     if source == "library":
         query = query.filter(ListeningLesson.source == "library", ListeningLesson.created_by == (current_user.id if current_user else -1))
     elif source == "video":
         query = query.filter(ListeningLesson.source == "video", ListeningLesson.created_by == (current_user.id if current_user else -1))
-    if jlpt_level:
-        query = query.filter(ListeningLesson.jlpt_level == jlpt_level.upper())
+    elif source:
+        query = query.filter(ListeningLesson.source == source)
     if topic:
         query = query.filter(ListeningLesson.topic == topic)
-    if search:
-        pattern = f"%{search.strip()}%"
-        query = query.filter((ListeningLesson.title.ilike(pattern)) |
-                             (ListeningLesson.description.ilike(pattern)))
     total = query.count()
     lessons = query.order_by(ListeningLesson.jlpt_level, ListeningLesson.id).offset(offset).limit(limit).all()
     return {"items": [{"id": x.id, "title": x.title, "jlpt_level": x.jlpt_level,
                         "topic": x.topic, "description": x.description,
                         "duration_ms": x.duration_ms, "source": x.source,
                         "subtitles_unreviewed":any(s.get('subtitle_source')=='ai' for s in (x.segments or []) if isinstance(s,dict))}
-                       for x in lessons], "total": total, "limit": limit, "offset": offset}
+                       for x in lessons], "total": total, "limit": limit, "offset": offset, 'facets': facets}
 
 
 @router.get("/lessons/{lesson_id}")
