@@ -4,12 +4,17 @@ import type { Analysis, ChatEntry, Conversation, Folder, GrammarAnswer, GrammarR
 export * from './phase2Types'
 
 export const grammarAPI = {
+  sets: (offset=0) => api.get<{items:import('./phase2Types').GeneratedSet[];total:number}>('/grammar-practice/sets',{params:{limit:20,offset}}).then(r=>r.data),
+  renameSet: (id:number,title:string) => api.put(`/grammar-practice/sets/${id}`,{title}),
+  deleteSet: (id:number) => api.delete(`/grammar-practice/sets/${id}`),
+  resume: (id:number) => api.get<GrammarSession>(`/grammar-practice/sessions/${id}`).then(r=>r.data),
   patterns: (jlpt_level: Level) => api.get<{ patterns: Pattern[] }>('/grammar-practice/patterns', { params: { jlpt_level } }).then(r => r.data.patterns),
   start: (options: SessionOptions, signal?: AbortSignal) => api.post<GrammarSession>('/grammar-practice/sessions', options, { signal, timeout: 120000 }).then(r => r.data),
   answer: (id: number, question_id: number, answer: unknown, time_spent_ms: number) => api.post<GrammarAnswer>(`/grammar-practice/sessions/${id}/answer`, { question_id, answer, time_spent_ms }).then(r => r.data),
   finish: (id: number) => api.post<GrammarResult>(`/grammar-practice/sessions/${id}/finish`).then(r => r.data),
   stats: () => api.get<GrammarStats>('/grammar-practice/stats').then(r => r.data),
-  analyze: (text: string, response_language: Language) => api.post<Analysis>('/analysis/grammar', { text, response_language }, { timeout: 90000 }).then(r => r.data),
+  analyze: (text: string, response_language: Language, stage:'rules'|'full'='full',signal?:AbortSignal) => api.post<Analysis>('/analysis/grammar', { text, response_language, stage }, { signal, timeout: 15000 }).then(r => r.data),
+  report: (text:string,translation:string) => api.post('/analysis/grammar/report',{text,translation}),
 }
 // Keep the chat transport separate from presentation and future voice support.
 export const chatAPI = {

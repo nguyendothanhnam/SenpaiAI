@@ -6,14 +6,16 @@ import type { DailyAnswerResult, DailyItem } from '../../api/types'
 import { elapsedAnswerTime, toggleToken } from '../../features/daily/logic'
 import { useTheme } from '../../theme/ThemeProvider'
 import { AppText, Badge, Button, Card, Muted, Title, styles } from '../ui'
+import { PlacementAudio } from '../placement/PlacementAudio'
 import { AnswerExplanation } from './AnswerExplanation'
 import { KanjiText } from '../KanjiLookup'
 
-export function QuestionCard({ item, index, total, busy, result, onAnswer, onNext, choiceValues, choiceCorrect, typeLabel, lockOnAnswer = false }: {
+export function QuestionCard({ item, index, total, busy, result, onAnswer, onNext, choiceValues, choiceCorrect, typeLabel, lockOnAnswer = false, audioPath }: {
   item: DailyItem; index: number; total: number; busy: boolean; result?: DailyAnswerResult
   onAnswer: (answer: unknown, time: number) => void; onNext: () => void
   choiceValues?: string[]; choiceCorrect?: boolean[]; typeLabel?: string
   lockOnAnswer?: boolean
+  audioPath?: string
 }) {
   const { t, i18n } = useTranslation('common')
   const { t: mobile } = useTranslation('mobile')
@@ -22,21 +24,24 @@ export function QuestionCard({ item, index, total, busy, result, onAnswer, onNex
   const [text, setText] = useState('')
   const [indexes, setIndexes] = useState<number[]>([])
   const [selected, setSelected] = useState<unknown>()
+  const [audioReady, setAudioReady] = useState(false)
   const answerLocked = useRef(false)
   const payload = item.payload
-  const disabled = busy || !!result
+  const disabled = busy || !!result || item.item_type === 'listening' && !audioReady
   const submit = (answer: unknown) => {
     if (disabled || (lockOnAnswer && answerLocked.current)) return
     if (lockOnAnswer) answerLocked.current = true
     setSelected(answer); onAnswer(answer, elapsedAnswerTime(startedAt, performance.now()))
   }
   const answerLabel = (answer: unknown): string => typeof answer === 'boolean' ? mobile(answer ? 'phase1.daily.true' : 'phase1.daily.false') : Array.isArray(answer) ? answer.join('') : answer === null || answer === undefined ? mobile('phase1.daily.noAnswer') : String(answer)
-  const choices = item.item_type === 'vocab' || item.item_type === 'kanji' || (item.item_type === 'grammar' && item.question_type === 'fill_blank')
+  const choices = item.item_type === 'listening' || item.item_type === 'vocab' || item.item_type === 'kanji' || (item.item_type === 'grammar' && item.question_type === 'fill_blank')
   const known = choices || item.item_type === 'flashcard' || (item.item_type === 'grammar' && ['reorder', 'true_false', 'conjugation'].includes(item.question_type))
   return <Card>
     <View style={[styles.row, { justifyContent: 'space-between' }]}><Badge>{typeLabel || t(`daily.types.${item.item_type}`)}</Badge><AppText>{t('daily.questionProgress', { current: index + 1, total })}</AppText></View>
     {(payload.level || payload.jlpt_level) && <Muted>{mobile('phase1.daily.actualLevel', { level: payload.level || payload.jlpt_level })}</Muted>}
     {(payload.kanji || payload.word) && <AppText selectable style={{ fontSize: item.item_type === 'kanji' ? 62 : 34, lineHeight: 76, textAlign: 'center', color: colors.primary, fontWeight: '700' }}>{payload.kanji || payload.word}</AppText>}
+    {item.item_type==='listening' && payload.audio_lesson_id && <PlacementAudio attemptId={payload.audio_lesson_id} question={{} as import('../../features/placement/model').PlacementQuestion} disabled={busy} audioPath={audioPath || `/listening/lessons/${payload.audio_lesson_id}/audio`} onReady={setAudioReady}/>}
+    {payload.prompt_key && <AppText>{t(payload.prompt_key)}</AppText>}
     {payload.reading && <AppText selectable style={{ textAlign: 'center', color: colors.textMuted }}>{payload.reading}</AppText>}
     {item.item_type !== 'flashcard' && payload.prompt && <Title><KanjiText text={payload.prompt} /></Title>}
     {choices && <View style={{ gap: 10 }}>{(payload.options ?? []).map((option, n) => {

@@ -1,3 +1,4 @@
+import { QueryClient, QueryClientProvider } from 'react-query'
 import assert from 'node:assert/strict'
 import { fileURLToPath } from 'node:url'
 import React from 'react'
@@ -27,12 +28,12 @@ try {
   assert.ok(!GAMES_DATA.some(game => game.id === 'kanji' || game.to === '/games/kanji'), 'Study belongs in Kanji practice')
   assert.ok(!GAMES_DATA.some(game => game.id === 'grammar' || game.to === '/grammar/practice'), 'Grammar practice is not a separate racing game')
   const shiritori = GAMES_DATA.find(game => game.id === 'shiritori')
-  assert.deepEqual(supportedLevels(shiritori), ['N3'])
+  assert.deepEqual(supportedLevels(shiritori), ['N5','N4','N3'])
   assert.equal(gameDestination(shiritori, 'N3'), '/games/shiritori?level=N3')
   assert.equal(readLevel('?level=N3'), 'N3')
   assert.equal(readLevel('?level=unsupported'), undefined)
   const record = gameRecord(shiritori, { 'shiritori:N3:normal:': { ...engine.EMPTY_STATS, highScore: 1250, completed: 1 }, 'falling:N5:easy:reading': { ...engine.EMPTY_STATS, highScore: 9999 } })
-  assert.deepEqual(record, { high: 1250, completed: 1, total: 1 })
+  assert.deepEqual(record, { high: 1250, completed: 1, total: 3 })
   assert.equal(gameRecord(shiritori, {}).high, 0)
   for (const language of ['vi', 'en']) {
     await i18n.changeLanguage(language)
@@ -46,7 +47,7 @@ try {
     assert.equal(filterGames(GAMES_DATA, 'all', 'not-a-real-game-912', t).length, 0)
     assert.deepEqual(filterGames(GAMES_DATA, 'grammar', '', t), [])
     if (language === 'vi') assert.equal(filterGames(GAMES_DATA, 'reflex', 'noi tu', t)[0].id, 'shiritori')
-    const html = renderToStaticMarkup(React.createElement(MemoryRouter, null, React.createElement(AuthProvider, null, React.createElement(GameHub))))
+    const html = renderToStaticMarkup(React.createElement(MemoryRouter, null, React.createElement(QueryClientProvider, { client: new QueryClient() }, React.createElement(AuthProvider, null, React.createElement(GameHub)))))
     assert.equal((html.match(/<article/g) || []).length, 11)
     assert.ok(html.includes(t('arcade.heroTitle')))
     assert.ok(html.includes(t('arcade.rewardNotice')))
@@ -54,7 +55,7 @@ try {
     for (const game of GAMES_DATA) assert.ok(html.includes(`href="${game.to}"`), game.to)
     const card = renderToStaticMarkup(React.createElement(MemoryRouter, null, React.createElement(GameCard, { game: shiritori, record, onSelect: () => undefined })))
     assert.ok(card.includes('aria-valuenow="1"'))
-    const setup = renderToStaticMarkup(React.createElement(MemoryRouter, { initialEntries: ['/games/falling?level=N3'] }, React.createElement(GameFrame, { game: 'falling', account: 1 })))
+    const setup = renderToStaticMarkup(React.createElement(MemoryRouter, { initialEntries: ['/games/falling?level=N3'] }, React.createElement(QueryClientProvider, {client:new QueryClient()}, React.createElement(GameFrame, { game: 'falling', account: 1, preferredLevel:'N3' }))))
     assert.ok(/value="N3" selected/.test(setup), 'Hub-selected level reaches game setup')
   }
   console.log('Game Hub catalog, filters, accent-insensitive search, records, vi/en cards, legacy routes and JLPT handoff passed.')

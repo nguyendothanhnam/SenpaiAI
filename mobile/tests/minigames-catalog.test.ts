@@ -25,7 +25,7 @@ test('catalog filters follow actual availability; help and start retain their or
   Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true })
   const i18n = createInstance()
   await i18n.init({ resources, lng: 'vi', defaultNS: 'common' })
-  const user = { id: 42 }
+  const user = { id: 42, current_jlpt_level:'N3' }
   const routes: unknown[] = [], reads: string[] = []
   const stats = { version: 1, entries: {
     [statsKey('falling', 'N5', 'normal', 'reading')]: { ...EMPTY_STATS, highScore: 120 },
@@ -35,6 +35,7 @@ test('catalog filters follow actual availability; help and start retain their or
   const { MiniGamesScreen } = load('../src/screens/MiniGamesScreen.tsx', {
     '@games/types': { GAMES, LEVELS }, '@games/availability': { availability },
     '../components/minigames/GameGuide': { GameGuide: 'Guide' },
+    '../components/minigames/CoinOverview': { CoinOverview: 'CoinOverview' },
     'react-native': { View: 'View', Pressable: 'Pressable', ScrollView: 'ScrollView', StyleSheet: { create: (value: unknown) => value } },
     '@expo/vector-icons/Ionicons': 'Icon',
     'expo-router': { router: { push: (route: unknown) => routes.push(route) }, useFocusEffect: (callback: () => () => void) => React.useEffect(callback, [callback]) },
@@ -64,13 +65,19 @@ test('catalog filters follow actual availability; help and start retain their or
     }
     await tap(resources.vi.mobile.minigames.catalog.all)
     assert.equal(headers().length, GAMES.length)
+    user.current_jlpt_level='N5'
+    await act(async()=>renderer!.update(React.createElement(MiniGamesScreen)))
+    assert.equal(renderer!.root.findAll(node=>String(node.type)==='Pressable'&&node.props.accessibilityLabel==='N3').length,0)
+    for(const level of ['N4','N3','N2','N1']) {const button=renderer!.root.find(node=>String(node.type)==='Pressable'&&node.props.accessibilityLabel===i18n.t('arcade.lockedLevel',{level}));assert.equal(button.props.disabled,true)}
+    user.current_jlpt_level='N3'
+    await act(async()=>renderer!.update(React.createElement(MiniGamesScreen)))
     for (const game of GAMES) {
       const name = i18n.t(`minigames.games.${game}.name`)
       await tap(`${i18n.t('gameHelp.title')} · ${name}`)
       assert.equal(renderer!.root.find(node => String(node.type) === 'Guide').props.game, game)
       await act(async () => renderer!.root.find(node => String(node.type) === 'Guide').props.onClose())
       await tap(`${i18n.t('minigames.start')} · ${name}`)
-      assert.deepEqual(routes.at(-1), { pathname: '/games/[game]', params: { game } })
+      assert.deepEqual(routes.at(-1), { pathname: '/games/[game]', params: { game, level:'N3' } })
     }
     assert.deepEqual(reads, ['42']) // Filtering never re-reads or changes the account's statistics.
     await i18n.changeLanguage('en')

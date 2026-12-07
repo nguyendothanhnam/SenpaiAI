@@ -26,7 +26,7 @@ def export_day():
 
 # Explicit model registry; child tables are scoped through their owning parent.
 MODELS = [m.User, m.WeeklyLearningGoal, m.ChatFolder, m.ChatConversation,
-          m.ChatHistory, m.VoiceConversation, m.ChatAnswerFeedback,
+          m.ChatHistory, m.VoiceConversation, m.ChatAnswerFeedback, m.GrammarTranslationReport, m.MinigameRewardRound,
           m.LearningSession, m.DailyTask, m.DailyTaskItem, m.StudyItemStat,
           m.UserGameProfile, m.PointTransaction, m.UserUnlockedItem,
           m.GrammarPracticeAttempt, m.ListeningAttempt, m.PlacementAttempt,
@@ -35,10 +35,10 @@ MODELS = [m.User, m.WeeklyLearningGoal, m.ChatFolder, m.ChatConversation,
           m.FlashcardSession, m.FlashcardAssessment, m.FlashcardTransfer,
           m.ReminderSettings, m.Notification, m.UserKanjiNote,
           m.KanjiWritingAttempt, m.KanjiWritingReport, m.MinigameLearningEvent,
-          m.InternshipProfile, m.InternshipSession, m.ListeningLesson, m.GrammarQuestion, m.Document, m.GrammarLessonProgress]
+          m.InternshipProfile, m.InternshipSession, m.ListeningLesson, m.GrammarQuestion, m.Document, m.GrammarLessonProgress, m.GrammarGeneratedSet]
 
 # Frozen public field lists are populated below, never from row.__dict__.
-FIELDS = {'grammar_lesson_progress': ['user_id', 'lesson_id', 'status', 'updated_at'],
+FIELDS = {'minigame_reward_rounds':['id','user_id','client_id','game','level','started_at','finished_at','coins','result'], 'grammar_translation_reports':['id','user_id','text','translation','comment','created_at'], 'grammar_generated_sets': ['id','user_id','title','jlpt_level','question_ids','question_types','report','last_session_id','created_at'], 'grammar_lesson_progress': ['user_id', 'lesson_id', 'status', 'updated_at'],
  'documents': ['id', 'user_id', 'title', 'content', 'document_type', 'jlpt_level', 'tags', 'source_url', 'created_at', 'updated_at'],
  'users': ['id',
            'email',

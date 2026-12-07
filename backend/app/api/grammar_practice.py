@@ -3,19 +3,17 @@ from typing import Any, Dict, List, Literal, Optional
 
 from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel, Field
-from sqlalchemy import func
+from sqlalchemy import func, or_
 from sqlalchemy.orm import Session, joinedload
 
 from ..core.auth import get_current_active_user
 from ..core.database import get_db
 from ..services.answer_explanations import explain_grammar
-from ..models.database import Document, GrammarPracticeAttempt, GrammarQuestion, GrammarRule, LearningSession, User
+from ..models.database import Document, GrammarPracticeAttempt, GrammarQuestion, GrammarRule, GrammarGeneratedSet, LearningSession, User
 from ..services.grammar_practice_service import (
-    QUESTION_TYPES, grade_answer, is_duplicate_question, parse_generated_questions, public_question,
+    QUESTION_TYPES, grade_answer, public_question,
 )
 from ..services.exercise_selection import record_answer, record_served, select_for_user
-from ..services.exercise_content import grammar_content, similar_content
-from ..services.exercise_catalog import lock_question_bank
 
 router = APIRouter(prefix="/grammar-practice", tags=["grammar practice"])
 LEVELS = {"N5", "N4", "N3", "N2", "N1"}
@@ -25,7 +23,8 @@ class SessionRequest(BaseModel):
     jlpt_level: str
     grammar_rule_id: Optional[int] = None
     question_types: List[str] = Field(min_length=1)
-    count: int = Field(ge=5, le=20)
+    count: int = Field(ge=1, le=50)
+    generated_set_id: Optional[int] = None
     mode: Literal["bank", "ai", "mixed"] = "bank"
     question_ids: Optional[List[int]] = None
 
@@ -40,14 +39,14 @@ class GenerateRequest(BaseModel):
     jlpt_level: str
     grammar_rule_id: int
     question_type: str
-    count: int = Field(ge=1, le=5)
+    count: int = Field(ge=1, le=50)
 
 
 class LibraryGenerateRequest(BaseModel):
     document_id: int
     jlpt_level: str
     question_type: str
-    count: int = Field(ge=1, le=20)
+    count: int = Field(ge=1, le=50)
 
 
 def _validate_level(level: str) -> None:
@@ -55,56 +54,18 @@ def _validate_level(level: str) -> None:
         raise HTTPException(422, "jlpt_level must be N5, N4, N3, N2, or N1")
 
 
-def _accessible_document(db: Session, document_id: int) -> Document:
+def _accessible_document(db: Session, document_id: int, user_id=None) -> Document:
     """Central access check for Library documents; extend here if visibility rules are added."""
-    document = db.query(Document).filter(Document.id == document_id).first()
+    from ..services.library_service import library_service
+    document = library_service.get_document(db, document_id, user_id=user_id)
     if not document:
         raise HTTPException(404, "Library document not found")
     return document
 
 
-async def _ai_questions(db: Session, user_id: int, level: str, rule: GrammarRule, kind: str, count: int) -> Dict[str, int]:
-    db.query(User.id).filter_by(id=user_id).with_for_update().one()
-    recent = datetime.now(timezone.utc) - timedelta(hours=1)
-    used = db.query(func.count(GrammarQuestion.id)).filter(
-        GrammarQuestion.source == "ai", GrammarQuestion.created_by_user_id == user_id,
-        GrammarQuestion.created_at >= recent,
-    ).scalar() or 0
-    allowed = max(0, min(count, 30 - used))
-    if allowed == 0:
-        return {"requested": count, "saved": 0, "rejected": count, "limited": True}
-    from ..services.grammar_practice_service import generate_raw_questions
-    try:
-        raw = await generate_raw_questions(level, rule.rule_name, kind, allowed)
-    except Exception as exc:
-        return {"requested": count, "saved": 0, "rejected": count, "error": str(exc)}
-    parsed, rejected = parse_generated_questions(raw, level, kind)
-    lock_question_bank(db)
-    existing_questions = db.query(GrammarQuestion).all()
-    existing_keys = [(question.prompt, question.question_type) for question in existing_questions]
-    existing_content = [grammar_content(question) for question in existing_questions]
-    saved = 0
-    for candidate in parsed:
-        if candidate.jlpt_level != level or candidate.question_type != kind:
-            rejected += 1
-            continue
-        content = grammar_content(candidate)
-        if is_duplicate_question(candidate.prompt, kind, existing_keys) or any(similar_content(content, old) for old in existing_content):
-            rejected += 1
-            continue
-        obj = GrammarQuestion(
-            grammar_rule_id=rule.id, jlpt_level=level, question_type=kind,
-            prompt=candidate.prompt, payload=candidate.payload,
-            correct_answer=candidate.correct_answer, accepted_answers=candidate.accepted_answers,
-            explanation_vi=candidate.explanation_vi, examples=candidate.examples,
-            source="ai", created_by_user_id=user_id, is_active=True,
-        )
-        db.add(obj)
-        existing_keys.append((candidate.prompt, kind))
-        existing_content.append(content)
-        saved += 1
-    db.flush()
-    return {"requested": count, "saved": saved, "rejected": rejected + max(0, allowed - saved - rejected), "limited": allowed < count}
+async def _ai_questions(db, user_id, level, rule, kind, count):
+    from ..services.grammar_generation import generate_batch
+    return await generate_batch(db,user_id,level,kind,count,rule=rule)
 
 
 @router.get("/patterns")
@@ -112,7 +73,8 @@ async def get_patterns(jlpt_level: str = Query(...), current_user: User = Depend
     _validate_level(jlpt_level)
     rules = db.query(GrammarRule).filter(GrammarRule.jlpt_level == jlpt_level).order_by(GrammarRule.id).all()
     rows = db.query(GrammarQuestion.grammar_rule_id, GrammarQuestion.question_type, func.count(GrammarQuestion.id)).filter(
-        GrammarQuestion.jlpt_level == jlpt_level, GrammarQuestion.is_active.is_(True)
+        GrammarQuestion.jlpt_level == jlpt_level, GrammarQuestion.is_active.is_(True),
+        or_(GrammarQuestion.source.in_(["seed", "manual"]), GrammarQuestion.created_by_user_id == current_user.id)
     ).group_by(GrammarQuestion.grammar_rule_id, GrammarQuestion.question_type).all()
     counts: Dict[Optional[int], Dict[str, int]] = {}
     for rule_id, kind, count in rows:
@@ -132,48 +94,58 @@ async def create_session(body: SessionRequest, current_user: User = Depends(get_
         raise HTTPException(422, "Unsupported question type")
     if body.grammar_rule_id is not None and not db.query(GrammarRule.id).filter(GrammarRule.id == body.grammar_rule_id, GrammarRule.jlpt_level == body.jlpt_level).first():
         raise HTTPException(404, "Grammar pattern not found")
-    constraints = {"question_types": body.question_types, "grammar_rule_id": body.grammar_rule_id,
-                   "question_ids": body.question_ids}
-    if body.mode == "ai":
-        constraints["ai_user_id"] = current_user.id
-    selection = select_for_user(db, current_user.id, body.jlpt_level, "grammar", body.count, "grammar", constraints)
-    selected = [item.value for item in selection.items]
-    messages = []
-    if body.mode in {"ai", "mixed"} and body.question_ids is None and (body.mode == "ai" or len(selected) < body.count or selection.review_keys):
-        rules = ([db.query(GrammarRule).filter(GrammarRule.id == body.grammar_rule_id).first()]
-                 if body.grammar_rule_id else db.query(GrammarRule).filter(GrammarRule.jlpt_level == body.jlpt_level).all())
-        rules = [rule for rule in rules if rule]
+    ids = body.question_ids
+    saved_set = None
+    if body.generated_set_id is not None:
+        saved_set = _owned_set(db,body.generated_set_id,current_user.id)
+        ids = saved_set.question_ids
+    constraints = {"question_types":body.question_types,"grammar_rule_id":body.grammar_rule_id,"question_ids":ids}
+    if body.mode == 'ai': constraints['ai_user_id'] = current_user.id
+    elif body.mode == 'bank' and ids is None: constraints['source_mode'] = 'bank'
+    selection = select_for_user(db,current_user.id,body.jlpt_level,'grammar',body.count,'grammar',constraints)
+    generation = None
+    if body.mode in ('ai','mixed') and ids is None and (body.mode == 'ai' or len(selection.items)<body.count):
+        from ..services.grammar_generation import generate_many
+        rules = db.query(GrammarRule).filter(GrammarRule.jlpt_level==body.jlpt_level)
+        if body.grammar_rule_id: rules=rules.filter(GrammarRule.id==body.grammar_rule_id)
+        rules = rules.order_by(GrammarRule.id).all()
+        target = body.count if body.mode=='ai' else body.count-len(selection.items)
         if rules:
-            generated = 0
-            target = body.count if body.mode == "ai" else max(0, body.count - sum(item.key not in selection.review_keys for item in selection.items))
-            for kind_index, kind in enumerate(body.question_types):
-                while generated < target:
-                    missing = target - generated
-                    rule = rules[kind_index % len(rules)]
-                    result = await _ai_questions(db, current_user.id, body.jlpt_level, rule, kind, min(5, missing))
-                    generated += result["saved"]
-                    if result.get("error") or result.get("limited"):
-                        messages.append(result.get("error") or "Đã chạm giới hạn sinh câu AI theo giờ.")
-                        break
-                    if result["saved"] == 0:
-                        break
-                if generated >= target:
-                    break
-        selection = select_for_user(db, current_user.id, body.jlpt_level, "grammar", body.count, "grammar", constraints)
-        selected = [item.value for item in selection.items]
-    if len(selected) < body.count:
-        messages.append(f"Ngân hàng hiện có {len(selected)}/{body.count} câu phù hợp.")
-    if not selected:
-        raise HTTPException(404, "Không có câu hỏi phù hợp ở cấp độ và dạng đã chọn.")
-    selected_ids = ",".join(str(question.id) for question in selected)
-    session = LearningSession(user_id=current_user.id, session_type="grammar", topic=f"grammar_practice:{selected_ids}", difficulty_level=body.jlpt_level, questions_answered=0, correct_answers=0)
-    db.add(session)
-    db.flush()
-    record_served(db, current_user.id, selection, "grammar", str(session.id))
-    response = {"session_id": session.id, "questions": [{**public_question(item.value, item.value.grammar_rule),
-            "selection": selection.metadata(item)} for item in selection.items], "message": " ".join(messages) or None}
+            generation = await generate_many(db,current_user.id,body.jlpt_level,body.question_types,target,rules=rules)
+        else:
+            generation = {'requested':target,'saved':0,'rejected':target,'question_ids':[],
+                'error_code':'no_rule','rejections':[{'index':i+1,'code':'no_rule'} for i in range(target)]}
+        selection = select_for_user(db,current_user.id,body.jlpt_level,'grammar',body.count,'grammar',constraints)
+    fallback = False
+    if body.mode in ('ai','mixed') and ids is None and len(selection.items)<body.count:
+        fallback = True
+        constraints.pop('ai_user_id',None)
+        selection = select_for_user(db,current_user.id,body.jlpt_level,'grammar',body.count,'grammar',constraints)
+    report = selection.report()
+    if report['shortfall'] and (body.grammar_rule_id or ids is not None or len(set(body.question_types))<len(QUESTION_TYPES)):
+        report['reasons'].append('filtered_pool')
+    if fallback: report['reasons'].append('ai_fallback')
+    if not selection.items:
+        raise HTTPException(404,detail={'code':'grammar_no_questions','selection_report':report,'generation':generation})
+    selected = [item.value for item in selection.items]
+    import random
+    session = LearningSession(user_id=current_user.id,session_type='grammar',
+        topic='grammar_practice:'+','.join(str(q.id) for q in selected),difficulty_level=body.jlpt_level,
+        questions_answered=0,correct_answers=0)
+    db.add(session);db.flush()
+    public = [{**public_question(item.value,item.value.grammar_rule,random.Random(f'{session.id}:{item.source_id}')),
+               'selection':selection.metadata(item)} for item in selection.items]
+    session.practice_metadata = {'selection_report':report,'generation':generation,'fallback_to_bank':fallback,
+        'public_questions':public,'answer_keys':{str(q.id):{'correct_answer':q.correct_answer,
+            'accepted_answers':q.accepted_answers,'explanation_vi':q.explanation_vi,'examples':q.examples} for q in selected}}
+    if saved_set is None and generation and generation.get('set_id'):
+        saved_set=db.get(GrammarGeneratedSet,generation['set_id'])
+    if saved_set: saved_set.last_session_id=session.id
+    record_served(db,current_user.id,selection,'grammar',str(session.id))
     db.commit()
-    return response
+    return {'session_id':session.id,'questions':public,'selection_report':report,'generation':generation,
+        'fallback_to_bank':fallback,'generated_set_id':saved_set.id if saved_set else None,
+        'message':f"{len(selected)}/{body.count}" if len(selected)<body.count else None}
 
 
 def _owned_session(db: Session, session_id: int, user_id: int) -> LearningSession:
@@ -194,11 +166,14 @@ async def answer_question(session_id: int, body: AnswerRequest, current_user: Us
         raise HTTPException(404, "Question is not part of this session")
     if db.query(GrammarPracticeAttempt.id).filter(GrammarPracticeAttempt.learning_session_id == session.id, GrammarPracticeAttempt.question_id == body.question_id).first():
         raise HTTPException(409, "Question already answered in this session")
-    question = db.query(GrammarQuestion).options(joinedload(GrammarQuestion.grammar_rule)).filter(GrammarQuestion.id == body.question_id, GrammarQuestion.is_active.is_(True)).first()
+    question = db.query(GrammarQuestion).options(joinedload(GrammarQuestion.grammar_rule)).filter(
+        GrammarQuestion.id == body.question_id, GrammarQuestion.is_active.is_(True),
+        or_(GrammarQuestion.source.in_(['seed','manual']),GrammarQuestion.created_by_user_id==current_user.id)).first()
     if not question:
         raise HTTPException(404, "Question not found")
     # Membership is the server-persisted ID list; fallback questions retain their real level.
-    is_correct = grade_answer(question.question_type, body.answer, question.correct_answer, question.accepted_answers)
+    key = (session.practice_metadata or {}).get('answer_keys',{}).get(str(question.id),{})
+    is_correct = grade_answer(question.question_type, body.answer, key.get('correct_answer',question.correct_answer), key.get('accepted_answers',question.accepted_answers))
     attempt = GrammarPracticeAttempt(
         user_id=current_user.id, learning_session_id=session.id, question_id=question.id,
         grammar_rule_id=question.grammar_rule_id, jlpt_level=question.jlpt_level,
@@ -210,9 +185,7 @@ async def answer_question(session_id: int, body: AnswerRequest, current_user: Us
     session.correct_answers = (session.correct_answers or 0) + int(is_correct)
     record_answer(db, current_user.id, "grammar", str(question.id), "grammar", str(session.id), is_correct)
     db.commit()
-    return {"is_correct": is_correct, "correct_answer": question.correct_answer,
-            "accepted_answers": question.accepted_answers or [], "explanation_vi": question.explanation_vi,
-            "examples": question.examples or [], "explanation_details": explain_grammar(question, body.answer, is_correct)}
+    return _answer_data(db,question,body.answer,is_correct,key)
 
 
 @router.post("/sessions/{session_id}/finish")
@@ -279,7 +252,8 @@ async def generate_questions(body: GenerateRequest, current_user: User = Depends
     rule = db.query(GrammarRule).filter(GrammarRule.id == body.grammar_rule_id, GrammarRule.jlpt_level == body.jlpt_level).first()
     if not rule:
         raise HTTPException(404, "Grammar pattern not found")
-    result = await _ai_questions(db, current_user.id, body.jlpt_level, rule, body.question_type, body.count)
+    from ..services.grammar_generation import generate_many
+    result = await generate_many(db,current_user.id,body.jlpt_level,[body.question_type],body.count,rules=[rule])
     db.commit()
     return result
 
@@ -290,48 +264,71 @@ async def generate_questions_from_library(body: LibraryGenerateRequest, current_
     _validate_level(body.jlpt_level)
     if body.question_type not in QUESTION_TYPES:
         raise HTTPException(422, "Unsupported question_type")
-    document = _accessible_document(db, body.document_id)
+    document = _accessible_document(db, body.document_id, current_user.id)
     level = document.jlpt_level or body.jlpt_level
     _validate_level(level)
 
-    recent = datetime.now(timezone.utc) - timedelta(hours=1)
-    used = db.query(func.count(GrammarQuestion.id)).filter(
-        GrammarQuestion.source == "ai", GrammarQuestion.created_by_user_id == current_user.id,
-        GrammarQuestion.created_at >= recent,
-    ).scalar() or 0
-    allowed = max(0, min(body.count, 30 - used))
-    if allowed == 0:
-        return {"requested": body.count, "saved": 0, "rejected": body.count, "limited": True, "question_ids": []}
-
-    from ..services.grammar_practice_service import generate_raw_questions_from_document
-    raw = await generate_raw_questions_from_document(level, body.question_type, allowed, document.content[:24000])
-    parsed, rejected = parse_generated_questions(raw, level, body.question_type)
-    lock_question_bank(db)
-    existing_questions = db.query(GrammarQuestion).all()
-    existing = [(question.prompt, question.question_type) for question in existing_questions]
-    existing_content = [grammar_content(question) for question in existing_questions]
-    saved_ids = []
-    for candidate in parsed:
-        if candidate.jlpt_level != level or candidate.question_type != body.question_type:
-            rejected += 1
-            continue
-        content = grammar_content(candidate)
-        if is_duplicate_question(candidate.prompt, body.question_type, existing) or any(similar_content(content, old) for old in existing_content):
-            rejected += 1
-            continue
-        question = GrammarQuestion(
-            grammar_rule_id=None, jlpt_level=level, question_type=body.question_type,
-            prompt=candidate.prompt, payload=candidate.payload, correct_answer=candidate.correct_answer,
-            accepted_answers=candidate.accepted_answers, explanation_vi=candidate.explanation_vi,
-            examples=candidate.examples, source="ai", created_by_user_id=current_user.id,
-            source_document_id=document.id, is_active=True,
-        )
-        db.add(question)
-        db.flush()
-        saved_ids.append(question.id)
-        existing.append((candidate.prompt, body.question_type))
-        existing_content.append(content)
-    rejected += max(0, allowed - len(saved_ids) - rejected)
+    from ..services.grammar_generation import generate_many
+    result = await generate_many(db,current_user.id,level,[body.question_type],body.count,document=document)
     db.commit()
-    return {"requested": body.count, "saved": len(saved_ids), "rejected": rejected,
-            "limited": allowed < body.count, "question_ids": saved_ids}
+    return result
+
+
+def _answer_data(db, question, answer, correct, key=None):
+    key=key or {}
+    details=explain_grammar(question,answer,correct,db=db)
+    details.update(correct_answer=key.get('correct_answer',question.correct_answer),reason=key.get('explanation_vi',question.explanation_vi),examples=key.get('examples',question.examples) or [])
+    return {'is_correct':correct,'correct_answer':details['correct_answer'],
+        'accepted_answers':key.get('accepted_answers',question.accepted_answers) or [],
+        'explanation_vi':details['reason'],'examples':details['examples'],'explanation_details':details,'user_answer':answer}
+
+
+@router.get('/sessions/{session_id}')
+def resume_session(session_id: int,current_user: User=Depends(get_current_active_user),db: Session=Depends(get_db)):
+    session=_owned_session(db,session_id,current_user.id)
+    ids=[int(value) for value in (session.topic or '').partition(':')[2].split(',') if value.isdigit()]
+    questions={q.id:q for q in db.query(GrammarQuestion).filter(GrammarQuestion.id.in_(ids),
+        or_(GrammarQuestion.source.in_(['seed','manual']),GrammarQuestion.created_by_user_id==current_user.id)).all()}
+    metadata=session.practice_metadata or {}
+    public=[row for row in metadata['public_questions'] if row['id'] in questions] if metadata.get('public_questions') else [public_question(questions[qid],questions[qid].grammar_rule) for qid in ids if qid in questions]
+    answers={str(row.question_id):_answer_data(db,questions[row.question_id],row.user_answer,row.is_correct,
+        metadata.get('answer_keys',{}).get(str(row.question_id))) for row in db.query(GrammarPracticeAttempt).filter_by(learning_session_id=session.id)
+        if row.question_id in questions}
+    return {'session_id':session.id,'questions':public,'answers':answers,'completed':session.completed_at is not None,
+        'selection_report':metadata.get('selection_report'),'generation':metadata.get('generation'),
+        'fallback_to_bank':metadata.get('fallback_to_bank',False)}
+
+
+def _owned_set(db,set_id,user_id):
+    row=db.query(GrammarGeneratedSet).filter_by(id=set_id,user_id=user_id).first()
+    if not row: raise HTTPException(404,'grammar_set_not_found')
+    return row
+
+
+@router.get('/sets')
+def list_generated_sets(limit:int=Query(20,ge=1,le=50),offset:int=Query(0,ge=0),current_user:User=Depends(get_current_active_user),db:Session=Depends(get_db)):
+    query=db.query(GrammarGeneratedSet).filter_by(user_id=current_user.id)
+    rows=query.order_by(GrammarGeneratedSet.id.desc()).offset(offset).limit(limit).all()
+    items=[]
+    for row in rows:
+        last=db.get(LearningSession,row.last_session_id) if row.last_session_id else None
+        items.append({'id':row.id,'title':row.title,'jlpt_level':row.jlpt_level,'question_ids':row.question_ids,
+            'question_types':row.question_types,'count':len(row.question_ids),'report':row.report,'created_at':row.created_at,
+            'resume_session_id':last.id if last and last.user_id==current_user.id and not last.completed_at else None})
+    return {'items':items,'total':query.count(),'limit':limit,'offset':offset}
+
+
+class RenameSet(BaseModel):
+    title:str=Field(min_length=1,max_length=120)
+
+
+@router.put('/sets/{set_id}')
+def rename_generated_set(set_id:int,body:RenameSet,current_user:User=Depends(get_current_active_user),db:Session=Depends(get_db)):
+    row=_owned_set(db,set_id,current_user.id)
+    if not body.title.strip(): raise HTTPException(422,'grammar_set_name_required')
+    row.title=body.title.strip();db.commit();return {'id':row.id,'title':row.title}
+
+
+@router.delete('/sets/{set_id}',status_code=204)
+def delete_generated_set(set_id:int,current_user:User=Depends(get_current_active_user),db:Session=Depends(get_db)):
+    row=_owned_set(db,set_id,current_user.id);db.delete(row);db.commit()

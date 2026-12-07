@@ -26,7 +26,8 @@ test('campaign stars require target/accuracy, unlock next stage, boss is last an
  assert.equal(g.missionStars(completed('a',{reason:'lives'}),stages[0]),0)
  assert.equal(g.recordProgress(p,completed('fast',{elapsedMs:500}),day,stages[0]).stars[stages[0].id],3)
  p=g.recordProgress(p,completed('a'),day,stages[0]);assert.equal(g.unlocked(p,stages[1]),true)
- assert.deepEqual(g.campaign('battle','N5'),[])
+ assert.equal(g.campaign('battle','N5').length,3)
+ assert.deepEqual(g.campaign('battle','N2'),[])
  assert.equal(g.campaign('wordsearch','N3').at(-1).target,6)
 })
 test('XP, streaks, chapter badges and daily bonus are idempotent and never granted for quit',()=>{

@@ -159,7 +159,7 @@ def test_candidate_cv_is_excluded_before_vector_ranking(monkeypatch):
     store.records = {
         'cv': {'metadata': {'document_type': 'candidate_cv_raw', 'document_id': '1'}, 'vector': [1, 0]},
         'private': {'metadata': {'document_type': 'lesson', 'document_id': '2'}, 'vector': [1, 0]},
-        'lesson': {'metadata': {'document_type': 'lesson', 'document_id': '3'}, 'vector': [.8, .6]},
+        'lesson': {'metadata': {'scope': 'system', 'user_id': None, 'document_type': 'lesson', 'document_id': '3'}, 'vector': [.8, .6]},
     }
     monkeypatch.setattr(store, 'get_embedding', lambda _: [1, 0])
     results = store.search_documents('question', n_results=1, document_types=CHAT_DOCUMENT_TYPES,

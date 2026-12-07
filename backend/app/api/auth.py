@@ -10,7 +10,7 @@ from ..core.auth import (
     get_current_active_user
 )
 from ..core.config import settings
-from ..models.database import User as UserDB
+from ..models.database import User as UserDB, GrammarTranslationReport, MinigameRewardRound
 from ..models.schemas import (
     UserCreate,
     UserLogin,
@@ -20,6 +20,24 @@ from ..models.schemas import (
 )
 
 router = APIRouter(prefix="/auth", tags=["authentication"])
+
+from pydantic import BaseModel, Field
+from ..services.auth_sessions import start_session, rotate_session, revoke_session
+
+
+class RefreshRequest(BaseModel):
+    refresh_token: str = Field(min_length=1, max_length=512)
+
+
+@router.post('/refresh', response_model=Token)
+def refresh_session(payload: RefreshRequest, db: Session = Depends(get_db)):
+    return rotate_session(db, payload.refresh_token)
+
+
+@router.post('/logout', status_code=204)
+def logout_session(payload: RefreshRequest, db: Session = Depends(get_db)):
+    revoke_session(db, payload.refresh_token)
+
 
 
 @router.post("/register", response_model=User, status_code=status.HTTP_201_CREATED)
@@ -89,13 +107,7 @@ async def login(user_credentials: UserLogin, db: Session = Depends(get_db)):
             detail="Inactive user"
         )
 
-    # Create access token
-    access_token_expires = timedelta(minutes=settings.access_token_expire_minutes)
-    access_token = create_access_token(
-        data={"sub": user.email}, expires_delta=access_token_expires
-    )
-
-    return {"access_token": access_token, "token_type": "bearer"}
+    return start_session(db, user)
 
 
 @router.get("/me", response_model=User)
@@ -244,6 +256,8 @@ async def export_user_data(
             "chat_answer_feedback": [{"message_id":row.chat_history_id,"conversation_id":str(row.conversation_id) if row.conversation_id else None,
                 "rating":row.rating,"comment":row.comment,"created_at":row.created_at.isoformat(),"updated_at":row.updated_at.isoformat()}
                 for row in db.query(ChatAnswerFeedback).filter_by(user_id=current_user.id).order_by(ChatAnswerFeedback.id).all()],
+            "grammar_translation_reports": [{"id":row.id,"text":row.text,"translation":row.translation,"comment":row.comment,"created_at":row.created_at.isoformat()}
+                for row in db.query(GrammarTranslationReport).filter_by(user_id=current_user.id)],
             "kanji_writing_reports": [{"report_id":row.report_key,"attempt_id":row.attempt_key,"kanji":row.kanji,"strokes":row.strokes,"result":row.result,"comment":row.comment,"created_at":row.created_at.isoformat()}
                 for row in db.query(KanjiWritingReport).filter_by(user_id=current_user.id).order_by(KanjiWritingReport.id).all()],
             "kanji_writing_attempts": [{"attempt_id": row.attempt_key, "kanji": row.kanji,
@@ -396,6 +410,8 @@ async def reset_user_progress(
         db.query(ChatConversation).filter(ChatConversation.user_id == current_user.id).delete(synchronize_session=False)
 
         # Explicit deletion also supports databases where FK cascade enforcement is disabled.
+        from ..models.database import GrammarGeneratedSet
+        db.query(GrammarGeneratedSet).filter_by(user_id=current_user.id).update({"last_session_id":None},synchronize_session=False)
         db.query(GrammarPracticeAttempt).filter(GrammarPracticeAttempt.user_id == current_user.id).delete(synchronize_session=False)
 
         # Delete learning sessions
@@ -440,6 +456,8 @@ async def delete_current_user(
                                        ReminderSettings, Notification, PushSubscription, PlacementAttempt, PlacementAttemptItem, WeeklyLearningGoal, KanjiWritingAttempt, KanjiWritingReport, ChatAnswerFeedback, UserKanjiNote, MinigameLearningEvent)
 
         # Delete related data first
+        db.query(GrammarTranslationReport).filter_by(user_id=current_user.id).delete(synchronize_session=False)
+        db.query(MinigameRewardRound).filter_by(user_id=current_user.id).delete(synchronize_session=False)
         db.query(MinigameLearningEvent).filter_by(user_id=current_user.id).delete(synchronize_session=False)
         db.query(UserKanjiNote).filter_by(user_id=current_user.id).delete(synchronize_session=False)
         db.query(ChatAnswerFeedback).filter_by(user_id=current_user.id).delete(synchronize_session=False)
@@ -450,6 +468,8 @@ async def delete_current_user(
         db.query(ChatConversation).filter(ChatConversation.user_id == current_user.id).delete(synchronize_session=False)
         db.query(ChatFolder).filter(ChatFolder.user_id == current_user.id).delete(synchronize_session=False)
         db.query(ListeningAttempt).filter(ListeningAttempt.user_id == current_user.id).delete(synchronize_session=False)
+        from ..models.database import GrammarGeneratedSet
+        db.query(GrammarGeneratedSet).filter_by(user_id=current_user.id).delete(synchronize_session=False)
         db.query(GrammarPracticeAttempt).filter(GrammarPracticeAttempt.user_id == current_user.id).delete(synchronize_session=False)
         db.query(LearningSession).filter(LearningSession.user_id == current_user.id).delete()
 
@@ -468,6 +488,15 @@ async def delete_current_user(
         placement_ids = db.query(PlacementAttempt.id).filter(PlacementAttempt.user_id == current_user.id)
         db.query(PlacementAttemptItem).filter(PlacementAttemptItem.attempt_id.in_(placement_ids)).delete(synchronize_session=False)
         db.query(PlacementAttempt).filter(PlacementAttempt.user_id == current_user.id).delete(synchronize_session=False)
+
+        from ..models.database import Document, AuthSession
+        from ..services.vector_db import chroma_service
+        for document in db.query(Document).filter_by(user_id=current_user.id, scope='personal').all():
+            chroma_service.delete_document(str(document.id))
+            db.delete(document)
+        chroma_service.delete_user(current_user.id)
+        db.query(AuthSession).filter_by(user_id=current_user.id).delete(synchronize_session=False)
+        db.flush()
 
         # Delete user
         db.query(WeeklyLearningGoal).filter_by(user_id=current_user.id).delete(synchronize_session=False)

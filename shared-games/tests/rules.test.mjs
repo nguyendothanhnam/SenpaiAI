@@ -5,12 +5,12 @@ const require = createRequire(import.meta.url)
 const g = require('../../tmp/minigames-tests/index.js')
 const word = (id, reading, level = 'N3') => ({ id, word: id, reading, level })
 
-test('real catalog reports incomplete N5/N4 without inventing vocabulary', () => {
+test('real catalog has sourced N5/N4 vocabulary and preserves N3 data', () => {
   assert.equal(g.kanjiFor('N5').length, 79)
   assert.equal(g.kanjiFor('N4').length, 166)
   assert.equal(g.kanjiFor('N3').length, 367)
-  assert.equal(g.wordsFor('N5').length, 0)
-  assert.equal(g.wordsFor('N4').length, 0)
+  assert.equal(g.wordsFor('N5').length, 75)
+  assert.equal(g.wordsFor('N4').length, 70)
   assert.equal(g.wordsFor('N3').length, 367)
   assert.equal(g.availability('falling', 'N5').enabled, true)
   assert.equal(g.availability('falling', 'N4').enabled, true)
@@ -18,7 +18,7 @@ test('real catalog reports incomplete N5/N4 without inventing vocabulary', () =>
     assert.equal(g.availability(game, 'N3', difficulty).enabled, true, game + difficulty)
     for (const level of ['N2', 'N1']) assert.equal(g.availability(game, level, difficulty).enabled, false)
   }
-  for (const game of ['shiritori', 'cipher', 'memory']) for (const level of ['N5', 'N4']) assert.equal(g.availability(game, level).enabled, false)
+  for (const game of g.GAMES) for (const level of ['N5', 'N4']) assert.equal(g.availability(game, level).enabled, true)
 })
 
 test('catalog is unique, standalone and has actual readable source data', () => {
@@ -172,7 +172,7 @@ test('invalid ticks and invalid answers cannot mutate a round or create negative
   for (const ms of [-1,0,NaN,Infinity]) assert.equal(g.reduceRound(r,{type:'tick',ms}),r)
   assert.equal(g.reduceRound(r,{type:'answer',id:999,value:'fake'}),r)
   assert.equal(g.loseLife({...r.session,lives:1}).status,'finished')
-  assert.throws(()=>g.createRound('cipher','N5','normal',1),/insufficient_data/)
+  assert.throws(()=>g.createRound('cipher','N2','normal',1),/insufficient_data/)
 })
 test('local stats isolate accounts, variants and levels; duplicate finishes and malformed storage are safe', () => {
   assert.notEqual(g.accountStorageKey(1),g.accountStorageKey(2))

@@ -3,6 +3,7 @@ import { createApiClient } from './client'
 import { apiConfiguration } from '../config/env'
 import { secureToken } from '../storage/secureToken'
 import { Session } from '../auth/session'
+import { libraryRequestParams } from '../features/library/logic'
 import { localReminderLifecycle } from '../features/reminders/LocalReminderController'
 import type { DailyAnswerResult, DailyCompletion, DailyHistory, DailyOverview, DocumentPayload, Language, LibraryCategories, LibraryDocument, LibraryFilters, LibraryPage, LibraryStats, Rewards, User } from './types'
 
@@ -27,6 +28,8 @@ export const api = createApiClient({
   baseURL: apiConfiguration.url,
   storage: secureToken,
   onUnauthorized: (token) => session.expire(token),
+  onSessionWarning: () => session.warnRenewal(),
+  onSessionRenewed: () => session.renewed(),
 })
 
 export const session = new Session(api, secureToken, async () => {
@@ -42,7 +45,7 @@ export const authAPI = {
 export const rewardsAPI = { me: () => api.get<Rewards>('/rewards/me').then(({ data }) => data) }
 export const dailyAPI = {
   today: async () => {
-    const response = await api.get<DailyOverview>('/daily/today')
+    const response = await api.get<DailyOverview>('/daily/today',{params:{supports_listening:true}})
     const serverTime = Date.parse(String(response.headers.date ?? ''))
     return { ...response.data, server_now_ms: Number.isFinite(serverTime) ? serverTime : undefined, received_at_ms: performance.now() }
   },
@@ -60,20 +63,21 @@ export const dailyAPI = {
 
 export const libraryAPI = {
   list: async (filters: LibraryFilters, offset = 0, limit = 12): Promise<LibraryPage> => {
-    const params = { document_type: filters.document_type || undefined, jlpt_level: filters.jlpt_level || undefined, scope: filters.scope, limit, offset }
+    const params = libraryRequestParams(filters, offset, limit)
     if (filters.query.trim()) {
-      const { data } = await api.post<{ results: LibraryDocument[] }>('/library/search', { ...params, query: filters.query.trim() }, { params: { language: filters.language } })
-      return { items: data.results, limit, offset }
+      const { data } = await api.post<{ results: LibraryDocument[]; total?: number; fallback_used?: boolean }>('/library/search', { ...params, query: filters.query.trim() }, { params: { language: filters.language } })
+      return { items: data.results, total: data.total, fallback_used: data.fallback_used, limit, offset }
     }
     return api.get<LibraryPage>('/library/documents', { params: { ...params, language: filters.language } }).then(({ data }) => data)
   },
   document: (id: number, language?: Language) => api.get<LibraryDocument>(`/library/documents/${id}`, { params: { language } }).then(({ data }) => data),
-  stats: () => api.get<LibraryStats>('/library/stats').then(({ data }) => data),
-  categories: () => api.get<LibraryCategories>('/library/categories').then(({ data }) => data),
+  stats: (scope = 'all') => api.get<LibraryStats>('/library/stats', { params: { scope } }).then(({ data }) => data),
+  categories: (scope = 'all') => api.get<LibraryCategories>('/library/categories', { params: { scope } }).then(({ data }) => data),
   create: (payload: DocumentPayload) => api.post<LibraryDocument>('/library/documents', payload).then(({ data }) => data),
   update: (id: number, payload: DocumentPayload) => api.put<LibraryDocument>(`/library/documents/${id}`, payload).then(({ data }) => data),
   remove: (id: number) => api.delete(`/library/documents/${id}`),
-  fetchUrl: (url: string) => api.post<{ title: string; content: string; source_url: string }>('/library/fetch-url', { url }).then(({ data }) => data),
+  grammarSuggestions: (query: string, patterns: string[], offset: number, language: string) => api.post<LibraryPage>('/library/grammar-suggestions', { query: query.slice(0, 5000), patterns: patterns.slice(0, 30), offset, limit: 24 }, { params: { language } }).then(({ data }) => data),
+  fetchUrl: (url: string, document_type = 'lesson', extraction_mode: 'full' | 'selected' = 'full') => api.post<{ title: string; content: string; source_url: string; warnings?: string[] }>('/library/fetch-url', { url, document_type, extraction_mode }, { timeout: 20000 }).then(({ data }) => data),
 }
 
 export async function checkBackend() {

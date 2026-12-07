@@ -39,10 +39,13 @@ def vocabulary_to_schema(vocabulary: VocabularyModel) -> schemas.Vocabulary:
 
 @router.get("/kanji/list")
 async def get_dictionary_kanji_list(
-    jlpt: str = Query(default="all", pattern="^(N5|N4|N3|all|ALL|n5|n4|n3)$"),
+    jlpt: str = Query(default="all", pattern="^(N5|N4|N3|N2|N1|all|ALL|n5|n4|n3|n2|n1)$"),
     limit: int = Query(default=50, ge=1, le=500),
     offset: int = Query(default=0, ge=0),
     search: Optional[str] = Query(default=None),
+    search_mode: str=Query('all',pattern='^(all|reading|meaning)$'),
+    stroke_count: Optional[int]=Query(None,ge=1,le=50),
+    component: Optional[str]=Query(None,min_length=1,max_length=1),
 ):
     """List local dictionary kanji used by Explore, minigames, and ML labels."""
     items, total = kanji_dictionary_service.list_entries(
@@ -50,8 +53,15 @@ async def get_dictionary_kanji_list(
         search=search,
         limit=limit,
         offset=offset,
+        search_mode=search_mode,stroke_count=stroke_count,component=component,
     )
     return {"items": items, "total": total, "limit": limit, "offset": offset}
+
+
+@router.get('/kanji/lookup-filters')
+def kanji_lookup_filters():
+    from ..services.kanji_lookup import filters
+    return filters()
 
 
 @router.get("/kanji/quiz")
@@ -62,8 +72,15 @@ async def get_dictionary_kanji_quiz(
 ):
     """Generate minigame questions from the backend dictionary."""
     if mode == "matching_grid":
-        return {"pairs": kanji_dictionary_service.matching_pairs(jlpt=jlpt, count=count)}
-    return {"items": kanji_dictionary_service.quiz(mode=mode, jlpt=jlpt, count=count)}
+        rows=kanji_dictionary_service.matching_pairs(jlpt=jlpt,count=count)
+        return {"pairs":rows,"selection_report":_quiz_report(count,len(rows))}
+    rows=kanji_dictionary_service.quiz(mode=mode,jlpt=jlpt,count=count)
+    return {"items":rows,"selection_report":_quiz_report(count,len(rows))}
+
+
+def _quiz_report(requested,available):
+    return {"requested":requested,"available":available,"shortfall":max(0,requested-available),
+        "reasons":["bank_exhausted","filtered_pool"] if available<requested else []}
 
 
 @router.get("/kanji/matching-grid")

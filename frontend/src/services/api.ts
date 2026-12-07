@@ -1,3 +1,4 @@
+import { installSessionTransport } from './sessionTransport'
 import axios from 'axios'
 import type { ExplanationDetails } from '../components/questions/AnswerExplanation'
 
@@ -10,35 +11,7 @@ export const api = axios.create({
   },
 })
 
-// Request interceptor to add auth token
-api.interceptors.request.use(
-  (config) => {
-    const token = localStorage.getItem('access_token')
-    if (token) {
-      config.headers.Authorization = `Bearer ${token}`
-    }
-    return config
-  },
-  (error) => {
-    return Promise.reject(error)
-  }
-)
-
-// Response interceptor to handle auth errors
-api.interceptors.response.use(
-  (response) => response,
-  (error) => {
-    const isLoginRequest = /(?:^|\/)auth\/login\/?(?:\?|$)/.test(error.config?.url || '')
-    const activeToken = localStorage.getItem('access_token')
-    const requestToken = error.config?.headers?.Authorization
-    if (error.response?.status === 401 && !isLoginRequest && activeToken && requestToken === `Bearer ${activeToken}`) {
-      localStorage.removeItem('access_token')
-      sessionStorage.setItem('senpai-session-expired', '1')
-      window.location.replace('/login')
-    }
-    return Promise.reject(error)
-  }
-)
+export const maintainSession = installSessionTransport(api)
 
 // API endpoints
 export const authAPI = {
@@ -85,7 +58,7 @@ export const rewardsAPI = {
 
 export interface ListeningLessonSummary {
   id: number; title: string; jlpt_level: string; topic: string; description?: string | null
-  duration_ms: number; source: string
+  duration_ms: number; source: string; subtitles_unreviewed?: boolean
 }
 export interface ListeningToken { text: string; reading?: string }
 export interface ListeningSegment {
@@ -157,7 +130,7 @@ export const pushAPI = {
 
 export const listeningAPI = {
   getLessons: (params: { jlpt_level?: string; topic?: string; search?: string; source?: string; limit?: number; offset?: number } = {}) =>
-    api.get<{ items: ListeningLessonSummary[]; total: number; limit: number; offset: number }>('/listening/lessons', { params }),
+    api.get<{ items: ListeningLessonSummary[]; total: number; limit: number; offset: number; facets?: { sources: Array<{value:string;count:number}>; topics: Array<{value:string;count:number}> } }>('/listening/lessons', { params }),
   getLesson: (id: number) => api.get<ListeningLesson>(`/listening/lessons/${id}`),
   getAudio: (id: number) => api.get<Blob>(`/listening/lessons/${id}/audio`, { responseType: 'blob' }),
   getExercises: (id: number) => api.get<ListeningExerciseSet>(`/listening/lessons/${id}/exercises`),
@@ -168,8 +141,9 @@ export const listeningAPI = {
   saveFromLibrary: (data: { document_id: number; title: string; description: string; jlpt_level: string; topic: string; segments: Array<{ ja: string; vi: string }> }) => api.post<ListeningLesson>('/listening/lessons/from-library/save', data),
 }
 
-export type DailyItemType = 'grammar' | 'kanji' | 'vocab' | 'flashcard'
+export type DailyItemType = 'grammar' | 'kanji' | 'vocab' | 'flashcard' | 'listening'
 export interface DailyTaskItem {
+  explanation_details?: ExplanationDetails
   id: number
   position: number
   item_type: DailyItemType
@@ -184,6 +158,7 @@ export interface DailyTaskItem {
   examples?: GrammarPracticeExample[]
 }
 export interface DailyTask {
+  selection_report?: PracticeSelectionReport
   task_id: number
   date: string
   status: 'in_progress' | 'completed'
@@ -221,7 +196,8 @@ export interface DailyHistoryEntry {
   total_items: number
 }
 export const dailyAPI = {
-  getToday: () => api.get<DailyTask>('/daily/today'),
+  getAudio: (itemId: number) => api.get<Blob>(`/daily/items/${itemId}/audio`, { responseType: 'blob', timeout: 15000 }),
+  getToday: () => api.get<DailyTask>('/daily/today',{params:{supports_listening:true}}),
   answer: (itemId: number, data: { answer: unknown; time_spent_ms: number }) =>
     api.post<DailyAnswerResult>(`/daily/items/${itemId}/answer`, data),
   complete: () => api.post<DailyCompletionResult>('/daily/complete'),
@@ -319,8 +295,9 @@ export const chatAPI = {
 }
 
 export const analysisAPI = {
-  analyzeGrammar: (text: string, responseLanguage: 'vi' | 'en' = 'vi') =>
-    api.post('/analysis/grammar', { text, response_language: responseLanguage }),
+  analyzeGrammar: (text: string, responseLanguage: 'vi' | 'en' = 'vi', stage: 'rules'|'full' = 'full', signal?: AbortSignal) =>
+    api.post('/analysis/grammar', { text, response_language: responseLanguage, stage }, { timeout: 15000, signal }),
+  reportGrammar: (text: string, translation: string) => api.post('/analysis/grammar/report',{text,translation}),
   translate: (text: string, sourceLang: string, targetLang: string) =>
     api.post('/analysis/translate', { text, source_lang: sourceLang, target_lang: targetLang }),
   predictJLPT: (text: string) => api.post('/analysis/jlpt-level', text),
@@ -383,7 +360,15 @@ export interface GrammarSessionResult {
   wrong_question_ids: number[]
 }
 
+export interface GenerationReport { requested: number; saved: number; rejected: number; question_ids: number[]; set_id?: number; limited: boolean; error_code?: string; rejections?: { index: number; code: string; prompt?: string }[] }
+export interface PracticeSelectionReport { requested: number; available: number; shortfall: number; reasons: string[]; composition?: Record<string, number> }
+export interface GrammarPracticeSession { session_id: number; questions: GrammarPracticeQuestion[]; message?: string | null; selection_report?: PracticeSelectionReport; generation?: GenerationReport; fallback_to_bank?: boolean; answers?: Record<string, GrammarAnswerResult>; completed?: boolean }
+export interface GeneratedSet { id: number; title: string; jlpt_level: JlptLevel; question_ids: number[]; question_types: GrammarQuestionType[]; count: number; resume_session_id?: number; report?: GenerationReport }
 export const grammarPracticeAPI = {
+  sets: (offset=0) => api.get<{items: GeneratedSet[]; total: number}>('/grammar-practice/sets', {params:{limit:20,offset}}),
+  renameSet: (id: number,title: string) => api.put(`/grammar-practice/sets/${id}`, {title}),
+  deleteSet: (id: number) => api.delete(`/grammar-practice/sets/${id}`),
+  resume: (id: number) => api.get<GrammarPracticeSession>(`/grammar-practice/sessions/${id}`),
   getPatterns: (jlpt_level: JlptLevel) =>
     api.get<{ jlpt_level: JlptLevel; patterns: GrammarPattern[] }>('/grammar-practice/patterns', { params: { jlpt_level } }),
   createSession: (data: {
@@ -393,14 +378,15 @@ export const grammarPracticeAPI = {
     count: number
     mode: GrammarPracticeMode
     question_ids?: number[]
-  }) => api.post<{ session_id: number; questions: GrammarPracticeQuestion[]; message?: string | null }>('/grammar-practice/sessions', data),
+    generated_set_id?: number
+  }) => api.post<GrammarPracticeSession>('/grammar-practice/sessions', data, {timeout: 110000}),
   answer: (sessionId: number, data: { question_id: number; answer: string | string[] | boolean; time_spent_ms: number }) =>
     api.post<GrammarAnswerResult>(`/grammar-practice/sessions/${sessionId}/answer`, data),
   finish: (sessionId: number) => api.post<GrammarSessionResult>(`/grammar-practice/sessions/${sessionId}/finish`),
   generate: (data: { jlpt_level: JlptLevel; grammar_rule_id: number; question_type: GrammarQuestionType; count: number }) =>
-    api.post<{ requested: number; saved: number; rejected: number }>('/grammar-practice/generate', data),
+    api.post<GenerationReport>('/grammar-practice/generate', data, {timeout:110000}),
   generateFromLibrary: (data: { document_id: number; jlpt_level: JlptLevel; question_type: GrammarQuestionType; count: number }) =>
-    api.post<{ requested: number; saved: number; rejected: number; limited: boolean; question_ids: number[] }>('/grammar-practice/from-library', data),
+    api.post<GenerationReport>('/grammar-practice/from-library', data, {timeout:110000}),
 }
 
 export const libraryAPI = {
@@ -410,7 +396,7 @@ export const libraryAPI = {
   createDocument: (data: any) => api.post('/library/documents', data),
   updateDocument: (documentId: number, data: any) => api.put(`/library/documents/${documentId}`, data),
   deleteDocument: (documentId: number) => api.delete(`/library/documents/${documentId}`),
-  fetchUrl: (url: string) => api.post('/library/fetch-url', { url }),
+  fetchUrl: (url: string, document_type = 'lesson', extraction_mode: 'full' | 'selected' = 'full') => api.post('/library/fetch-url', { url, document_type, extraction_mode }, { timeout: 20000 }),
   parseFile: (file: File) => {
     const formData = new FormData()
     formData.append('file', file)
@@ -429,17 +415,18 @@ export const libraryAPI = {
       headers: { 'Content-Type': 'multipart/form-data' },
     })
   },
-  searchDocuments: (data: { query: string; document_type?: string | null; jlpt_level?: string | null; scope?: 'all' | 'mine' | 'system'; limit?: number; offset?: number }, language?: 'vi' | 'en') =>
+  searchDocuments: (data: { query: string; document_type?: string | null; jlpt_level?: string | null; scope?: 'all' | 'mine' | 'system'; tag?: string; mode?: 'title' | 'content' | 'semantic'; sort?: string; limit?: number; offset?: number }, language?: 'vi' | 'en') =>
     api.post('/library/search', data, { params: { language } }),
-  getCategories: () => api.get('/library/categories'),
-  getStats: () => api.get('/library/stats'),
+  getCategories: (scope = 'all') => api.get('/library/categories', { params: { scope } }),
+  getStats: (scope = 'all') => api.get('/library/stats', { params: { scope } }),
+  grammarSuggestions: (query: string, patterns: string[], offset = 0, language = 'vi') => api.post('/library/grammar-suggestions', { query, patterns, offset, limit: 24 }, { params: { language } }),
   quiz: (params: { mode?: string; jlpt?: string; count?: number } = {}) =>
     api.get('/library/quiz', { params }),
 }
 
 export const kanjiRecognitionAPI = {
-  recognize: (data: { image_data: string; strokes?: any[]; target_kanji?: string | null; jlpt_level?: string | null }) =>
-    api.post('/kanji/recognize', data),
+  recognize: (data: { image_data: string; strokes?: any[]; target_kanji?: string | null; jlpt_level?: string | null; lookup_mode?: boolean; cnn_only?: boolean; expected_strokes?: number }, signal?: AbortSignal) =>
+    api.post('/kanji/recognize', data, { signal, timeout: 20000 }),
   correct: (data: { image_data: string; strokes?: any[]; predicted_kanji?: string | null; correct_kanji: string; jlpt_level?: string | null }) =>
     api.post('/kanji/correction', data),
   getModelInfo: () => api.get('/kanji/model-info'),

@@ -18,7 +18,10 @@ class RewardsError(Exception):
 def get_or_create_profile(db: Session, user_id: int, for_update: bool = False) -> UserGameProfile:
     query = db.query(UserGameProfile).filter(UserGameProfile.user_id == user_id)
     if for_update:
-        query = query.with_for_update()
+        # Keep pending streak/equipment changes, then refresh the identity map
+        # under the lock; a preloaded balance may be stale after another writer.
+        db.flush()
+        query = query.populate_existing().with_for_update()
     profile = query.first()
     if profile:
         return profile

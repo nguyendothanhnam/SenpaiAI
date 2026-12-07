@@ -6,7 +6,7 @@ from typing import Any, Mapping, Sequence
 from zoneinfo import ZoneInfo
 from ..core.config import settings
 
-from sqlalchemy import func
+from sqlalchemy import func, or_
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session, joinedload
 
@@ -50,7 +50,8 @@ def daily_level_fallback_order(level: str) -> tuple[str, ...]:
 
 
 class DailyTaskError(Exception):
-    def __init__(self, code: str, status_code: int, message: str):
+    def __init__(self, code: str, status_code: int, message: str, selection_report=None):
+        self.selection_report=selection_report
         self.code = code
         self.status_code = status_code
         self.message = message
@@ -191,6 +192,7 @@ def _yesterday_sources(db: Session, user_id: int, task_date: date) -> set[tuple[
 def _grammar_candidates(db: Session, user_id: int, level: str, yesterday: set[tuple[str, str]]):
     questions = db.query(GrammarQuestion).options(joinedload(GrammarQuestion.grammar_rule)).filter(
         GrammarQuestion.jlpt_level == level, GrammarQuestion.is_active.is_(True),
+        or_(GrammarQuestion.source.in_(["seed", "manual"]), GrammarQuestion.created_by_user_id == user_id),
     ).all()
     weights = _wrong_counts(db, user_id, "grammar")
     candidates = []
@@ -281,14 +283,14 @@ def _vocab_candidates(db: Session, user_id: int, level: str, yesterday: set[tupl
     game_words=[word for word in words().values() if word['level']==level and word.get('meaning')]
     for word in game_words:
         source_id=f"minigame:{word['id']}"
-        if not weights.get(source_id):continue
+        if ("vocab-source",source_id) in yesterday:continue
         distractors=list(dict.fromkeys(w['meaning'] for w in game_words if w['meaning']!=word['meaning']))
         if len(distractors)<3:continue
         options=random.sample(distractors,3)+[word['meaning']];random.shuffle(options)
         candidates.append({'item_type':'vocab','source_id':source_id,'question_type':'vocab_meaning',
             'selection_content':f"{word['word']} {word['reading']}",'payload':{'prompt':f"{word['word']}（{word['reading']}）",'word':word['word'],'reading':word['reading'],'options':options,'jlpt_level':level,'level':level},
             'answer_key':{'correct_answer':word['meaning'],'explanation':f"{word['word']}（{word['reading']}）: {word['meaning']}"},
-            'weight':1+3*weights[source_id],'unique_key':('vocab',source_id)})
+            'weight':1+3*weights.get(source_id,0),'unique_key':('vocab',source_id)})
     return candidates
 
 
@@ -314,16 +316,27 @@ def _flashcard_candidates(db: Session, user_id: int, level: str, yesterday: set[
     return candidates
 
 
+def daily_distribution():
+    weights = {key: max(0, int(settings.daily_item_weights.get(key, 0))) for key in ("grammar", "kanji", "vocab", "flashcard", "listening")}
+    if not any(weights.values()):
+        return dict(DAILY_ITEM_DISTRIBUTION)
+    total = sum(weights.values())
+    return {key: value * DAILY_ITEM_COUNT / total for key, value in weights.items()}
+
+
 def create_daily_task(db: Session, user_id: int, task_date: date, jlpt_level: str) -> DailyTask:
     """Build and add a task to the session; the caller owns commit/rollback."""
     # Shared history replaces the one-day exclusion. Keep all candidates so the
     # selector can explicitly enter review mode when every source is exhausted.
     yesterday = set()
-    pools = {name: [] for name in ("grammar", "kanji", "vocab", "flashcard")}
-    source_builders = {"grammar": _grammar_candidates, "kanji": _kanji_candidates,
+    pools = {name: [] for name in ("grammar", "kanji", "vocab", "flashcard", "listening")}
+    from .daily_listening import listening_candidates
+    source_builders = {"listening": listening_candidates,"grammar": _grammar_candidates, "kanji": _kanji_candidates,
                        "vocab": _vocab_candidates, "flashcard": _flashcard_candidates}
     level_counts: dict[str, dict[str, int]] = {}
-    for level in daily_level_fallback_order(jlpt_level):
+    # Daily work must match the learner's current level. Exhaustion may enter
+    # review at that same level, but must not silently borrow easier/harder items.
+    for level in (jlpt_level.upper(),):
         level_counts[level] = {}
         for name, builder in source_builders.items():
             candidates = builder(db, user_id, level, yesterday)
@@ -350,12 +363,12 @@ def create_daily_task(db: Session, user_id: int, task_date: date, jlpt_level: st
     local_now = datetime.now(ZoneInfo(settings.app_timezone))
     served_at = datetime.combine(task_date, local_now.timetz()).astimezone(timezone.utc)
     selection = select_for_user(db, user_id, jlpt_level, None, DAILY_ITEM_COUNT, "daily",
-        {"distribution": DAILY_ITEM_DISTRIBUTION}, candidates=candidates, now=served_at)
+        {"distribution": daily_distribution()}, candidates=candidates, now=served_at)
     selected = [candidate.value for candidate in selection.items]
     if len(selected) < 5:
         logger.info("Daily insufficient content user=%s requested_level=%s counts_by_level=%s selected=%s minimum=5",
                     user_id, jlpt_level, level_counts, len(selected))
-        raise DailyTaskError("not_enough_content", 409, "Chưa đủ nội dung để tạo nhiệm vụ hằng ngày.")
+        raise DailyTaskError("not_enough_content", 409, "Chưa đủ nội dung để tạo nhiệm vụ hằng ngày.",selection.report())
 
     task = DailyTask(user_id=user_id, task_date=task_date, status="in_progress", total_items=len(selected))
     db.add(task)

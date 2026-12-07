@@ -11,6 +11,8 @@ const source=readFileSync(new URL('../src/components/kanji/KanjiLookupDialog.tsx
 function render(language='vi',missing=false){
  const i18n=createInstance();i18n.init({lng:language,defaultNS:'common',resources:{[language]:{common:JSON.parse(readFileSync(new URL(`../src/i18n/locales/${language}/common.json`,import.meta.url),'utf8'))}},initImmediate:false,interpolation:{escapeValue:false}})
  const exports={},modules={'react':React,'react/jsx-runtime':jsxRuntime,'react-dom':{createPortal:node=>node},'react-query':{useQuery:()=>({data:{dictionary:missing?null:{jlpt:'N3',stroke_count:14,onyomi:['サイ'],kunyomi:['きわ','-ぎわ']},defaults:{sino_vietnamese:missing?'':'TẾ',meaning_vi:missing?'':'dịp, ranh giới'},note:missing?null:{sino_vietnamese:'TẾ',meaning_vi:'Nghĩa riêng',mnemonic:'<script>alert(1)</script> 際'},reading_source:{title:'SenpaiAI',url:'/kanji'}}}),useMutation:()=>({}),useQueryClient:()=>({})},'react-i18next':{useTranslation:()=>({t:(key,options)=>{assert.ok(i18n.exists(key),key);return i18n.t(key,options)}})},'lucide-react':new Proxy({},{get:()=>()=>null}),'../../hooks/useDialogFocus':{useDialogFocus(){}},'../../services/auth':{useAuth:()=>({user:{id:7}})},'../../services/kanjiNotes':{kanjiNotesAPI:{}}}
+ modules['../../services/api']={kanjiDataAPI:{}}
+ modules['react-router-dom']={Link:({children,...props})=>React.createElement('a',props,children)}
  vm.runInNewContext(ts.transpileModule(source,{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2020,jsx:ts.JsxEmit.ReactJSX},fileName:'KanjiLookupDialog.tsx'}).outputText,{exports,require:name=>{assert.ok(name in modules,name);return modules[name]},document:{body:{}}})
  return renderToStaticMarkup(React.createElement(exports.default,{kanji:'際',onClose(){}}))
 }

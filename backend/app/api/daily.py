@@ -2,6 +2,7 @@ from datetime import datetime, timedelta, timezone
 from typing import Any
 
 from fastapi import APIRouter, Depends, HTTPException, Query
+from fastapi.responses import Response
 from pydantic import BaseModel, Field
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
@@ -25,16 +26,23 @@ from ..services.daily_task_service import (
 router = APIRouter(prefix="/daily", tags=["daily tasks"])
 
 
+@router.get('/items/{item_id}/audio')
+def item_audio(item_id: int, current_user: User = Depends(get_current_active_user), db: Session = Depends(get_db)):
+    from ..services.daily_audio import question_audio
+    return Response(question_audio(db, current_user, item_id), media_type='audio/wav',
+                    headers={'Cache-Control': 'private, no-store'})
+
+
 class AnswerRequest(BaseModel):
     answer: Any
     time_spent_ms: int = Field(default=0, ge=0, le=3600000)
 
 
 def _raise_daily_error(exc: DailyTaskError):
-    raise HTTPException(status_code=exc.status_code, detail={"code": exc.code, "message": exc.message})
+    raise HTTPException(status_code=exc.status_code, detail={"code": exc.code, "message": exc.message,"selection_report":exc.selection_report})
 
 
-def _read_task(db: Session, task: DailyTask) -> dict[str, Any]:
+def _read_task(db: Session, task: DailyTask, supports_listening=False, language='vi') -> dict[str, Any]:
     items = db.query(DailyTaskItem).filter(DailyTaskItem.daily_task_id == task.id).order_by(DailyTaskItem.position).all()
     answered = sum(item.answered_at is not None for item in items)
     result_items = []
@@ -47,6 +55,12 @@ def _read_task(db: Session, task: DailyTask) -> dict[str, Any]:
             "payload": item.payload,
             "answered": item.answered_at is not None,
         }
+        if item.item_type=='listening' and not supports_listening:
+            # Older clients have no audio renderer. Project the same persisted
+            # item as a reading MCQ, preserving its ID, grading and rewards.
+            from ..services.daily_listening import legacy_reading_prompt
+            record.update(item_type='vocab',question_type='vocab_meaning',compatibility_mode='reading',
+                payload={**(item.payload or {}),'prompt':legacy_reading_prompt(language,(item.answer_key or {}).get('legacy_reading_text',''))})
         if item.answered_at is not None:
             key = item.answer_key or {}
             record.update({
@@ -58,7 +72,12 @@ def _read_task(db: Session, task: DailyTask) -> dict[str, Any]:
                 "explanation_details": explain_daily(db, item, item.user_answer, item.is_correct),
             })
         result_items.append(record)
+    from collections import Counter
+    from ..core.rewards_config import DAILY_ITEM_COUNT
     response = {
+        "selection_report": {"requested": DAILY_ITEM_COUNT, "available": len(items), "shortfall": max(0, DAILY_ITEM_COUNT-len(items)),
+            "reasons": ["bank_exhausted"] if len(items)<DAILY_ITEM_COUNT else [],
+            "composition": dict(Counter(item.item_type for item in items))},
         "task_id": task.id,
         "date": task.task_date.isoformat(),
         "status": task.status,
@@ -80,7 +99,7 @@ def _read_task(db: Session, task: DailyTask) -> dict[str, Any]:
 
 
 @router.get("/today")
-def get_today(current_user: User = Depends(get_current_active_user), db: Session = Depends(get_db)):
+def get_today(current_user: User = Depends(get_current_active_user), db: Session = Depends(get_db), supports_listening:bool=Query(False)):
     today = app_today()
     task = db.query(DailyTask).filter(DailyTask.user_id == current_user.id, DailyTask.task_date == today).first()
     if task is None:
@@ -99,7 +118,7 @@ def get_today(current_user: User = Depends(get_current_active_user), db: Session
                 raise HTTPException(status_code=409, detail={"code": "task_creation_conflict", "message": "Không thể tạo nhiệm vụ, vui lòng thử lại."})
     if ensure_daily_history(db, task):
         db.commit()
-    return _read_task(db, task)
+    return _read_task(db, task,supports_listening is True,current_user.ui_language or 'vi')
 
 
 @router.post("/items/{item_id}/answer")

@@ -10,6 +10,7 @@ import Grammar from './pages/Grammar'
 import Library from './pages/Library'
 import Profile from './pages/Profile'
 import LoadingSpinner from './components/LoadingSpinner'
+import SessionNotice from './components/SessionNotice'
 import GameHub from './pages/GameHub'
 const MiniGame = lazy(() => import('./pages/MiniGame'))
 import Quiz from './pages/Quiz.jsx'
@@ -54,7 +55,7 @@ function App() {
   }
 
   return (
-    <PlacementGate><Layout><KanjiLookupScope>
+    <><SessionNotice /><PlacementGate><Layout><KanjiLookupScope>
       <Routes>
         <Route path="/placement" element={<Placement />} />
         <Route path="/" element={<Navigate to="/chat" replace />} />
@@ -92,7 +93,7 @@ function App() {
         <Route path="/internship" element={<Navigate to="/interview" replace />} />
         <Route path="*" element={<Navigate to="/chat" replace />} />
       </Routes>
-    </KanjiLookupScope></Layout></PlacementGate>
+    </KanjiLookupScope></Layout></PlacementGate></>
   )
 }
 

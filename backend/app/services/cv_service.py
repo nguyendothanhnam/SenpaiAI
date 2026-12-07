@@ -418,6 +418,8 @@ def index_cv_into_rag(user_id: int, parsed_cv: Dict[str, Any], raw_cv_text: str)
             "content": raw_cv_text[:1200]
         })
         
+    for document in docs:
+        document.update(scope='personal', user_id=user_id)
     added_ids = chroma_service.add_documents(docs)
     logger.info("[CVService] Successfully indexed %d CV documents for user %d into RAG", len(added_ids), user_id)
     return added_ids

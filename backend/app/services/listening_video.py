@@ -11,7 +11,10 @@ SHORT_TIMING = re.compile(r'^(\d{2}):(\d{2})\.(\d{3})\s*-->\s*(\d{2}):(\d{2})\.(
 
 
 def video_url(raw):
-    if not isinstance(raw, str) or len(raw) > 500 or raw != raw.strip():
+    if not isinstance(raw, str) or len(raw) > 500:
+        raise ValueError('video_invalid_url')
+    raw=raw.strip()
+    if '\\' in raw or re.search(r'[\x00-\x20\x7f]',raw):
         raise ValueError('video_invalid_url')
     try:
         parsed = urlsplit(raw)
@@ -19,12 +22,14 @@ def video_url(raw):
             raise ValueError('video_invalid_url')
         host = (parsed.hostname or '').lower()
         if host in ('youtube.com', 'www.youtube.com', 'm.youtube.com') and parsed.path == '/watch':
-            values = parse_qs(parsed.query).get('v', [])
+            values = parse_qs(parsed.query,keep_blank_values=True).get('v', [])
             key = values[0] if len(values) == 1 else ''
         elif host == 'youtu.be':
             key = parsed.path.lstrip('/') if parsed.path.count('/') == 1 else ''
         elif host in ('youtube.com', 'www.youtube.com', 'www.youtube-nocookie.com') and parsed.path.startswith('/embed/'):
             key = parsed.path[len('/embed/'):]
+        elif host in ('youtube.com','www.youtube.com','m.youtube.com') and re.fullmatch(r'/(shorts|live)/[A-Za-z0-9_-]{11}/?',parsed.path):
+            key = parsed.path.split('/')[2]
         else:
             key = ''
         if not re.fullmatch(r'[A-Za-z0-9_-]{11}', key):
@@ -49,7 +54,9 @@ def validate_segments(segments):
         raise ValueError('subtitle_segment_limit')
     end = 0
     for row in segments:
-        if not isinstance(row.get('start_ms'), int) or not isinstance(row.get('end_ms'), int):
+        if not isinstance(row,dict):
+            raise ValueError('subtitle_invalid_format')
+        if type(row.get('start_ms')) is not int or type(row.get('end_ms')) is not int:
             raise ValueError('subtitle_invalid_time')
         if row['start_ms'] < end or row['end_ms'] <= row['start_ms'] or row['end_ms'] > MAX_TIMESTAMP_MS:
             raise ValueError('subtitle_invalid_time')
@@ -64,8 +71,14 @@ def parse_subtitles(text):
     if not isinstance(text, str) or len(text.encode('utf-8')) > MAX_SUBTITLE_BYTES:
         raise ValueError('subtitle_too_large')
     text = text.lstrip('\ufeff').replace('\r\n', '\n').replace('\r', '\n').strip()
-    if text.startswith('WEBVTT'):
-        text = re.sub(r'^WEBVTT[^\n]*(?:\n|$)', '', text, count=1).lstrip('\n')
+    if re.match(r'^WEBVTT(?:\s|$)',text):
+        text = re.sub(r'^WEBVTT[^\n]*(?:\n|$)', '', text, count=1)
+        # VTT exports may include Kind/Language/X-TIMESTAMP-MAP header metadata.
+        # Keep legacy files whose first cue follows WEBVTT without a blank line.
+        first, separator, rest=text.partition('\n\n')
+        if first.strip() and '-->' not in first and separator:
+            text=rest
+        text=text.lstrip('\n')
     rows = []
     for block in re.split(r'\n\s*\n', text):
         lines = block.split('\n')

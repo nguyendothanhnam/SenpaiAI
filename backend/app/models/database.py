@@ -339,7 +339,7 @@ class DailyTask(Base):
 class DailyTaskItem(Base):
     __tablename__ = "daily_task_items"
     __table_args__ = (
-        CheckConstraint("item_type IN ('grammar', 'kanji', 'vocab', 'flashcard')", name="ck_daily_task_items_type"),
+        CheckConstraint("item_type IN ('grammar', 'kanji', 'vocab', 'flashcard', 'listening')", name="ck_daily_task_items_type"),
         UniqueConstraint("daily_task_id", "position", name="uq_daily_task_item_position"),
     )
 
@@ -481,6 +481,22 @@ class ChatHistory(Base):
     user = relationship("User", back_populates="chat_history")
 
 
+class MinigameRewardRound(Base):
+    __tablename__ = 'minigame_reward_rounds'
+    id = Column(String(36), primary_key=True)
+    user_id = Column(Integer, ForeignKey('users.id', ondelete='CASCADE'), nullable=False)
+    client_id = Column(String(180), nullable=False)
+    game = Column(String(20), nullable=False)
+    level = Column(String(2), nullable=False)
+    started_at = Column(DateTime(timezone=True), nullable=False)
+    finished_at = Column(DateTime(timezone=True), nullable=True)
+    coins = Column(Integer, nullable=False, default=0, server_default='0')
+    result = Column(JSON, nullable=True)
+    __table_args__ = (UniqueConstraint('user_id', 'client_id', name='uq_minigame_reward_client'),
+                     CheckConstraint('coins >= 0', name='ck_minigame_reward_coins'),
+                     Index('ix_minigame_reward_user_time', 'user_id', 'finished_at'))
+
+
 class MinigameLearningEvent(Base):
     __tablename__ = 'minigame_learning_events'
     id = Column(Integer, primary_key=True)
@@ -496,6 +512,15 @@ class MinigameLearningEvent(Base):
     __table_args__ = (UniqueConstraint('user_id','event_key',name='uq_minigame_learning_event'),
         Index('ix_minigame_learning_user_time','user_id','created_at'),
         Index('ix_minigame_learning_source','user_id','source_type','source_id'))
+
+
+class UserKanjiStudyProgress(Base):
+    __tablename__ = 'user_kanji_study_progress'
+    user_id = Column(Integer, ForeignKey('users.id', ondelete='CASCADE'), primary_key=True)
+    character = Column(String(1), primary_key=True)
+    level = Column(String(2), nullable=False)
+    method = Column(String(12), nullable=False)
+    reviewed_at = Column(DateTime(timezone=True), nullable=False, server_default=func.now())
 
 
 class UserKanjiNote(Base):
@@ -568,6 +593,7 @@ class LearningSession(Base):
     user_id = Column(Integer, ForeignKey("users.id"), nullable=False)
     session_type = Column(String, nullable=False)  # "chat", "grammar", "translation", "quiz"
     topic = Column(String)
+    practice_metadata = Column(JSON, nullable=True)
     difficulty_level = Column(String)  # N5-N1
     duration_minutes = Column(Integer)
     questions_answered = Column(Integer, default=0)
@@ -577,6 +603,29 @@ class LearningSession(Base):
 
     # Relationships
     user = relationship("User", back_populates="learning_sessions")
+
+
+class GrammarTranslationReport(Base):
+    __tablename__='grammar_translation_reports'
+    id=Column(Integer,primary_key=True)
+    user_id=Column(Integer,ForeignKey('users.id',ondelete='CASCADE'),nullable=False,index=True)
+    text=Column(Text,nullable=False)
+    translation=Column(Text,nullable=False)
+    comment=Column(String(1000),nullable=False,default='')
+    created_at=Column(DateTime(timezone=True),server_default=func.now(),nullable=False)
+
+
+class GrammarGeneratedSet(Base):
+    __tablename__ = 'grammar_generated_sets'
+    id = Column(Integer, primary_key=True)
+    user_id = Column(Integer, ForeignKey('users.id', ondelete='CASCADE'), nullable=False, index=True)
+    title = Column(String(120), nullable=False)
+    jlpt_level = Column(String(2), nullable=False)
+    question_ids = Column(JSON, nullable=False, default=list)
+    question_types = Column(JSON, nullable=False, default=list)
+    report = Column(JSON, nullable=False, default=dict)
+    last_session_id = Column(Integer, ForeignKey('learning_sessions.id', ondelete='SET NULL'), nullable=True)
+    created_at = Column(DateTime(timezone=True), server_default=func.now(), nullable=False)
 
 
 class VoiceConversation(Base):
@@ -631,12 +680,22 @@ class ListeningAttempt(Base):
     created_at = Column(DateTime(timezone=True), nullable=False, server_default=func.now())
 
 
+class AuthSession(Base):
+    __tablename__ = 'auth_sessions'
+    id = Column(String(64), primary_key=True)
+    user_id = Column(Integer, ForeignKey('users.id', ondelete='CASCADE'), nullable=False, index=True)
+    refresh_hash = Column(String(64), nullable=False)
+    expires_at = Column(DateTime(timezone=True), nullable=False)
+    revoked = Column(Boolean, nullable=False, default=False, server_default='false')
+
+
 class Document(Base):
     __tablename__ = "documents"
 
     id = Column(Integer, primary_key=True, index=True)
-    # Legacy/shared documents remain unowned; only authenticated creation sets this.
-    user_id = Column(Integer, ForeignKey("users.id", ondelete="SET NULL"), nullable=True, index=True)
+    user_id = Column(Integer, ForeignKey("users.id", ondelete="CASCADE"), nullable=True, index=True)
+    scope = Column(String(12), nullable=False, default=lambda context: "personal" if context.get_current_parameters().get("user_id") is not None else "system", server_default="system", index=True)
+    __table_args__ = (CheckConstraint("(scope = 'system' AND user_id IS NULL) OR (scope = 'personal' AND user_id IS NOT NULL)", name="ck_documents_scope_owner"),)
     title = Column(String, nullable=False)
     content = Column(Text, nullable=False)
     document_type = Column(String, nullable=False)  # "grammar", "vocabulary", "lesson", "example"

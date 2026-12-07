@@ -8,6 +8,17 @@
   "badRequest": "The submitted information is invalid.",
   "server": "The server is having trouble. Please try again later.",
   "details": {
+    "library_unavailable": "The library could not load its data. Please try again later.",
+    "library_url_dns": "The website hostname could not be resolved. Check the address.",
+    "library_url_denied": "This page blocks automated access or requires sign-in or verification. Copy content you have permission to use.",
+    "library_url_not_found": "The page was not found at this address (404).",
+    "library_url_upstream": "The source website returned an error. Try again later.",
+    "library_url_tls": "The HTTPS certificate could not be verified. Certificate validation remains enabled.",
+    "library_url_encoding": "The page uses unsupported encoding or compression. Copy the content or use a text file.",
+    "library_url_no_matches": "No suitable structure was found for the selected type. Choose full content and edit it.",
+    "library_tag_length": "Tags must have at most 40 characters and no control characters.",
+    "library_tag_count": "Each document may have up to 10 tags.",
+    "library_personal_tag_limit": "Your account may have up to 100 distinct tags. Reuse an existing tag.",
     "Incorrect email or password": "Incorrect email or password.",
     "Email already registered": "This email is already registered.",
     "Username already taken": "This username is already taken.",
@@ -55,7 +66,9 @@
     "library_word_invalid": "Could not read the Word file. Save it as DOCX.",
     "library_pdf_invalid": "Could not read the PDF. Check that it opens and is not password protected.",
     "library_pdf_scanned": "The PDF has no text layer. Use a searchable PDF or run OCR first.",
-    "library_file_empty": "The file contains no readable text."
+    "library_file_empty": "The file contains no readable text.",
+    "daily_audio_unavailable": "This audio clip is unavailable. Please reload it.",
+    "daily_audio_not_found": "The audio for this question could not be found."
   },
   "timeout": "The request timed out. Please try again.",
   "rateLimited": "You are making requests too quickly. Please wait and try again."

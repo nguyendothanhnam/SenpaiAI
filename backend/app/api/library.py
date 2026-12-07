@@ -1,4 +1,3 @@
-import logging
 from typing import Literal, Optional
 
 from fastapi import APIRouter, Depends, File, Form, Query, UploadFile, status
@@ -16,18 +15,33 @@ from ..models.schemas import (
     DocumentParseFileResponse,
     DocumentSearchRequest,
     DocumentUpdate,
+    GrammarDocumentSuggestionsRequest,
     LibraryCategoriesResponse,
     LibrarySearchResponse,
     LibraryStatsResponse,
 )
 from ..services.library_service import library_service
+from ..services.document_access import present
 from ..services.library_extract import MAX_FILE_BYTES, error
 from starlette.concurrency import run_in_threadpool
 from ..services.library_localization import localize_document
 
 router = APIRouter(prefix="/library", tags=["library"])
 api_router = APIRouter(prefix="/api/library", tags=["library"])
-logger = logging.getLogger(__name__)
+
+
+@router.post('/grammar-suggestions', response_model=DocumentListResponse)
+@api_router.post('/grammar-suggestions', response_model=DocumentListResponse)
+async def grammar_document_suggestions(
+    request: GrammarDocumentSuggestionsRequest,
+    current_user: User = Depends(get_current_active_user), db: Session = Depends(get_db),
+    language: Optional[Literal['vi', 'en']] = None,
+):
+    from ..services.library_query import grammar_suggestions
+    rows, total = grammar_suggestions(library_service, db, request.query, request.patterns,
+        current_user.id, request.limit, request.offset, language)
+    return DocumentListResponse(items=[localize_document(present(row, current_user.id), language) for row in rows],
+        total=total, limit=request.limit, offset=request.offset)
 
 
 def _current_user_dependency(current_user: User = Depends(get_current_active_user)) -> User:
@@ -54,7 +68,7 @@ async def fetch_document_url(
 ):
     """Fetch a URL and return readable text for the Add Document form."""
     del current_user
-    return await run_in_threadpool(library_service.fetch_url_content, payload.url)
+    return await run_in_threadpool(library_service.fetch_url_content, payload.url, payload.document_type, payload.extraction_mode)
 
 
 @router.post("/parse-file", response_model=DocumentParseFileResponse)
@@ -100,7 +114,7 @@ async def upload_document_file(
         tags=tag_list,
         source_url=file.filename,
     )
-    return library_service.create_document(db, payload, user_id=current_user.id)
+    return present(library_service.create_document(db, payload, user_id=current_user.id), current_user.id)
 
 
 @router.get("/documents", response_model=DocumentListResponse)
@@ -109,28 +123,26 @@ async def get_documents(
     document_type: Optional[str] = None,
     jlpt_level: Optional[str] = None,
     tag: Optional[str] = None,
-    sort: str = "newest",
-    limit: int = 24,
-    offset: int = 0,
+    sort: Literal["newest", "oldest", "alphabetical", "alphabetical_desc", "relevance"] = "newest",
+    scope: Literal["all", "mine", "system"] = "all",
+    limit: int = Query(24, ge=1, le=100),
+    offset: int = Query(0, ge=0),
     language: Optional[Literal['vi', 'en']] = None,
     current_user: User = Depends(_current_user_dependency),
     db: Session = Depends(get_db),
 ):
     """List PostgreSQL documents with filters, sorting, and pagination."""
-    try:
-        documents, total = library_service.list_documents(
-            db,
-            document_type=document_type,
-            jlpt_level=jlpt_level,
-            tag=tag,
-            sort=sort,
-            limit=limit,
-            offset=offset,
-        )
-    except Exception as exc:
-        logger.exception("[Library] failed to load documents: %s", exc)
-        documents, total = [], 0
-    items = [localize_document(DocumentSchema.model_validate(document), language) for document in documents]
+    documents, total = library_service.list_documents(
+        db,
+        document_type=document_type,
+        jlpt_level=jlpt_level,
+        tag=tag,
+        sort=sort,
+        limit=limit,
+        offset=offset,
+        user_id=current_user.id, scope=scope, language=language,
+    )
+    items = [localize_document(present(document, current_user.id), language) for document in documents]
     return DocumentListResponse(items=items, total=total, limit=limit, offset=offset)
 
 
@@ -143,7 +155,7 @@ async def get_document(
     language: Optional[Literal['vi', 'en']] = None,
 ):
     """Get one document from PostgreSQL."""
-    document = DocumentSchema.model_validate(library_service.get_document(db, document_id))
+    document = present(library_service.get_document(db, document_id, user_id=current_user.id), current_user.id)
     return localize_document(document, language)
 
 
@@ -155,7 +167,7 @@ async def create_document(
     db: Session = Depends(get_db),
 ):
     """Create a document, then chunk and index it in ChromaDB."""
-    return library_service.create_document(db, payload, user_id=current_user.id)
+    return present(library_service.create_document(db, payload, user_id=current_user.id), current_user.id)
 
 
 @router.put("/documents/{document_id}", response_model=DocumentSchema)
@@ -167,7 +179,7 @@ async def update_document(
     db: Session = Depends(get_db),
 ):
     """Update PostgreSQL document data and refresh ChromaDB chunks."""
-    return library_service.update_document(db, document_id, payload)
+    return present(library_service.update_document(db, document_id, payload, user_id=current_user.id), current_user.id)
 
 
 @router.delete("/documents/{document_id}", status_code=status.HTTP_204_NO_CONTENT)
@@ -178,7 +190,7 @@ async def delete_document(
     db: Session = Depends(get_db),
 ):
     """Delete a document and all ChromaDB chunks."""
-    library_service.delete_document(db, document_id)
+    library_service.delete_document(db, document_id, user_id=current_user.id)
     return None
 
 
@@ -191,7 +203,7 @@ async def search_documents(
     language: Optional[Literal['vi', 'en']] = None,
 ):
     """Semantic document search backed by ChromaDB, with keyword fallback."""
-    results = library_service.search_documents(
+    results, total, fallback = library_service.search_documents(
         db,
         query=request.query,
         document_type=request.document_type,
@@ -199,29 +211,28 @@ async def search_documents(
         limit=request.limit,
         offset=request.offset,
         language=language,
+        user_id=current_user.id, scope=request.scope, tag=request.tag, mode=request.mode, sort=request.sort, include_total=True,
     )
-    return LibrarySearchResponse(results=[localize_document(document, language) for document in results])
+    return LibrarySearchResponse(results=[localize_document(document, language) for document in results], total=total, fallback_used=fallback)
 
 
 @router.get("/categories", response_model=LibraryCategoriesResponse)
 @api_router.get("/categories", response_model=LibraryCategoriesResponse)
 async def get_document_categories(
+    scope: Literal["all", "mine", "system"] = "all",
     current_user: User = Depends(_current_user_dependency),
     db: Session = Depends(get_db),
 ):
     """Return dynamic document type and JLPT filter values."""
-    return library_service.categories(db)
+    return library_service.categories(db, user_id=current_user.id, scope=scope)
 
 
 @router.get("/stats", response_model=LibraryStatsResponse)
 @api_router.get("/stats", response_model=LibraryStatsResponse)
 async def get_library_stats(
+    scope: Literal["all", "mine", "system"] = "all",
     current_user: User = Depends(_current_user_dependency),
     db: Session = Depends(get_db),
 ):
     """Return dashboard stats from PostgreSQL and ChromaDB."""
-    try:
-        return library_service.stats(db)
-    except Exception as exc:
-        logger.exception("[Library] failed to load stats: %s", exc)
-        return library_service.empty_stats()
+    return library_service.stats(db, user_id=current_user.id, scope=scope)

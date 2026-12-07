@@ -1,8 +1,8 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { useMutation, useQuery, useQueryClient } from 'react-query'
 import toast from 'react-hot-toast'
-import { ArrowLeft, ArrowRight, CalendarDays, HelpCircle, Clock3, Flame, Loader2, RotateCw, Sparkles, Trophy } from 'lucide-react'
+import { ArrowLeft, ArrowRight, CalendarDays, HelpCircle, Flame, Loader2, RotateCw, Trophy } from 'lucide-react'
 import { dailyAPI, DailyAnswerResult, DailyCompletionResult, DailyHistoryEntry, DailyTask, rewardsAPI } from '../services/api'
 import { rewardsMeKey, useRewardsMe } from '../services/rewards'
 import { useAuth } from '../services/auth'
@@ -10,9 +10,10 @@ import DailyQuestion from '../components/daily/DailyQuestion'
 import { getErrorMessage } from '../utils/getErrorMessage'
 import { useTranslation } from 'react-i18next'
 import i18n from '../i18n'
-import ExerciseSelectionNotice from '../components/ExerciseSelectionNotice'
+import PracticeReport from '../components/grammar/PracticeReport'
+import DailyReview from '../components/daily/DailyReview'
 
-type Screen = 'overview' | 'doing' | 'complete'
+type Screen = 'overview' | 'doing' | 'complete' | 'review'
 const todayKey = (userId?: number) => ['daily', 'today', userId]
 const historyKey = (userId?: number, days = 30) => ['daily', 'history', userId, days]
 const panel = 'theme-card rounded-3xl p-5 shadow-[var(--shadow-card)] sm:p-7'
@@ -49,7 +50,6 @@ function useServerMidnightCountdown(serverDate?: string, serverNowMs?: number, f
   // The date itself always comes from the API; this only renders a countdown in the configured default app timezone.
   const currentServerTime = serverNowMs && fetchedAtMs ? serverNowMs + (now - fetchedAtMs) : now
   const nextDay = fromISO(serverDate)
-  nextDay.setUTCDate(nextDay.getUTCDate() + 1)
   // The default application timezone is UTC+07:00, so its next midnight is 17:00 UTC.
   const nextMidnight = new Date(`${isoDate(nextDay)}T17:00:00.000Z`).getTime()
   const remaining = Math.max(0, nextMidnight - currentServerTime)
@@ -61,12 +61,13 @@ function useServerMidnightCountdown(serverDate?: string, serverNowMs?: number, f
 
 export default function DailyChallenge() {
   const { t } = useTranslation('common')
-  const { t: tDailyStatus } = useTranslation('dailyStatus')
+  const failedSelection=(error: any)=>error?.response?.data?.detail?.selection_report
   const { user } = useAuth()
   const queryClient = useQueryClient()
   const uid = user?.id
   const { data: rewards } = useRewardsMe(uid)
   const [screen, setScreen] = useState<Screen>('overview')
+  const [reviewIndex, setReviewIndex] = useState(0)
   const [feedback, setFeedback] = useState<{ itemId: number; result: DailyAnswerResult } | null>(null)
   const { data: task, isLoading, isError, error, refetch, isFetching } = useQuery<DailyTaskView>(todayKey(uid), async () => {
     const response = await dailyAPI.getToday()
@@ -81,7 +82,6 @@ export default function DailyChallenge() {
   const unanswered = task?.items?.find((item) => !item.answered)
   const feedbackItem = feedback ? task?.items.find((item) => item.id === feedback.itemId) : undefined
   const activeItem = feedbackItem || unanswered
-  const hasMixedLevels = Boolean(task?.items?.some((item) => item.payload?.level && item.payload.level !== user?.current_jlpt_level))
   const activeFeedback = feedback && activeItem?.id === feedback.itemId ? feedback.result : undefined
   const countdown = useServerMidnightCountdown(task?.date, task?._server_now_ms, task?._fetched_at_ms)
   const historyByDate = useMemo(() => new Map(history.map((entry) => [entry.date, entry])), [history])
@@ -126,6 +126,18 @@ export default function DailyChallenge() {
     if (completed) setScreen('complete')
   }, [completed])
 
+  const previousTask = useRef<number>()
+  const taskId = task?.task_id, taskStatus = task?.status, resetCompletion = completeMutation.reset
+  useEffect(() => {
+    if (!taskId || previousTask.current === taskId) return
+    const changed = previousTask.current !== undefined
+    previousTask.current = taskId
+    if (changed) {
+      setScreen(taskStatus === 'completed' ? 'complete' : 'overview')
+      setFeedback(null); setReviewIndex(0); resetCompletion()
+    }
+  }, [taskId, taskStatus, resetCompletion])
+
   useEffect(() => {
     if (!completed || countdown !== '00:00:00') return
     void refetch()
@@ -139,27 +151,34 @@ export default function DailyChallenge() {
   const completedReward = task?.reward
   const completion = completeMutation.data
   const breakdown = completion?.breakdown || completedReward?.breakdown
-  const pointsAwarded = completion?.points_awarded ?? completedReward?.points_awarded ?? 0
+  const pointsAwarded = completion?.points_awarded ?? completedReward?.points_awarded
 
   if (isLoading && !task) return <div className={`${panel} flex min-h-64 items-center justify-center`}><Loader2 className="h-7 w-7 animate-spin text-[color:var(--primary)]" /><span className="ml-3 text-[color:var(--text-muted)]">{t('daily.loading')}</span></div>
 
   if (isError && !task) {
     const code = (error as any)?.response?.data?.detail?.code
-    return <section className={`${panel} mx-auto max-w-3xl text-center`}><HelpCircle className="mx-auto h-10 w-10 text-[color:var(--primary)]" /><h1 className="mt-3 text-2xl font-bold text-[color:var(--text)]">{code === 'not_enough_content' ? t('daily.notEnoughContent') : t('daily.loadError')}</h1><p className="mt-2 text-[color:var(--text-muted)]">{messageFor(error)}</p><button onClick={() => void refetch()} className={`${actionButton} mt-5`}><RotateCw className="h-4 w-4" />{t('shared.retry')}</button></section>
+    return <section className={`${panel} mx-auto max-w-3xl text-center`}><HelpCircle className="mx-auto h-10 w-10 text-[color:var(--primary)]" /><h1 className="mt-3 text-2xl font-bold text-[color:var(--text)]">{code === 'not_enough_content' ? t('daily.notEnoughContent') : t('daily.loadError')}</h1><p className="mt-2 text-[color:var(--text-muted)]">{messageFor(error)}</p><PracticeReport selection={failedSelection(error)}/><button onClick={() => void refetch()} className={`${actionButton} mt-5`}><RotateCw className="h-4 w-4" />{t('shared.retry')}</button></section>
   }
   if (!task) return null
 
+  const reviewItems = task.items.filter(item => item.answered)
+  const reviewed = reviewItems[Math.min(reviewIndex, reviewItems.length-1)]
+  if (screen === 'review' && reviewed) return <div className="mx-auto max-w-3xl space-y-5">
+    <button type="button" onClick={() => setScreen('complete')} className="inline-flex min-h-11 items-center gap-2 font-semibold text-[color:var(--primary)]"><ArrowLeft size={16}/>{t('dailyReview.backSummary')}</button>
+    <p className="text-sm text-[color:var(--text-muted)]">{t('dailyReview.readOnly')}</p>
+    <DailyReview key={reviewed.id} item={reviewed} index={reviewIndex} total={reviewItems.length} onPrevious={() => setReviewIndex(index => Math.max(0,index-1))} onNext={() => setReviewIndex(index => Math.min(reviewItems.length-1,index+1))} onClose={() => setScreen('complete')}/>
+  </div>
+
   if (screen === 'doing' && activeItem) return <div className="space-y-5">
-    <ExerciseSelectionNotice selections={task?.items.map(item => item.payload?.selection) || []} />
-    {hasMixedLevels && !task?.items.some(item => item.payload?.selection?.fallback) && <p className={`${panel} mx-auto max-w-3xl !py-3 text-sm text-[color:var(--text-muted)]`}>{tDailyStatus('mixedLevels', { level: user?.current_jlpt_level })}</p>}
+    <PracticeReport selection={task?.selection_report || failedSelection(error)}/>
     <button type="button" onClick={() => setScreen('overview')} className="inline-flex items-center gap-2 text-sm font-semibold text-[color:var(--text-muted)] hover:text-[color:var(--primary)]"><ArrowLeft className="h-4 w-4" />{t('daily.overview')}</button>
     <div className={`${panel} mx-auto max-w-3xl !p-4 sm:!p-6`}>
       <div className="mb-2 flex justify-between text-sm font-semibold text-[color:var(--text-muted)]"><span>{t('daily.progress')}</span><span>{progress}/{task.progress.total_items}</span></div>
       <div className="h-2 overflow-hidden rounded-full bg-[color:var(--accent)]"><div className="h-full rounded-full bg-[color:var(--primary)] transition-all" style={{ width: `${Math.min(100, progress / task.progress.total_items * 100)}%` }} /></div>
     </div>
-    <DailyQuestion item={activeItem} index={currentIndex} total={task.items.length} busy={answerMutation.isLoading} result={activeFeedback} onAnswer={(answer, time) => answerMutation.mutate({ itemId: activeItem.id, answer, time })} onNext={() => {
+    <DailyQuestion key={`${task.task_id}:${activeItem.id}`} item={activeItem} index={currentIndex} total={task.items.length} busy={answerMutation.isLoading} result={activeFeedback} onAnswer={(answer, time) => answerMutation.mutate({ itemId: activeItem.id, answer, time })} onNext={() => {
       setFeedback(null)
-      if (task.progress.answered_items + (activeFeedback ? 1 : 0) >= task.progress.total_items || activeFeedback?.all_answered) {
+      if (task.progress.all_answered || activeFeedback?.all_answered) {
         setScreen('complete')
         completeMutation.mutate()
       }
@@ -168,29 +187,31 @@ export default function DailyChallenge() {
     {task.progress.all_answered && !activeItem && <div className="text-center"><button className={actionButton} onClick={() => setScreen('complete')}>{t('daily.viewSummary')}<ArrowRight className="h-4 w-4" /></button></div>}
   </div>
 
-  if (screen === 'complete' || completed) return <div className="mx-auto max-w-3xl space-y-5">
+  if (screen === 'complete' || completed && screen !== 'review') return <div className="mx-auto max-w-3xl space-y-5">
     <section className={`${panel} overflow-hidden text-center`}>
       <div className="mx-auto grid h-16 w-16 place-items-center rounded-3xl bg-[color:var(--accent)]"><Trophy className="h-8 w-8 text-[color:var(--primary)]" /></div>
       <p className="mt-4 text-sm font-bold uppercase tracking-wider text-[color:var(--primary)]">{completed ? t('daily.alreadyCompleted') : t('daily.completed')}</p>
-      <h1 className="mt-2 text-3xl font-extrabold text-[color:var(--text)]">{t('daily.pointsAwarded', { count: pointsAwarded })}</h1>
+      <h1 className="mt-2 text-3xl font-extrabold text-[color:var(--text)]">{pointsAwarded === undefined ? t('daily.updating') : t('daily.pointsAwarded', { count: pointsAwarded })}</h1>
       <p className="mt-2 text-[color:var(--text-muted)]">{t('daily.streakLabel')}: <strong className="text-[color:var(--text)]">{t('daily.days', { count: completion?.streak ?? completedReward?.streak ?? 0 })}</strong></p>
       {breakdown && <div className="mt-6 grid gap-3 text-left sm:grid-cols-2">
         {[[t('daily.basePoints'), breakdown.base_points], [t('daily.correctPoints'), breakdown.correct_points], [t('daily.perfectBonus'), breakdown.perfect_bonus], [t('daily.streakBonus'), breakdown.streak_bonus + breakdown.streak_milestone_bonus]].map(([label, value]) => <div key={label} className="flex items-center justify-between rounded-2xl border border-[color:var(--border)] bg-[color:var(--bg-elevated)] p-4"><span className="text-sm text-[color:var(--text-muted)]">{label}</span><strong className="text-[color:var(--text)]">+{value}</strong></div>)}
       </div>}
       <div className="mt-6 rounded-2xl bg-[color:var(--accent)] p-4 text-sm text-[color:var(--text-muted)]"><span className="font-semibold text-[color:var(--text)]">{t('daily.balance')}: {completeMutation.isLoading ? t('daily.updating') : completion?.balance ?? rewards?.points_balance ?? '—'} {t('daily.pointsUnit')}</span><p className="mt-1">{t('daily.nextTaskIn')} <span className="font-mono font-bold text-[color:var(--primary)]">{countdown}</span> ({t('daily.midnightHint')}).</p></div>
       {completeMutation.isLoading && <p className="mt-3 inline-flex items-center gap-2 text-sm text-[color:var(--text-muted)]"><Loader2 className="h-4 w-4 animate-spin" />{t('daily.finalizing')}</p>}
-      {completeMutation.isError && !completed && <button type="button" onClick={() => completeMutation.mutate()} className="mt-3 inline-flex items-center gap-2 text-sm font-bold text-[color:var(--primary)]"><RotateCw className="h-4 w-4" />{t('daily.retryComplete')}</button>}
-      <Link to="/shop" className={`${actionButton} mt-5`}><Sparkles className="h-4 w-4" />{t('daily.openShop')}</Link>
+      <div className="mt-5 flex flex-wrap items-center justify-center gap-3 sm:gap-4" data-daily-summary-actions>
+        {completed && reviewItems.length > 0 && <button type="button" onClick={() => { setReviewIndex(0); setScreen('review') }} className="inline-flex min-h-12 items-center justify-center rounded-xl border border-[color:var(--border)] bg-[color:var(--bg-elevated)] px-5 font-bold text-[color:var(--text)]">{t('dailyReview.open')}</button>}
+        {completeMutation.isError && !completed && <button type="button" onClick={() => completeMutation.mutate()} className="inline-flex min-h-12 items-center justify-center gap-2 rounded-xl border border-[color:var(--border)] px-5 font-bold text-[color:var(--primary)]"><RotateCw className="h-4 w-4" />{t('daily.retryComplete')}</button>}
+        <Link to="/shop" className={actionButton}>{t('daily.openShop')}</Link>
+      </div>
     </section>
   </div>
 
   return <div className="space-y-6">
     <header className="flex flex-wrap items-start justify-between gap-4">
-      <div><p className="text-sm font-semibold text-[color:var(--primary)]">{t('daily.practiceEveryDay')}</p><h1 className="mt-1 text-3xl font-extrabold text-[color:var(--text)]">{t('daily.title')}</h1><p className="mt-2 flex items-center gap-2 text-[color:var(--text-muted)]"><CalendarDays className="h-4 w-4" />{formatDate(task.date, { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })} · {t('daily.serverDate')}</p></div>
+      <div><p className="text-sm font-semibold text-[color:var(--primary)]">{t('daily.practiceEveryDay')}</p><h1 className="mt-1 text-3xl font-extrabold text-[color:var(--text)]">{t('daily.title')}</h1><p className="mt-2 flex items-center gap-2 text-[color:var(--text-muted)]"><CalendarDays className="h-4 w-4" />{formatDate(task.date, { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })}</p></div>
       <div className="inline-flex items-center gap-2 rounded-2xl bg-[color:var(--accent)] px-4 py-3 font-bold text-[color:var(--primary)]"><Flame className="h-5 w-5" />{t('daily.streak', { count: task.reward?.streak ?? rewards?.current_streak ?? 0 })}</div>
     </header>
-    <ExerciseSelectionNotice selections={task?.items.map(item => item.payload?.selection) || []} />
-    {hasMixedLevels && !task?.items.some(item => item.payload?.selection?.fallback) && <p className={`${panel} !py-3 text-sm text-[color:var(--text-muted)]`}>{tDailyStatus('mixedLevels', { level: user?.current_jlpt_level })}</p>}
+    <PracticeReport selection={task?.selection_report || failedSelection(error)}/>
     <section className={`${panel} grid gap-6 md:grid-cols-[1fr_auto] md:items-center`}>
       <div><div className="mb-2 flex justify-between"><h2 className="font-bold text-[color:var(--text)]">{t('daily.todayProgress')}</h2><span className="font-bold text-[color:var(--primary)]">{progress}/{task.progress.total_items}</span></div><div className="grid grid-cols-10 gap-1.5" aria-label={t('daily.answeredProgress', { progress, total: task.progress.total_items })}>
         {task.items.map((item) => <span key={item.id} className={`h-2.5 rounded-full ${item.answered ? 'bg-[color:var(--primary)]' : 'bg-[color:var(--accent)]'}`} />)}
@@ -213,6 +234,5 @@ export default function DailyChallenge() {
         </div>
       })}</div>
     </section>
-    <p className="flex items-center gap-2 text-sm text-[color:var(--text-muted)]"><Clock3 className="h-4 w-4" />{t('daily.serverTaskNote')} {isFetching ? t('daily.syncing') : ''}</p>
   </div>
 }

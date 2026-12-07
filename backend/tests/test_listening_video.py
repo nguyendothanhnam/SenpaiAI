@@ -24,6 +24,27 @@ def test_official_urls(value):
     assert video_url(value)['url'] == 'https://www.youtube.com/watch?v=abcdefghijk'
 
 
+@pytest.mark.parametrize('value',[
+    'https://youtube.com/shorts/abcdefghijk?feature=share',
+    'https://m.youtube.com/shorts/abcdefghijk/',
+    'https://www.youtube.com/live/abcdefghijk?si=shared',
+    ' https://youtu.be/abcdefghijk?si=shared ',
+])
+def test_shared_short_and_live_urls_are_normalized(value):
+    assert video_url(value)=={'provider':'youtube','video_id':'abcdefghijk','url':'https://www.youtube.com/watch?v=abcdefghijk'}
+
+
+@pytest.mark.parametrize('value',[
+    'https://youtube.com/shorts/abcdefghijk/extra','https://youtube.com/live/abcdefghijk.evil',
+    'https://www.youtube.com/playlist?list=abcdefghijk','https://youtube.com/watch?v=abcdefghijk&v=',
+    'https://youtube.\ncom/watch?v=abcdefghijk','https://youtu.be/abcdefghijk/extra',
+    'https://youtube-nocookie.com.evil.test/embed/abcdefghijk',
+    'https:youtube.com/watch?v=abcdefghijk','https:\\youtube.com\\watch?v=abcdefghijk',
+])
+def test_extended_url_support_keeps_strict_host_path_and_single_id(value):
+    with pytest.raises(ValueError,match='video_invalid_url'):video_url(value)
+
+
 @pytest.mark.parametrize('value', ['http://youtube.com/watch?v=abcdefghijk','https://youtube.com.evil.test/watch?v=abcdefghijk','https://youtube.com@127.0.0.1/watch?v=abcdefghijk','https://127.0.0.1/watch?v=abcdefghijk','https://youtu.be/abc','https://youtube.com:444/watch?v=abcdefghijk','https://youtube.com/watch?v=abcdefghijk&v=abcdefghijk'])
 def test_reject_untrusted_urls(value):
     with pytest.raises(ValueError): video_url(value)
@@ -33,6 +54,22 @@ def test_srt_vtt_and_japanese():
     assert parse_subtitles(SRT) == parse_subtitles(VTT)
     assert parse_subtitles(SRT)[0] == {'start_ms':1000,'end_ms':3000,'ja':'日本語です。','vi':''}
     assert parse_subtitles('\ufeff'+SRT)[1]['end_ms'] == 5500
+
+
+def test_vtt_metadata_identifiers_settings_comments_and_escaped_text():
+    source='WEBVTT\nKind: captions\nLanguage: ja\n\nNOTE user supplied\ncomment\n\ncue-1\n00:01.000 --> 00:03.000 align:start\n<c.ja>日本語</c> &amp; Tiếng Việt\n\nSTYLE\n::cue { color: red; }'
+    assert parse_subtitles(source)==[{'start_ms':1000,'end_ms':3000,'ja':'日本語 & Tiếng Việt','vi':''}]
+    assert parse_subtitles('WEBVTT\n00:01.000 --> 00:03.000\n日本語')[0]['start_ms']==1000
+
+
+@pytest.mark.parametrize('source,code',[
+    ('x'*1048577,'subtitle_too_large'),
+    ('1\n00:61:00,000 --> 00:61:01,000\n日本語','subtitle_invalid_time'),
+    ('1\n00:00:01,000 --> 00:00:02,000\n'+'語'*1001,'subtitle_invalid_text'),
+    ('\n\n'.join(f'{i}\n00:00:01,000 --> 00:00:02,000\n日' for i in range(51)),'subtitle_segment_limit'),
+],ids=['oversize','invalid-minute','long-cue','too-many-cues'])
+def test_subtitle_limits_return_specific_reason(source,code):
+    with pytest.raises(ValueError,match=code):parse_subtitles(source)
 
 
 @pytest.mark.parametrize('value', ['no timestamps','1\n00:00:02,000 --> 00:00:01,000\n日本', '1\n00:00:01,000 --> 00:00:03,000\n日\n\n2\n00:00:02,000 --> 00:00:04,000\n月'])
@@ -101,6 +138,37 @@ def test_create_video_lesson_with_url_only(ctx):
     lesson = client.get(f"/listening/lessons/{created.json()['id']}").json()
     assert lesson['video_id'] == 'abcdefghijk'
     assert lesson['segments'] == []
+
+
+def test_ai_subtitles_are_optional_marked_and_owned_without_ai_or_media_calls(ctx,monkeypatch):
+    from app.api import listening
+    def forbidden(*args,**kwargs):raise AssertionError('video imports must not fetch or generate media/subtitles')
+    monkeypatch.setattr(listening,'synthesize_segments',forbidden)
+    monkeypatch.setattr(listening,'generate_listening_draft',forbidden)
+    monkeypatch.setattr(listening,'furigana_tokens',lambda text:[])
+    client,db,current=ctx
+    rows=parse_subtitles(SRT)
+    created=client.post('/listening/video/lessons',json={'url':'https://youtube.com/shorts/abcdefghijk','title':'AI captions','topic':'practice','jlpt_level':'N5','segments':rows,'subtitle_source':'ai'})
+    assert created.status_code==201,created.text
+    key=created.json()['id'];lesson=client.get(f'/listening/lessons/{key}').json()
+    assert lesson['subtitles_unreviewed'] and all(row['subtitle_source']=='ai' for row in lesson['segments'])
+    assert client.get('/listening/lessons').json()['items'][0]['subtitles_unreviewed']
+    assert db.get(ListeningLesson,key).audio_path is None
+    assert client.get(f'/listening/lessons/{key}/audio').status_code==404
+    current[0]=1
+    assert client.get(f'/listening/lessons/{key}').status_code==404
+    assert client.get('/listening/lessons').json()['items']==[]
+
+
+def test_user_subtitles_default_to_no_ai_warning_and_bad_source_is_rejected(ctx,monkeypatch):
+    from app.api import listening
+    monkeypatch.setattr(listening,'furigana_tokens',lambda text:[])
+    client,db,current=ctx
+    body={'url':'https://youtu.be/abcdefghijk','title':'User captions','topic':'practice','jlpt_level':'N5','segments':parse_subtitles(SRT)}
+    created=client.post('/listening/video/lessons',json=body)
+    assert created.status_code==201
+    assert not client.get(f"/listening/lessons/{created.json()['id']}").json()['subtitles_unreviewed']
+    assert client.post('/listening/video/lessons',json={**body,'subtitle_source':'unknown'}).status_code==422
 
 
 def test_migration_idempotent_and_safe_downgrade():

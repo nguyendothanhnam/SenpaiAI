@@ -17,6 +17,17 @@ def encoded(image):
 
 
 class KanjiPreprocessingTest(unittest.TestCase):
+    def test_uniform_backgrounds_have_no_character_and_never_reach_cnn(self):
+        with tempfile.TemporaryDirectory() as directory:
+            model = KanjiRecognizer(Path(directory) / "missing.pt", Path(directory) / "missing.json")
+        model.model = Mock()
+        model.index_to_label = {0: "日"}
+        for color in (0, 24, 128, 244, 255):
+            with self.subTest(color=color):
+                self.assertEqual(model.predict(encoded(Image.new("L", (256, 256), color)), augment=True), [])
+                self.assertEqual(model.last_error, "empty_canvas")
+        model.model.assert_not_called()
+
     def test_blank_input_always_returns_zero_tensor_not_pillow_image(self):
         tensor = preprocess_image_data(encoded(Image.new("L", (256, 256), 255)))
         self.assertIsInstance(tensor, torch.Tensor)

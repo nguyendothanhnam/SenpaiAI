@@ -1,0 +1,24 @@
+<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Kanji study progress review</title></head><body><div id="root"></div><script type="module">
+import React from'react';import{createRoot}from'react-dom/client';import{MemoryRouter,Routes,Route,useNavigate}from'react-router-dom';import{QueryClient,QueryClientProvider}from'react-query';import'/src/index.css';import i18n from'/src/i18n/index.ts';import{api}from'/src/services/api.ts';import{AuthProvider}from'/src/services/auth.tsx';import{themes}from'/src/themes/themes.ts';import Kanji from'/src/pages/Kanji.jsx';import{AnswerExplanation}from'/src/components/questions/AnswerExplanation.tsx';
+const rows=await fetch('./kanji-study-data.json').then(r=>r.json());window.entries=rows;await i18n.changeLanguage('vi');window.tr=(key,options)=>i18n.t(key,{ns:'common',...options});window.language=value=>i18n.changeLanguage(value);window.calls=[];window.failSave=false;
+window.theme=(mode='light')=>{document.documentElement.classList.toggle('dark',mode==='dark');for(const[key,value]of Object.entries(themes.classic.palettes[mode]))document.documentElement.style.setProperty('--'+key.replace(/[A-Z]/g,c=>'-'+c.toLowerCase()),value);document.body.style.background='var(--bg)';document.body.style.color='var(--text)'};window.theme();
+let account=99961;localStorage.setItem('access_token','kanji-study-fixture-only');const storageKey='kanji-study-fixture-db';window.resetProgress=()=>localStorage.setItem(storageKey,'{}');
+api.defaults.adapter=async config=>{const body=typeof config.data==='string'?JSON.parse(config.data):config.data||{};window.calls.push({url:config.url,method:config.method,body,account});let data={};
+ if(config.url==='/auth/me')data={id:account,current_jlpt_level:'N3',ui_language:'vi'};
+ else if(config.url==='/kanji/list'){const items=rows.filter(row=>row.jlpt===config.params.jlpt);data={items,total:items.length}};
+ if(config.url==='/kanji-study/progress'){const db=JSON.parse(localStorage.getItem(storageKey)||'{}');const items=Object.values(db[account]||{});data={items,total:items.length}}
+ else if(config.url.startsWith('/kanji-study/progress/')){if(window.failSave)throw Error('Simulated save failure');const character=decodeURIComponent(config.url.split('/').at(-1)),db=JSON.parse(localStorage.getItem(storageKey)||'{}');db[account]||={};db[account][character]||={character,method:body.method,level:rows.find(row=>row.kanji===character).jlpt,reviewed_at:'2026-12-06T00:00:00Z'};data=db[account][character];localStorage.setItem(storageKey,JSON.stringify(db))}
+ else if(config.url.startsWith('/kanji/')&&!['/kanji/list','/kanji/levels'].includes(config.url)){const row=rows.find(row=>row.kanji===decodeURIComponent(config.url.split('/').at(-1)));if(!row)throw Error('Kanji not found');data=row}
+ return{data,status:200,statusText:'OK',headers:{},config}};
+let client=new QueryClient({defaultOptions:{queries:{retry:false},mutations:{retry:false}}});function Nav(){window.go=useNavigate();return null}
+function Daily(){return React.createElement('div',null,['倒','葉','日'].map(character=>React.createElement('article',{key:character,'data-character':character},React.createElement(AnswerExplanation,{incorrect:true,details:{kanji:{character},link:'/kanji?mode=study&search='+encodeURIComponent(character)+'&level='+rows.find(row=>row.kanji===character).jlpt}}))))}
+const root=createRoot(document.getElementById('root'));
+window.mount=(who=99961,path='/kanji?mode=study&level=N3')=>{
+ account=who;client.clear();
+ const routes=React.createElement(Routes,null,React.createElement(Route,{path:'/kanji',element:React.createElement(Kanji)}),React.createElement(Route,{path:'/daily',element:React.createElement(Daily)}));
+ const main=React.createElement('main',{className:'max-w-6xl mx-auto p-3'},routes);
+ const router=React.createElement(MemoryRouter,{key:who,initialEntries:[path]},React.createElement(Nav),main);
+ root.render(React.createElement(QueryClientProvider,{client},React.createElement(AuthProvider,{key:who},router)));
+};window.mount();
+document.addEventListener('click',event=>{const a=event.target.closest?.('a');if(a?.getAttribute('href')?.startsWith('/kanji?')){event.preventDefault();window.go(a.getAttribute('href'))}});window.fixtureReady=true;
+</script></body></html>

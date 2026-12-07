@@ -35,8 +35,12 @@ export function KanjiWritingScreen() {
       // Yield once so the processing state paints before the small CPU-only PNG export.
       await new Promise<void>(resolve => requestAnimationFrame(() => resolve()))
       if (request.signal.aborted) return
-      const response = await writingAPI.recognize(recognitionPayload(strokes, target, detail.data?.jlpt), request.signal)
-      if (!request.signal.aborted) { setResult(response); if (!response.success) setError(response.message || t('writing.noResult')) }
+      const response = await writingAPI.recognize({...recognitionPayload(strokes, target, detail.data?.jlpt), ...(!target ? { cnn_only: true } : {})}, request.signal)
+      if (!target && (response.score_kind !== 'cnn_score' || response.engine !== 'kanji-cnn-v1')) {
+        if (!request.signal.aborted) setError(t('kanjiCnn.unavailable', { ns: 'common' }))
+        return
+      }
+      if (!request.signal.aborted) { setResult(response); if (!response.success) setError(t('writing.noResult')) }
     } catch (e) { if (!request.signal.aborted) setError(getErrorMessage(e, i18n)) }
     finally { if (pending.current === request) { pending.current = null; setBusy(false) } }
   }
@@ -48,6 +52,7 @@ export function KanjiWritingScreen() {
   }
   return <Screen scrollEnabled={!drawing}>
     <Title>{t(target ? 'writing.practice' : 'writing.recognize')}</Title>
+    {!target&&<><Muted>{t('kanjiCnn.steps',{ns:'common'})}</Muted><Muted>{t('kanjiCnn.hint',{ns:'common'})}</Muted></>}
     <Muted>{t('writing.scope', { levels: model.data?.supported_jlpt.join(', ') || t('writing.none'), count: model.data?.classes_count || 0 })}</Muted>
     {model.data?.available && (model.data.dictionary_classes || 0) > model.data.classes_count && <ErrorNotice message={t('coverageGap', { ns: 'kanjiStatus', count: model.data.classes_count, total: model.data.dictionary_classes })} />}
     {model.isLoading && <Muted>{t('loading')}</Muted>}
@@ -62,14 +67,14 @@ export function KanjiWritingScreen() {
       <KanjiDrawingCanvas strokes={strokes} onChange={change} onDrawing={begin} reference={target ? reference.data : undefined} />
       <Button title={t(busy ? 'writing.processing' : target ? 'writing.check' : 'writing.recognize')} disabled={busy || drawing || !strokes.length || !model.data?.available || !targetSupported} onPress={() => void recognize()} />
     </>
-    <Muted>{t('writing.privacy')}</Muted>
+    <Muted>{target?t('writing.privacy'):t('kanjiCnn.privacy',{ns:'common'})}</Muted>
     {error && <ErrorNotice message={error} />}
     {result && <Card>
       {!!target && result.success && !!result.predictions.length && <Title>{t(result.predictions[0].kanji === target ? 'writing.match' : 'writing.mismatch')}</Title>}
       {!!target && <Muted>{t('writing.strokeComparison', { actual: strokes.length, expected: detail.data?.stroke_count || detail.data?.strokes || reference.data?.strokes?.length || 0 })}</Muted>}
       {result.low_confidence && <Muted>{t('writing.lowConfidence')}</Muted>}
       {!result.predictions.length && <Muted>{t('writing.noResult')}</Muted>}
-      {result.predictions.map(p => <Button key={p.kanji} secondary title={t('writing.candidate', { character: p.kanji, confidence: Math.round(p.confidence * 100) })} onPress={() => router.push({ pathname: '/kanji/[character]', params: { character: p.kanji } })} />)}
+      {result.predictions.map(p => <Button key={p.kanji} secondary title={target?t('writing.candidate', { character: p.kanji, confidence: Math.round(p.confidence * 100) }):`${p.kanji} · ${t('kanjiCnn.score',{ns:'common',score:Math.round(p.confidence*100)})}`} onPress={() => router.push({ pathname: '/kanji/[character]', params: { character: p.kanji } })} />)}
       <Button secondary title={t('writing.retry')} onPress={() => change([])} />
     </Card>}
     {!!target && <>

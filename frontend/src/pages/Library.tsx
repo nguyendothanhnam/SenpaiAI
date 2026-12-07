@@ -1,6 +1,8 @@
+import PracticeReport from '../components/grammar/PracticeReport'
+import type { GenerationReport } from '../services/api'
 import DocumentFormModal from '../components/library/DocumentFormModal'
 import { KanjiText } from '../components/kanji/KanjiText'
-import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import { useMutation, useQuery, useQueryClient } from 'react-query'
 import { useTranslation } from 'react-i18next'
@@ -11,7 +13,6 @@ import {
   BookOpen,
   Brain,
   Calendar,
-  Database,
   ExternalLink,
   FilePlus2,
   Layers3,
@@ -19,7 +20,6 @@ import {
   Headphones,
   Paperclip,
   Pencil,
-  Search,
   Tags,
   Trash2,
   X,
@@ -52,14 +52,11 @@ interface LibraryDocument {
 }
 
 interface DocumentListResponse {
+  fallback_used?: boolean
   items: LibraryDocument[]
   total: number
   limit: number
   offset: number
-}
-
-interface SearchResponse {
-  results: LibraryDocument[]
 }
 
 interface LibraryStats {
@@ -72,6 +69,8 @@ interface LibraryStats {
 interface Categories {
   document_types: string[]
   jlpt_levels: string[]
+  tags?: string[]
+  personal_tags?: string[]
 }
 
 const PAGE_SIZE = 12
@@ -88,8 +87,9 @@ const DOCUMENT_TYPE_LABELS = {
 } as const
 const SORT_LABELS = {
   newest: 'library.sortOptions.newest',
-  relevance: 'library.sortOptions.relevance',
-  alphabetical: 'library.sortOptions.alphabetical',
+  alphabetical: 'library.workspace.sortAZ',
+  alphabetical_desc: 'library.workspace.sortZA',
+  oldest: 'library.workspace.sortOldest',
 } as const
 
 function documentTypeLabel(type: string, t: ReturnType<typeof useTranslation>['t']) {
@@ -195,9 +195,8 @@ export default function Library() {
   const { user } = useAuth()
   const navigate = useNavigate()
   const queryClient = useQueryClient()
-  const [filters, setFilters] = useState({ query: '', document_type: '', jlpt_level: '' })
-  const [searchPayload, setSearchPayload] = useState({ query: '', document_type: '', jlpt_level: '' })
-  const [sort, setSort] = useState<'newest' | 'relevance' | 'alphabetical'>('newest')
+  const [filters, setFilters] = useState({ document_type: '', jlpt_level: '' })
+  const [sort, setSort] = useState<keyof typeof SORT_LABELS>('newest')
   const [scope, setScope] = useState<'all' | 'mine' | 'system'>('all')
   const [page, setPage] = useState(1)
   const [pageInput, setPageInput] = useState('1')
@@ -209,11 +208,10 @@ export default function Library() {
   const [actionKind, setActionKind] = useState<'grammar' | 'listening' | null>(null)
   const [questionType, setQuestionType] = useState<GrammarQuestionType>('fill_blank')
   const [questionCount, setQuestionCount] = useState(5)
-  const [grammarResult, setGrammarResult] = useState<{ requested: number; saved: number; rejected: number; limited: boolean; question_ids: number[]; jlpt_level?: string; question_type?: GrammarQuestionType } | null>(null)
+  const [grammarResult, setGrammarResult] = useState<(GenerationReport & { jlpt_level?: string; question_type?: GrammarQuestionType }) | null>(null)
   const [listeningDraft, setListeningDraft] = useState<any>(null)
   const [actionError, setActionError] = useState('')
   const offset = (page - 1) * PAGE_SIZE
-  const hasSearch = Boolean(searchPayload.query.trim())
 
   const selectedQuery = useQuery(
     ['libraryDocument', selected?.id, language, selected?.updated_at],
@@ -221,6 +219,12 @@ export default function Library() {
     { enabled: selected !== null, refetchOnWindowFocus: false },
   )
   const selectedView = selectedQuery.data
+  useEffect(() => {
+    const id = Number(new URLSearchParams(window.location.search).get('doc_id'))
+    if (Number.isInteger(id) && id > 0) {
+      void libraryAPI.getDocument(id, language).then(({ data }) => setSelected(data)).catch(() => toast.error(t('library.documentsLoadError')))
+    }
+  }, [language, t])
 
   const editDocument = async (document: LibraryDocument) => {
     try {
@@ -233,12 +237,12 @@ export default function Library() {
     }
   }
 
-  const statsQuery = useQuery('libraryStats', () => libraryAPI.getStats().then((res) => res.data as LibraryStats), {
+  const statsQuery = useQuery(['libraryStats', scope], () => libraryAPI.getStats(scope).then((res) => res.data as LibraryStats), {
     refetchInterval: 30000,
     refetchOnWindowFocus: false,
   })
 
-  const categoriesQuery = useQuery('libraryCategories', () => libraryAPI.getCategories().then((res) => res.data as Categories), {
+  const categoriesQuery = useQuery(['libraryCategories', scope], () => libraryAPI.getCategories(scope).then((res) => res.data as Categories), {
     refetchOnWindowFocus: false,
   })
 
@@ -256,36 +260,13 @@ export default function Library() {
           language,
         })
         .then((res) => res.data as DocumentListResponse),
-    { enabled: !hasSearch, refetchOnWindowFocus: false }
+    { refetchOnWindowFocus: false }
   )
 
-  const searchQuery = useQuery(
-    ['librarySearch', searchPayload.query, searchPayload.document_type, searchPayload.jlpt_level, scope, page, language],
-    () =>
-      libraryAPI
-        .searchDocuments({
-          query: searchPayload.query,
-          document_type: searchPayload.document_type || null,
-          jlpt_level: searchPayload.jlpt_level || null,
-          scope,
-          limit: PAGE_SIZE,
-          offset,
-        }, language)
-        .then((res) => {
-          const data = res.data as SearchResponse
-          return { items: data.results, total: data.results.length, limit: PAGE_SIZE, offset } as DocumentListResponse
-        }),
-    {
-      enabled: hasSearch,
-      refetchOnWindowFocus: false,
-      onError: () => toast.error(t('library.searchError')),
-    }
-  )
+  useEffect(() => setPage(1), [filters.document_type, filters.jlpt_level, sort, scope])
 
-  useEffect(() => setPage(1), [searchPayload.query, searchPayload.document_type, searchPayload.jlpt_level, filters.document_type, filters.jlpt_level, sort, scope])
-
-  const canEditDocument = (document: LibraryDocument) => document.can_edit ?? document.is_mine === true
-  const canDeleteDocument = (document: LibraryDocument) => document.can_delete ?? document.is_mine === true
+  const canEditDocument = (document: LibraryDocument) => document.scope === 'personal' && document.can_edit === true
+  const canDeleteDocument = (document: LibraryDocument) => document.scope === 'personal' && document.can_delete === true
   const isSystemDocument = (document: LibraryDocument) =>
     document.scope === 'system' ? true : document.scope === 'personal' || document.is_mine === true ? false : null
   const canUseDocument = (document: LibraryDocument) =>
@@ -395,19 +376,15 @@ export default function Library() {
     },
   })
 
-  const activeData = hasSearch ? searchQuery.data : documentsQuery.data
-  const loading = hasSearch ? searchQuery.isLoading || searchQuery.isFetching : documentsQuery.isLoading || documentsQuery.isFetching
-  const errored = hasSearch ? searchQuery.isError : documentsQuery.isError
-  const documents = useMemo(() => {
-    const items = activeData?.items || []
-    if (sort !== 'relevance' || !hasSearch) return items
-    return [...items].sort((a, b) => (b.relevance_score || 0) - (a.relevance_score || 0))
-  }, [activeData?.items, hasSearch, sort])
+  const activeData = documentsQuery.data
+  const loading = documentsQuery.isLoading || documentsQuery.isFetching
+  const errored = documentsQuery.isError
+  const documents = activeData?.items || []
   const total = activeData?.total || 0
   const totalPages = Math.max(1, Math.ceil(total / PAGE_SIZE))
   useEffect(() => setPageInput(String(page)), [page])
-  const types = categoriesQuery.data?.document_types?.length ? fallbackTypes.filter((type) => categoriesQuery.data?.document_types.includes(type)) : fallbackTypes
-  const levels = categoriesQuery.data?.jlpt_levels?.length ? categoriesQuery.data.jlpt_levels : fallbackJlpt
+  const types = [...new Set([...fallbackTypes, ...(categoriesQuery.data?.document_types || []), ...(filters.document_type ? [filters.document_type] : [])])]
+  const levels = fallbackJlpt
 
   const openGeneration = (document: LibraryDocument, kind: 'grammar' | 'listening') => {
     setActionDocument(document)
@@ -437,7 +414,7 @@ export default function Library() {
             <LibraryIcon className="h-6 w-6 text-[color:var(--primary-contrast)]" />
           </div>
           <div>
-            <h1 className="text-3xl font-bold text-[color:var(--text)]">{t('library.pageTitle')}</h1>
+            <h1 className="break-words text-2xl font-bold text-[color:var(--text)] sm:text-3xl">{t('library.pageTitle')}</h1>
             <p className="mt-1 text-sm text-[color:var(--text-muted)]">{t('library.pageSubtitle')}</p>
           </div>
         </div>
@@ -450,73 +427,25 @@ export default function Library() {
       {statsQuery.isError ? (
         <div className="rounded-2xl border border-red-100 bg-red-50 p-4 text-sm font-semibold text-red-700">{t('library.statsError')}</div>
       ) : (
-        <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+        <div data-library-stats className="grid grid-cols-1 gap-3 sm:grid-cols-3">
           <StatCard label={t('library.stats.totalDocuments')} value={statsQuery.data?.total_documents || 0} icon={BookOpen} loading={statsQuery.isLoading} />
           <StatCard label={t('library.stats.documentTypes')} value={statCount(statsQuery.data?.document_types)} icon={Layers3} loading={statsQuery.isLoading} />
           <StatCard label={t('library.stats.jlptLevels')} value={statCount(statsQuery.data?.jlpt_levels)} icon={Tags} loading={statsQuery.isLoading} />
-          <StatCard label={t('library.stats.vectorChunks')} value={statsQuery.data?.vector_chunks || 0} icon={Database} loading={statsQuery.isLoading} />
         </div>
       )}
 
-      <div className="rounded-2xl border border-[color:var(--border)] bg-[color:var(--card-glass)] p-4 shadow-sm">
-        <div className="grid gap-3 lg:grid-cols-[minmax(0,1fr)_170px_140px_150px_170px_auto_auto]">
-          <div className="relative">
-            <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[color:var(--primary)]" />
-            <input value={filters.query} onChange={(event) => setFilters((current) => ({ ...current, query: event.target.value }))} placeholder={t('library.searchPlaceholder')} className="input w-full border-[color:var(--border)] bg-[color:var(--accent)] pl-10 focus:ring-[color:var(--primary)]" />
-          </div>
-          <select value={filters.document_type} onChange={(event) => setFilters((current) => ({ ...current, document_type: event.target.value }))} className="input border-[color:var(--border)] bg-[color:var(--accent)]">
-            <option value="">{t('library.allTypes')}</option>
-            {types.map((type) => <option key={type} value={type}>{documentTypeLabel(type, t)}</option>)}
-          </select>
-          <select value={filters.jlpt_level} onChange={(event) => setFilters((current) => ({ ...current, jlpt_level: event.target.value }))} className="input border-[color:var(--border)] bg-[color:var(--accent)]">
-            <option value="">{t('library.allLevels')}</option>
-            {levels.map((level) => <option key={level} value={level}>{level}</option>)}
-          </select>
-          <select value={sort} onChange={(event) => setSort(event.target.value as typeof sort)} className="input border-[color:var(--border)] bg-[color:var(--accent)]">
-            {(Object.keys(SORT_LABELS) as Array<keyof typeof SORT_LABELS>).map((value) => <option key={value} value={value}>{sortLabel(value, t)}</option>)}
-          </select>
-          <select aria-label={t('library.scope.label')} value={scope} onChange={(event) => setScope(event.target.value as typeof scope)} className="input border-[color:var(--border)] bg-[color:var(--accent)]">
-            <option value="all">{t('library.scope.all')}</option>
-            <option value="mine">{t('library.scope.mine')}</option>
-            <option value="system">{t('library.scope.system')}</option>
-          </select>
-          <button
-            type="button"
-            onClick={() => {
-              if (filters.query.trim()) {
-                setSearchPayload({
-                  query: filters.query.trim(),
-                  document_type: filters.document_type,
-                  jlpt_level: filters.jlpt_level,
-                })
-              } else {
-                toast.error(t('library.searchRequired'))
-              }
-            }}
-            className="btn btn-primary rounded-xl px-4 text-[color:var(--primary-contrast)]"
-          >
-            <Search className="mr-2 h-4 w-4" />
-            {t('library.search')}
-          </button>
-          <button
-            type="button"
-            onClick={() => {
-              setFilters({ query: '', document_type: '', jlpt_level: '' })
-              setSearchPayload({ query: '', document_type: '', jlpt_level: '' })
-              setPage(1)
-            }}
-            className="btn btn-outline rounded-xl border-[color:var(--border)] px-4 text-[color:var(--primary)]"
-          >
-            {t('library.clearSearch')}
-          </button>
-        </div>
+      <div data-library-filters className="grid gap-3 rounded-2xl border border-[color:var(--border)] bg-[color:var(--card-glass)] p-4 shadow-sm sm:grid-cols-2 lg:grid-cols-4">
+        <label className="grid gap-2 text-sm font-semibold">{t('library.fields.jlptLevel')}<select aria-label={t('library.fields.jlptLevel')} value={filters.jlpt_level} onChange={event=>setFilters(current=>({...current,jlpt_level:event.target.value}))} className="input w-full"><option value="">{t('library.allLevels')}</option>{levels.map(level=><option key={level} value={level}>{level}</option>)}</select></label>
+        <label className="grid gap-2 text-sm font-semibold">{t('library.workspace.sortLabel')}<select aria-label={t('library.workspace.sortLabel')} value={sort} onChange={event=>setSort(event.target.value as typeof sort)} className="input w-full">{(Object.keys(SORT_LABELS) as Array<keyof typeof SORT_LABELS>).map(value=><option key={value} value={value}>{sortLabel(value,t)}</option>)}</select></label>
+        <label className="grid gap-2 text-sm font-semibold">{t('library.fields.documentType')}<select aria-label={t('library.fields.documentType')} value={filters.document_type} onChange={event=>setFilters(current=>({...current,document_type:event.target.value}))} className="input w-full"><option value="">{t('library.allTypes')}</option>{types.map(type=><option key={type} value={type}>{documentTypeLabel(type,t)}</option>)}</select></label>
+        <label className="grid gap-2 text-sm font-semibold">{t('library.scope.label')}<select aria-label={t('library.scope.label')} value={scope} onChange={event=>setScope(event.target.value as typeof scope)} className="input w-full"><option value="all">{t('library.scope.all')}</option><option value="system">{t('library.scope.system')}</option><option value="mine">{t('library.scope.mine')}</option></select></label>
       </div>
 
       <section className="space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
-            <h2 className="text-xl font-bold text-[color:var(--text)]">{hasSearch ? t('library.searchResults') : t('library.documentGrid')}</h2>
-            <p className="mt-1 text-sm text-[color:var(--text-muted)]">{t('library.documentCount', { count: total })}</p>
+            <h2 className="text-xl font-bold text-[color:var(--text)]">{t('library.documentGrid')}</h2>
+            {!errored && <p className="mt-1 text-sm text-[color:var(--text-muted)]">{t('library.documentCount', { count: total })}</p>}
           </div>
           <div className="inline-flex items-center gap-2 rounded-full bg-[color:var(--card)] px-3 py-2 text-xs font-bold text-[color:var(--text-muted)] shadow-sm">
             <ArrowDownAZ className="h-4 w-4 text-[color:var(--primary)]" />
@@ -552,7 +481,7 @@ export default function Library() {
                           <ExternalLink className="h-4 w-4" />
                         </a>
                       ) : (
-                        <span className="shrink-0 rounded-full p-2 text-[color:var(--text-muted)]" title={`Tài liệu đính kèm: ${document.source_url}`}>
+                        <span className="shrink-0 rounded-full p-2 text-[color:var(--text-muted)]" title={t('library.attachment', { name: document.source_url })}>
                           <Paperclip className="h-4 w-4" />
                         </span>
                       )
@@ -562,7 +491,6 @@ export default function Library() {
                     <Badge>{documentTypeLabel(document.document_type, t)}</Badge>
                     {isSystemDocument(document) !== null && <Badge tone={isSystemDocument(document) ? 'gray' : 'violet'}>{isSystemDocument(document) ? t('library.badge.system') : t('library.badge.personal')}</Badge>}
                     {document.jlpt_level && <Badge tone="amber">{document.jlpt_level}</Badge>}
-                    {document.relevance_score !== undefined && document.relevance_score !== null && <Badge tone="gray">{t('library.relevanceScore', { score: Math.round(document.relevance_score * 100) })}</Badge>}
                   </div>
                   <p className="mt-4 line-clamp-4 library-text text-sm leading-6 text-[color:var(--text)]">{(document as any).content_preview || document.content.slice(0, 150)}{document.content.length > 150 ? '...' : ''}</p>
                 </button>
@@ -652,19 +580,17 @@ export default function Library() {
                     </select>
                   </label>
                   <label className="space-y-1 text-sm font-semibold">{t('library.questionCount')}
-                    <select value={questionCount} onChange={(event) => setQuestionCount(Number(event.target.value))} className="input w-full">
-                      {[1, 3, 5, 10, 15, 20].map((count) => <option key={count} value={count}>{count}</option>)}
-                    </select>
+                    <input type="number" min={1} max={50} value={Number.isNaN(questionCount)?'':questionCount} onChange={event=>setQuestionCount(event.target.valueAsNumber)} className="input w-full"/>
                   </label>
                 </div>
                 {grammarResult && <div className="rounded-xl border border-[color:var(--border)] bg-[color:var(--bg-elevated)] p-4 text-sm">
-                  <p className="font-bold">{t('library.generationResult', { saved: grammarResult.saved, rejected: grammarResult.rejected })}</p>
+                  <PracticeReport generation={grammarResult}/><p className="font-bold">{t('library.generationResult', { saved: grammarResult.saved, rejected: grammarResult.rejected })}</p>
                   {grammarResult.saved > 0 && <button type="button" onClick={() => navigate('/grammar/practice', { state: { libraryPractice: { question_ids: grammarResult.question_ids, jlpt_level: grammarResult.jlpt_level, question_type: grammarResult.question_type } } })} className="btn btn-primary mt-3 rounded-xl px-4 py-2 text-sm">{t('library.goToPractice')}</button>}
                 </div>}
                 {actionError && <p role="alert" className="rounded-xl border border-red-200 bg-red-50 p-3 text-sm font-semibold text-red-700">{actionError}</p>}
                 <div className="flex flex-wrap justify-end gap-3">
                   <button type="button" onClick={closeGeneration} disabled={grammarGenerationMutation.isLoading} className="btn btn-outline rounded-xl px-4">{t('library.close')}</button>
-                  <button type="button" disabled={grammarGenerationMutation.isLoading} onClick={() => { setActionError(''); setGrammarResult(null); grammarGenerationMutation.mutate(actionDocument) }} className="btn btn-primary rounded-xl px-4 disabled:opacity-60">
+                  <button type="button" disabled={grammarGenerationMutation.isLoading || !Number.isInteger(questionCount)||questionCount<1||questionCount>50} onClick={() => { setActionError(''); setGrammarResult(null); grammarGenerationMutation.mutate(actionDocument) }} className="btn btn-primary rounded-xl px-4 disabled:opacity-60">
                     {grammarGenerationMutation.isLoading ? t('library.generatingQuestions') : t('library.generateQuestions')}
                   </button>
                 </div>

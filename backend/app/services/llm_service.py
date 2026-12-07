@@ -162,6 +162,11 @@ class JapaneseLearningService:
         return response.generations[0][0].text.strip()
 
     async def analyze_grammar(self, text: str, include_vietnamese: bool = False,
+                              response_language: Optional[str] = None, stage: str = 'full') -> Dict[str, Any]:
+        from .grammar_pipeline import analyze
+        return await analyze(self,text.strip(),response_language or ('vi' if include_vietnamese else 'en'),stage)
+
+    async def _legacy_analyze_grammar(self, text: str, include_vietnamese: bool = False,
                               response_language: Optional[str] = None) -> Dict[str, Any]:
         language = response_language or ('vi' if include_vietnamese else 'en')
         text = text.strip()

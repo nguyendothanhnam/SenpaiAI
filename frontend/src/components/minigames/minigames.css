@@ -11,3 +11,10 @@
 .arcade-avatar-crown { border:4px double var(--primary); border-radius:12px; }
 @media (prefers-reduced-motion: no-preference) { .arcade-combo { animation:arcade-combo-pop .25s ease-out; } }
 @keyframes arcade-combo-pop { from { transform:scale(.96); opacity:.7; } to { transform:scale(1); opacity:1; } }
+.mg-coin-reward { margin: 16px 0; padding: 20px; border: 1px solid var(--border); border-radius: 20px; background: var(--accent); color: var(--text); overflow-wrap: anywhere; }
+.mg-coin-heading { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; color: var(--primary); font-weight: 700; }
+.mg-coin-total { display: block; font-size: clamp(24px, 5vw, 36px); margin: 12px 0; color: var(--primary); }
+.mg-coin-reward p { margin: 8px 0; }
+.mg-coin-breakdown { display: grid; gap: 8px; margin: 16px 0; }
+.mg-coin-breakdown > div { display: flex; gap: 12px; justify-content: space-between; }
+.mg-coin-breakdown dd { font-weight: 700; font-variant-numeric: tabular-nums; }

@@ -26,6 +26,8 @@ def catalog():
 
 def localize_document(document, language):
     """Return a localized schema copy, retaining IDs and all document metadata."""
+    if getattr(document, 'scope', 'system') == 'personal':
+        return document  # Personal copies keep their author-provided text and tags.
     entry = catalog().get(document.title)
     if language not in {"vi", "en"} or not entry:
         return document
@@ -39,7 +41,7 @@ def localize_document(document, language):
     return document.model_copy(update=updates)
 
 
-def matching_sources(query, language):
+def matching_sources(query, language, field='semantic'):
     """Source versions matching words in the visible, translated material."""
     needle = query.strip().casefold()
     if not needle or language not in {"vi", "en"}:
@@ -47,7 +49,7 @@ def matching_sources(query, language):
     matches = []
     for title, (source, english) in catalog().items():
         localized = english if language == "en" else source
-        searchable = " ".join([localized['title'], localized['content'], *localized['tags']])
+        searchable = localized['title'] if field == 'title' else localized['content'] if field == 'content' else " ".join([localized['title'], localized['content'], *localized['tags']])
         if needle in searchable.casefold():
             matches.append((title, [source['content'], *source.get('legacy_contents', [])]))
     return matches

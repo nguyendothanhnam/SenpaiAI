@@ -1,5 +1,6 @@
 import { availability } from './availability'
-import { GAMES, LEVELS, type Game, type Level, type Difficulty, type Session } from './types'
+import { allowedLevels } from './level-policy'
+import { GAMES, type Game, type Level, type Difficulty, type Session } from './types'
 export interface Mission { kind: 'campaign' | 'daily'; id: string; game: Game; level: Level; difficulty: Difficulty; target: number; limitMs: number; boss: boolean; day?: string }
 export interface ArcadeProgress { version: 1; xp: number; stars: Record<string, number>; badges: string[]; days: string[]; dailyWins: string[]; processed: string[]; cosmetic: string; tutorials: string[] }
 export const emptyProgress = (): ArcadeProgress => ({ version: 1, xp: 0, stars: {}, badges: [], days: [], dailyWins: [], processed: [], cosmetic: 'plain', tutorials: [] })
@@ -18,7 +19,7 @@ export function hashDay(value: string) { let hash = 2166136261; for (const c of 
 export function dailyChallenge(day: string, preferred: Level): Mission | null {
   if (!validDay(day)) throw new Error('invalid_day')
   const choices = GAMES.flatMap(game => {
-    const levels = [...LEVELS].sort((a,b) => Math.abs(LEVELS.indexOf(a)-LEVELS.indexOf(preferred))-Math.abs(LEVELS.indexOf(b)-LEVELS.indexOf(preferred)))
+    const levels = allowedLevels(preferred).reverse()
     const level = levels.find(l => availability(game,l,'normal').enabled)
     return level ? [{ game, level }] : []
   })

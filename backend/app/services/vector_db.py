@@ -53,6 +53,7 @@ class ChromaDBService:
                 os.rename(temp_file, self.vector_file)
         except Exception as e:
             logger.exception("[VectorDB] Failed to save %s: %s", self.vector_file, e)
+            raise RuntimeError('Vector index could not be persisted') from e
 
     def get_embedding(self, text: str) -> np.ndarray:
         """Fetch 768-dim embedding with LRU memory caching and ultra-fast deterministic n-gram fallback."""
@@ -129,6 +130,8 @@ class ChromaDBService:
             record_id = f"{doc_id_str}_0"
             metadata = {
                 "document_id": doc_id_str,
+                "scope": doc_data.get("scope", "system" if doc_data.get("user_id") is None else "personal"),
+                "user_id": doc_data.get("user_id"),
                 "title": title,
                 "document_type": doc_type,
                 "type": doc_type,
@@ -158,6 +161,8 @@ class ChromaDBService:
         filter_dict: Optional[Dict[str, Any]] = None,
         document_types: Optional[frozenset[str]] = None,
         document_ids: Optional[set[str]] = None,
+        user_id: Optional[int] = None,
+        scope: str = "all",
     ) -> List[Dict[str, Any]]:
         """Search for relevant documents using semantic similarity with optional metadata filters."""
         if not self.records or not query.strip():
@@ -166,6 +171,8 @@ class ChromaDBService:
         candidate_records = []
         for rec in self.records.values():
             meta = rec.get("metadata", {})
+            if not self._visible(meta, user_id, scope):
+                continue
             if document_types is not None and meta.get("document_type") not in document_types:
                 continue
             if document_ids is not None and str(meta.get("document_id")) not in document_ids:
@@ -255,9 +262,25 @@ class ChromaDBService:
             return True
         return False
 
-    def get_collection_stats(self) -> Dict[str, Any]:
+    def delete_user(self, user_id: int) -> None:
+        keys = [key for key, record in self.records.items()
+                if record.get('metadata', {}).get('user_id') == user_id
+                or str(record.get('document_id', '')).startswith(f'user_{user_id}_cv_')]
+        for key in keys:
+            del self.records[key]
+        if keys:
+            self._save_to_disk()
+
+    @staticmethod
+    def _visible(meta, user_id=None, scope="all"):
+        # Unknown legacy chunks are quarantined until the ownership reindex.
+        system = meta.get("scope") == "system" and meta.get("user_id") is None
+        mine = meta.get("scope") == "personal" and user_id is not None and meta.get("user_id") == user_id
+        return system if scope == "system" else mine if scope == "mine" else system or mine
+
+    def get_collection_stats(self, *, user_id=None, scope="all", document_ids=None) -> Dict[str, Any]:
         """Get collection statistics."""
-        count = len(self.records)
+        count = sum(self._visible(r.get("metadata", {}), user_id, scope) and (document_ids is None or str(r.get("metadata", {}).get("document_id")) in document_ids) for r in self.records.values())
         return {
             "total_documents": count,
             "vector_chunks": count,

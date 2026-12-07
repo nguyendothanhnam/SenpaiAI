@@ -1,0 +1,20 @@
+<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Kanji lookup review</title></head><body><div id="root"></div><script type="module">
+import React from 'react';import{createRoot}from'react-dom/client';import{MemoryRouter,Routes,Route,useNavigate}from'react-router-dom';import{QueryClient,QueryClientProvider}from'react-query';
+import '/src/index.css';import i18n from '/src/i18n/index.ts';import{themes}from'/src/themes/themes.ts';import{AuthProvider}from'/src/services/auth.tsx';import{api}from'/src/services/api.ts';import Lookup from'/src/components/kanji/UnknownKanjiLookup.jsx';import GameFrame from'/src/components/minigames/GameFrame.tsx';
+const data=await fetch('./kanji-e-data.json').then(r=>r.json());window.waterStrokes=data.strokes;
+window.theme=(mode='light')=>{document.documentElement.classList.toggle('dark',mode==='dark');for(const[key,value]of Object.entries(themes.classic.palettes[mode]))document.documentElement.style.setProperty('--'+key.replace(/[A-Z]/g,c=>'-'+c.toLowerCase()),value)};window.theme();await i18n.changeLanguage('vi');window.language=lang=>i18n.changeLanguage(lang);window.tr=key=>i18n.t(key,{ns:'common'});localStorage.setItem('access_token','kanji-preview-only');window.calls=[];
+api.defaults.adapter=async config=>{const url=config.url,params=config.params||{};const body=typeof config.data==='string'?JSON.parse(config.data):config.data;window.calls.push({url,params,body});let result={};
+ if(url==='/auth/me')result={id:99981,username:'preview',current_jlpt_level:'N5',learning_goals:[]};
+ else if(url==='/kanji/lookup-filters')result={components:[{value:'氵',count:12},{value:'木',count:8}]};
+ else if(url==='/kanji/list'){let rows=data.entries.filter(e=>(params.jlpt==='all'||e.jlpt===params.jlpt)&&(!params.stroke_count||e.stroke_count===Number(params.stroke_count))&&(!params.component||data.components[e.kanji]?.includes(params.component)));if(params.search){const query=params.search.toLowerCase();rows=rows.filter(e=>params.search_mode==='reading'?[...e.onyomi,...e.kunyomi].some(r=>r.includes(query)):(e.meaning_vi||e.meaning).toLowerCase().includes(query))}result={items:rows.slice(0,80),total:rows.length}}
+ else if(url==='/kanji/recognize')result=window.recognitionFail?{success:false,predictions:[]}:{success:true,predictions:[{kanji:'水',meaning:'nước',jlpt:'N5',confidence:.84},{kanji:'木',meaning:'cây',jlpt:'N5',confidence:.43}]};
+ else if(url.startsWith('/kanji-notes/')){const e=data.entries.find(e=>e.kanji===decodeURIComponent(url.split('/').at(-1)));result={kanji:e.kanji,dictionary:e,defaults:{meaning_vi:e.meaning_vi||e.meaning,sino_vietnamese:'THỦY'},note:null,reading_source:{title:'KanjiVG',url:'https://kanjivg.tagaini.net/'}}}
+ else if(url.startsWith('/kanji/'))result=data.entries.find(e=>e.kanji===decodeURIComponent(url.split('/').at(-1)));
+ else if(url==='/minigames/sync')result={accepted:[],acknowledged:[],events:[]};
+ return{data:result,status:200,statusText:'OK',headers:{},config}
+};
+const client=new QueryClient({defaultOptions:{queries:{retry:false}}});function Nav(){window.go=useNavigate();return null}
+const routes=React.createElement(Routes,null,React.createElement(Route,{path:'/lookup',element:React.createElement(Lookup)}),React.createElement(Route,{path:'/games/:game',element:React.createElement(GameFrame,{game:'falling',account:99981,preferredLevel:'N5'})}));
+const app=React.createElement(AuthProvider,null,React.createElement(Nav),React.createElement('main',{className:'mx-auto max-w-6xl p-3 text-[color:var(--text)] bg-[color:var(--bg)]'},routes));
+createRoot(document.getElementById('root')).render(React.createElement(QueryClientProvider,{client},React.createElement(MemoryRouter,{initialEntries:['/lookup']},app)))
+</script></body></html>

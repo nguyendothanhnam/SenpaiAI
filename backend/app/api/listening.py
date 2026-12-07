@@ -99,6 +99,7 @@ class VideoSaveRequest(BaseModel):
     topic: str = Field(min_length=1, max_length=80)
     source_note: str = Field(default='', max_length=2000)
     segments: list[VideoSegment] = Field(default_factory=list, max_length=50)
+    subtitle_source: Literal['user','ai'] = 'user'
 
 
 @router.post('/video/parse')
@@ -125,6 +126,7 @@ def create_video_lesson(body: VideoSaveRequest, user: User = Depends(get_current
         segment['idx'] = index
         segment['ja'] = segment['ja'].strip()
         segment['vi'] = segment['vi'].strip()
+        segment['subtitle_source']=body.subtitle_source
         try:
             segment['tokens'] = furigana_tokens(segment['ja'])
         except RuntimeError:
@@ -191,24 +193,33 @@ def list_lessons(jlpt_level: Optional[str] = None, topic: Optional[str] = None,
         query = query.filter(~ListeningLesson.source.in_(["library", "video"]))
     else:
         query = query.filter((~ListeningLesson.source.in_(["library", "video"])) | (ListeningLesson.created_by == current_user.id))
+    if jlpt_level:
+        query = query.filter(ListeningLesson.jlpt_level == jlpt_level.upper())
+    if search:
+        pattern = f"%{search.strip()}%"
+        query = query.filter((ListeningLesson.title.ilike(pattern)) | (ListeningLesson.description.ilike(pattern)))
+    # Facets describe the entire visible level/search result, before pagination
+    # and source/topic filtering. Never enumerate somebody else's private data.
+    from sqlalchemy import func
+    source_counts = query.with_entities(ListeningLesson.source, func.count(ListeningLesson.id)).group_by(ListeningLesson.source).all()
+    topic_counts = query.filter(ListeningLesson.topic.isnot(None), ListeningLesson.topic != '').with_entities(ListeningLesson.topic, func.count(ListeningLesson.id)).group_by(ListeningLesson.topic).all()
+    facets = {'sources': [{'value': value, 'count': count} for value, count in sorted(source_counts, key=lambda row: row[0] or '') if value],
+              'topics': [{'value': value, 'count': count} for value, count in sorted(topic_counts)]}
     if source == "library":
         query = query.filter(ListeningLesson.source == "library", ListeningLesson.created_by == (current_user.id if current_user else -1))
     elif source == "video":
         query = query.filter(ListeningLesson.source == "video", ListeningLesson.created_by == (current_user.id if current_user else -1))
-    if jlpt_level:
-        query = query.filter(ListeningLesson.jlpt_level == jlpt_level.upper())
+    elif source:
+        query = query.filter(ListeningLesson.source == source)
     if topic:
         query = query.filter(ListeningLesson.topic == topic)
-    if search:
-        pattern = f"%{search.strip()}%"
-        query = query.filter((ListeningLesson.title.ilike(pattern)) |
-                             (ListeningLesson.description.ilike(pattern)))
     total = query.count()
     lessons = query.order_by(ListeningLesson.jlpt_level, ListeningLesson.id).offset(offset).limit(limit).all()
     return {"items": [{"id": x.id, "title": x.title, "jlpt_level": x.jlpt_level,
                         "topic": x.topic, "description": x.description,
-                        "duration_ms": x.duration_ms, "source": x.source}
-                       for x in lessons], "total": total, "limit": limit, "offset": offset}
+                        "duration_ms": x.duration_ms, "source": x.source,
+                        "subtitles_unreviewed":any(s.get('subtitle_source')=='ai' for s in (x.segments or []) if isinstance(s,dict))}
+                       for x in lessons], "total": total, "limit": limit, "offset": offset, 'facets': facets}
 
 
 @router.get("/lessons/{lesson_id}")
@@ -238,7 +249,8 @@ def get_lesson(lesson_id: int, current_user: Optional[User] = Depends(optional_c
             "topic": lesson.topic, "description": lesson.description,
             "segments": enriched_segments, "duration_ms": lesson.duration_ms, "source": lesson.source,
             "video_url": lesson.video_url, "video_provider": lesson.video_provider, "video_id": lesson.video_id,
-            "source_note": lesson.source_note}
+            "source_note": lesson.source_note,
+            "subtitles_unreviewed":any(s.get('subtitle_source')=='ai' for s in enriched_segments)}
 
 
 @router.get("/lessons/{lesson_id}/audio")
@@ -310,7 +322,8 @@ def get_lesson_audio(lesson_id: int, range_header: Optional[str] = Header(None, 
 @router.post("/lessons/from-library")
 async def create_library_draft(body: LibraryDraftRequest, current_user: User = Depends(get_current_active_user),
                                db: Session = Depends(get_db)):
-    document = db.query(Document).filter(Document.id == body.document_id).first()
+    from ..services.library_service import library_service
+    document = library_service.get_document(db, body.document_id, user_id=current_user.id)
     if not document:
         raise HTTPException(404, "Library document not found")
     level = document.jlpt_level or current_user.current_jlpt_level or "N5"
@@ -329,7 +342,8 @@ async def create_library_draft(body: LibraryDraftRequest, current_user: User = D
 @router.post("/lessons/from-library/save", status_code=201)
 def save_library_lesson(body: LibraryLessonSaveRequest, current_user: User = Depends(get_current_active_user),
                         db: Session = Depends(get_db)):
-    document = db.query(Document).filter(Document.id == body.document_id).first()
+    from ..services.library_service import library_service
+    document = library_service.get_document(db, body.document_id, user_id=current_user.id)
     if not document:
         raise HTTPException(404, "Library document not found")
     if body.jlpt_level not in {"N5", "N4", "N3", "N2", "N1"}:

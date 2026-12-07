@@ -115,30 +115,31 @@ def test_api_exposes_partial_status_and_keeps_original_input(monkeypatch):
     assert response.grammar_patterns
 
 
-def test_unsupported_sentence_still_reports_failure_when_model_is_unavailable(monkeypatch):
+def test_unsupported_sentence_retains_unknown_words_when_model_is_unavailable(monkeypatch):
     service = JapaneseLearningService()
 
     async def offline(*args, **kwargs):
         raise RuntimeError('offline')
 
     monkeypatch.setattr(service.service, 'analyze_grammar', offline)
-    with pytest.raises(RuntimeError, match='grammar_analysis_failed'):
-        asyncio.run(service.analyze_grammar('猫。', response_language='vi'))
+    result=asyncio.run(service.analyze_grammar('猫。', response_language='vi'))
+    assert result['analysis_status']=='partial'
+    assert result['vocabulary']
+    assert result['sentence_meaning'] is None
 
 
-def test_ollama_receives_schema_and_input_specific_grammar_hints(monkeypatch):
-    service = OllamaJapaneseLearningService()
-    calls = []
-
-    def generate(prompt, system, **kwargs):
-        calls.append((prompt, kwargs))
-        return '{"sentence_meaning":"Tôi muốn đọc tạp chí.","jlpt_level":"N5"}'
-
-    monkeypatch.setattr(service, '_call_ollama', generate)
-    asyncio.run(service.analyze_grammar('雑誌を読みたいです。', response_language='vi'))
-    assert calls[0][1]['response_format'] == GRAMMAR_SCHEMA
-    assert '読みたい' in calls[0][0]
-    assert calls[0][1]['max_retries'] == 0
+def test_ollama_translation_uses_bounded_async_transport_and_short_schema(monkeypatch):
+    from app.services import ollama_service as module
+    service=OllamaJapaneseLearningService();calls=[];original=httpx.AsyncClient
+    def respond(request):
+        calls.append(json.loads(request.content))
+        return httpx.Response(200,json={'done':True,'message':{'content':'{"sentence_meaning":"Muốn đọc tạp chí."}'}})
+    monkeypatch.setattr(module.httpx,'AsyncClient',lambda **kwargs:original(transport=httpx.MockTransport(respond),**kwargs))
+    result=asyncio.run(service.analyze_grammar('雑誌を読みたいです。',response_language='vi'))
+    assert result['sentence_meaning']=='Muốn đọc tạp chí.'
+    assert calls[0]['format']['required']==['sentence_meaning']
+    assert '読みたい' in calls[0]['messages'][1]['content']
+    assert calls[0]['options']['num_predict']==220
 
 
 def test_structured_generation_uses_configured_url_without_legacy_sdk(monkeypatch):

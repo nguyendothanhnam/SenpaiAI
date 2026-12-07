@@ -135,6 +135,29 @@ def test_example_language_validation_remains_compatible():
         LessonExample(ja='日本', vi=' ', en=' ')
 
 
+def test_api_language_applies_to_catalog_detail_next_and_keeps_database_english(db, catalog):
+    from app.api.grammar_lessons import router
+    user = User(email='vi-reader@test.local', username='vi-reader', hashed_password='x', ui_language='vi')
+    db.add(user)
+    sync_bundled_grammar(db)
+    db.commit()
+    app = FastAPI()
+    app.include_router(router)
+    app.dependency_overrides[get_db] = lambda: db
+    app.dependency_overrides[get_current_active_user] = lambda: user
+    with TestClient(app) as client:
+        vi = client.get('/grammar-lessons?level=N5').json()['items'][0]
+        en = client.get('/grammar-lessons?level=N5&language=en').json()['items'][0]
+        assert vi['id'] == en['id'] and vi['meaning'] != en['meaning']
+        assert vi['example']['vi'] and vi['example']['en'] == en['example']['en']
+        detail = client.get(f"/grammar-lessons/{vi['id']}?language=vi").json()
+        assert detail['meaning'] == vi['meaning'] and all(e.get('vi') for e in detail['examples'])
+        assert detail['sources'] and detail['translation_method'] == 'offline_machine'
+        assert client.get('/grammar-lessons/next?level=N5&language=vi').json()['lesson']['meaning'] == vi['meaning']
+        assert db.get(GrammarLesson, vi['id']).meaning == en['meaning']
+        assert client.get('/grammar-lessons?level=N5&language=fr').status_code == 422
+
+
 def test_new_database_api_has_all_levels_english_examples_and_source_attribution(db, catalog):
     from app.api.grammar_lessons import router
     user = User(email='reader@test.local', username='reader', hashed_password='x')

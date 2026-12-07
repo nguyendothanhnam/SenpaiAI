@@ -26,6 +26,8 @@ export function LibraryEditorScreen() {
   const [errors, setErrors] = useState<Partial<Record<keyof DocumentForm, string>>>({})
   const [picker, setPicker] = useState<'type' | 'level' | null>(null)
   const [allowLeave, setAllowLeave] = useState(false)
+  const [extractionMode, setExtractionMode] = useState<'full' | 'selected'>('selected')
+  const categories = useQuery(['library', user?.id, 'personal-tags'], () => libraryAPI.categories('mine'))
   const [imported, setImported] = useState(false)
   const [uncertain, setUncertain] = useState(false)
   const initialized = useRef<number | null>(null)
@@ -59,7 +61,7 @@ export function LibraryEditorScreen() {
     },
     onSettled: () => { savingLock.current = false },
   })
-  const importedPage = useMutation(libraryAPI.fetchUrl, {
+  const importedPage = useMutation((url: string) => libraryAPI.fetchUrl(url, form.document_type, extractionMode), {
     retry: false,
     onSuccess: (page) => { setForm((current) => ({ ...current, title: current.title.trim() ? current.title : page.title, content: page.content })); setImported(true); setErrors({}) },
   })
@@ -97,7 +99,11 @@ export function LibraryEditorScreen() {
     <Title>{t(editing ? 'library.editDocument' : 'library.addNewDocument')}</Title>
     <Muted>{editing ? mobile('phase1.library.originalEditing') : mobile('phase1.library.privacyNotice')}</Muted>
     <Card>
-      <View style={styles.row}><Button secondary disabled={busy} title={t(`library.documentTypes.${form.document_type}`)} onPress={() => setPicker('type')} /><Button secondary disabled={busy} title={form.jlpt_level || t('library.noLevel')} onPress={() => setPicker('level')} /></View>
+      <View style={styles.row}><Button secondary disabled={busy} title={t(`library.documentTypes.${form.document_type}`, { defaultValue: form.document_type })} onPress={() => setPicker('type')} /><Button secondary disabled={busy} title={form.jlpt_level || t('library.noLevel')} onPress={() => setPicker('level')} /></View>
+      <Muted>{t('library.workspace.tagLimits')}</Muted>
+      <View style={styles.row}>{(categories.data?.personal_tags || []).filter(tag => !form.tags.split(',').map(value => value.trim()).includes(tag)).slice(0, 8).map(tag => <Button key={tag} secondary title={tag} onPress={() => change('tags', [form.tags.trim(), tag].filter(Boolean).join(', '))} />)}</View>
+      <View style={styles.row}><Button secondary selected={extractionMode === 'selected'} title={t('library.workspace.extractSelected')} onPress={() => setExtractionMode('selected')} /><Button secondary selected={extractionMode === 'full'} title={t('library.workspace.extractFull')} onPress={() => setExtractionMode('full')} /></View>
+      <Muted>{t('library.workspace.previewHint')}</Muted>
       {fields.map((field) => <View key={field} style={{ gap: 8 }}>
         <AppText>{t(labels[field])}</AppText>
         <TextInput accessibilityLabel={t(labels[field])} value={form[field]} onChangeText={(value) => change(field, value)} maxLength={field === 'content' ? 50000 : undefined} editable={!busy && !uncertain} multiline={field === 'content'} scrollEnabled={field === 'content'} textAlignVertical="top" autoCapitalize={field === 'source_url' ? 'none' : 'sentences'} autoCorrect={false} keyboardType={field === 'source_url' ? 'url' : 'default'} style={[styles.field, { color: colors.text, backgroundColor: colors.bgElevated, borderColor: colors.border }, field === 'content' ? { height: 320, lineHeight: 26 } : {}]} />

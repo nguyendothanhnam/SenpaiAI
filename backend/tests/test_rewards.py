@@ -75,6 +75,20 @@ def test_award_points_is_idempotent(db):
     assert session.query(type(first)).filter_by(user_id=user_id).count() == 1
 
 
+def test_award_uses_fresh_balance_when_profile_is_already_loaded(db):
+    from sqlalchemy import text
+    session, user_id = db
+    profile = get_or_create_profile(session, user_id)
+    profile.points_balance = 10
+    session.flush()
+    # Simulate a balance changed by a separately serialized wallet operation,
+    # while this request still holds an older ORM identity-map snapshot.
+    session.execute(text('UPDATE user_game_profiles SET points_balance=50 WHERE user_id=:user'), {'user': user_id})
+    assert profile.points_balance == 10
+    result = award_points(session, user_id, 7, 'minigame_reward', 'minigame', 'fresh', 'fresh-balance')
+    assert result.balance_after == 57
+
+
 def test_purchase_insufficient_owned_and_unknown(db):
     session, user_id = db
     with pytest.raises(RewardsError) as error:

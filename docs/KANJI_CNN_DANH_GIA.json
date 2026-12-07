@@ -1,0 +1,8038 @@
+{
+  "dataset": "Synthetic KanjiVG shapes with seeded transformations; templates overlap geometry matcher; NOT independent human handwriting",
+  "seed": 20261206,
+  "summary": {
+    "N5": {
+      "hybrid": {
+        "top1": 95.0,
+        "top5": 98.33
+      },
+      "cnn_width6": {
+        "top1": 85.0,
+        "top5": 100.0
+      },
+      "cnn_width10": {
+        "top1": 86.67,
+        "top5": 100.0
+      },
+      "cnn_width18": {
+        "top1": 81.67,
+        "top5": 100.0
+      },
+      "cnn_augmented": {
+        "top1": 83.33,
+        "top5": 100.0
+      }
+    },
+    "N4": {
+      "hybrid": {
+        "top1": 90.0,
+        "top5": 96.67
+      },
+      "cnn_width6": {
+        "top1": 83.33,
+        "top5": 96.67
+      },
+      "cnn_width10": {
+        "top1": 88.33,
+        "top5": 100.0
+      },
+      "cnn_width18": {
+        "top1": 90.0,
+        "top5": 100.0
+      },
+      "cnn_augmented": {
+        "top1": 90.0,
+        "top5": 100.0
+      }
+    },
+    "N3": {
+      "hybrid": {
+        "top1": 93.33,
+        "top5": 96.67
+      },
+      "cnn_width6": {
+        "top1": 78.33,
+        "top5": 96.67
+      },
+      "cnn_width10": {
+        "top1": 88.33,
+        "top5": 95.0
+      },
+      "cnn_width18": {
+        "top1": 83.33,
+        "top5": 95.0
+      },
+      "cnn_augmented": {
+        "top1": 85.0,
+        "top5": 95.0
+      }
+    }
+  },
+  "by_variant": {
+    "normal": {
+      "hybrid": {
+        "top1": 100.0,
+        "top5": 100.0
+      },
+      "cnn_width18": {
+        "top1": 83.33,
+        "top5": 98.33
+      },
+      "cnn_augmented": {
+        "top1": 85.0,
+        "top5": 98.33
+      }
+    },
+    "shuffled_jitter": {
+      "hybrid": {
+        "top1": 100.0,
+        "top5": 100.0
+      },
+      "cnn_width18": {
+        "top1": 88.33,
+        "top5": 98.33
+      },
+      "cnn_augmented": {
+        "top1": 88.33,
+        "top5": 98.33
+      }
+    },
+    "split_strokes": {
+      "hybrid": {
+        "top1": 78.33,
+        "top5": 91.67
+      },
+      "cnn_width18": {
+        "top1": 83.33,
+        "top5": 98.33
+      },
+      "cnn_augmented": {
+        "top1": 85.0,
+        "top5": 98.33
+      }
+    }
+  },
+  "rows": [
+    {
+      "kanji": "電",
+      "level": "N5",
+      "variant": "normal",
+      "hybrid": [
+        "電",
+        "置",
+        "愛",
+        "業",
+        "寝"
+      ],
+      "cnn_width6": [
+        "電",
+        "置",
+        "車",
+        "草",
+        "費"
+      ],
+      "ms_width6": 15.91,
+      "cnn_width10": [
+        "電",
+        "置",
+        "車",
+        "草",
+        "費"
+      ],
+      "ms_width10": 12.09,
+      "cnn_width18": [
+        "置",
+        "電",
+        "通",
+        "望",
+        "運"
+      ],
+      "ms_width18": 11.33,
+      "cnn_augmented": [
+        "置",
+        "電",
+        "通",
+        "望",
+        "運"
+      ],
+      "ms_augmented": 25.0
+    },
+    {
+      "kanji": "電",
+      "level": "N5",
+      "variant": "shuffled_jitter",
+      "hybrid": [
+        "電",
+        "置",
+        "愛",
+        "雪",
+        "業"
+      ],
+      "cnn_width6": [
+        "電",
+        "置",
+        "費",
+        "題",
+        "最"
+      ],
+      "ms_width6": 10.27,
+      "cnn_width10": [
+        "電",
+        "置",
+        "費",
+        "題",
+        "最"
+      ],
+      "ms_width10": 9.06,
+      "cnn_width18": [
+        "電",
+        "置",
+        "題",
+        "望",
+        "重"
+      ],
+      "ms_width18": 10.23,
+      "cnn_augmented": [
+        "電",
+        "置",
+        "題",
+        "重",
+        "望"
+      ],
+      "ms_augmented": 13.83
+    },
+    {
+      "kanji": "電",
+      "level": "N5",
+      "variant": "split_strokes",
+      "hybrid": [
+        "電",
+        "警",
+        "曜",
+        "置",
+        "優"
+      ],
+      "cnn_width6": [
+        "電",
+        "置",
+        "車",
+        "草",
+        "費"
+      ],
+      "ms_width6": 9.66,
+      "cnn_width10": [
+        "電",
+        "置",
+        "車",
+        "草",
+        "費"
+      ],
+      "ms_width10": 15.28,
+      "cnn_width18": [
+        "置",
+        "電",
+        "通",
+        "望",
+        "運"
+      ],
+      "ms_width18": 12.31,
+      "cnn_augmented": [
+        "置",
+        "電",
+        "通",
+        "望",
+        "運"
+      ],
+      "ms_augmented": 23.42
+    },
+    {
+      "kanji": "二",
+      "level": "N5",
+      "variant": "normal",
+      "hybrid": [
+        "二",
+        "工",
+        "才",
+        "与",
+        "口"
+      ],
+      "cnn_width6": [
+        "二",
+        "工",
+        "王",
+        "五",
+        "三"
+      ],
+      "ms_width6": 6.58,
+      "cnn_width10": [
+        "二",
+        "工",
+        "王",
+        "五",
+        "三"
+      ],
+      "ms_width10": 6.76,
+      "cnn_width18": [
+        "二",
+        "工",
+        "三",
+        "王",
+        "互"
+      ],
+      "ms_width18": 8.56,
+      "cnn_augmented": [
+        "二",
+        "工",
+        "三",
+        "王",
+        "互"
+      ],
+      "ms_augmented": 11.73
+    },
+    {
+      "kanji": "二",
+      "level": "N5",
+      "variant": "shuffled_jitter",
+      "hybrid": [
+        "二",
+        "工",
+        "才",
+        "与",
+        "口"
+      ],
+      "cnn_width6": [
+        "二",
+        "工",
+        "王",
+        "五",
+        "互"
+      ],
+      "ms_width6": 5.72,
+      "cnn_width10": [
+        "二",
+        "工",
+        "王",
+        "五",
+        "三"
+      ],
+      "ms_width10": 6.83,
+      "cnn_width18": [
+        "二",
+        "工",
+        "王",
+        "三",
+        "互"
+      ],
+      "ms_width18": 6.76,
+      "cnn_augmented": [
+        "二",
+        "工",
+        "三",
+        "王",
+        "互"
+      ],
+      "ms_augmented": 9.13
+    },
+    {
+      "kanji": "二",
+      "level": "N5",
+      "variant": "split_strokes",
+      "hybrid": [
+        "二",
+        "欠",
+        "公",
+        "六",
+        "方"
+      ],
+      "cnn_width6": [
+        "二",
+        "工",
+        "王",
+        "五",
+        "三"
+      ],
+      "ms_width6": 8.2,
+      "cnn_width10": [
+        "二",
+        "工",
+        "王",
+        "五",
+        "三"
+      ],
+      "ms_width10": 8.0,
+      "cnn_width18": [
+        "二",
+        "工",
+        "三",
+        "王",
+        "互"
+      ],
+      "ms_width18": 8.77,
+      "cnn_augmented": [
+        "二",
+        "工",
+        "三",
+        "王",
+        "互"
+      ],
+      "ms_augmented": 17.45
+    },
+    {
+      "kanji": "大",
+      "level": "N5",
+      "variant": "normal",
+      "hybrid": [
+        "大",
+        "太",
+        "犬",
+        "天",
+        "人"
+      ],
+      "cnn_width6": [
+        "太",
+        "大",
+        "人",
+        "入",
+        "六"
+      ],
+      "ms_width6": 9.32,
+      "cnn_width10": [
+        "太",
+        "入",
+        "人",
+        "大",
+        "六"
+      ],
+      "ms_width10": 5.85,
+      "cnn_width18": [
+        "太",
+        "入",
+        "人",
+        "大",
+        "六"
+      ],
+      "ms_width18": 12.93,
+      "cnn_augmented": [
+        "太",
+        "大",
+        "入",
+        "人",
+        "六"
+      ],
+      "ms_augmented": 16.93
+    },
+    {
+      "kanji": "大",
+      "level": "N5",
+      "variant": "shuffled_jitter",
+      "hybrid": [
+        "大",
+        "太",
+        "犬",
+        "天",
+        "人"
+      ],
+      "cnn_width6": [
+        "太",
+        "入",
+        "人",
+        "大",
+        "六"
+      ],
+      "ms_width6": 9.15,
+      "cnn_width10": [
+        "入",
+        "人",
+        "太",
+        "大",
+        "六"
+      ],
+      "ms_width10": 9.55,
+      "cnn_width18": [
+        "人",
+        "入",
+        "太",
+        "大",
+        "犬"
+      ],
+      "ms_width18": 10.37,
+      "cnn_augmented": [
+        "太",
+        "大",
+        "人",
+        "入",
+        "犬"
+      ],
+      "ms_augmented": 15.45
+    },
+    {
+      "kanji": "大",
+      "level": "N5",
+      "variant": "split_strokes",
+      "hybrid": [
+        "次",
+        "共",
+        "光",
+        "太",
+        "余"
+      ],
+      "cnn_width6": [
+        "太",
+        "大",
+        "人",
+        "入",
+        "六"
+      ],
+      "ms_width6": 10.35,
+      "cnn_width10": [
+        "太",
+        "入",
+        "人",
+        "大",
+        "六"
+      ],
+      "ms_width10": 9.73,
+      "cnn_width18": [
+        "太",
+        "入",
+        "人",
+        "大",
+        "六"
+      ],
+      "ms_width18": 8.68,
+      "cnn_augmented": [
+        "太",
+        "大",
+        "入",
+        "人",
+        "六"
+      ],
+      "ms_augmented": 14.54
+    },
+    {
+      "kanji": "山",
+      "level": "N5",
+      "variant": "normal",
+      "hybrid": [
+        "山",
+        "上",
+        "出",
+        "小",
+        "土"
+      ],
+      "cnn_width6": [
+        "出",
+        "山",
+        "世",
+        "止",
+        "払"
+      ],
+      "ms_width6": 6.79,
+      "cnn_width10": [
+        "出",
+        "山",
+        "世",
+        "止",
+        "曲"
+      ],
+      "ms_width10": 6.04,
+      "cnn_width18": [
+        "出",
+        "山",
+        "世",
+        "止",
+        "曲"
+      ],
+      "ms_width18": 9.39,
+      "cnn_augmented": [
+        "出",
+        "山",
+        "世",
+        "止",
+        "曲"
+      ],
+      "ms_augmented": 13.96
+    },
+    {
+      "kanji": "山",
+      "level": "N5",
+      "variant": "shuffled_jitter",
+      "hybrid": [
+        "山",
+        "上",
+        "出",
+        "小",
+        "土"
+      ],
+      "cnn_width6": [
+        "山",
+        "出",
+        "世",
+        "止",
+        "曲"
+      ],
+      "ms_width6": 8.71,
+      "cnn_width10": [
+        "山",
+        "出",
+        "世",
+        "止",
+        "曲"
+      ],
+      "ms_width10": 9.02,
+      "cnn_width18": [
+        "出",
+        "山",
+        "世",
+        "止",
+        "七"
+      ],
+      "ms_width18": 6.9,
+      "cnn_augmented": [
+        "山",
+        "出",
+        "世",
+        "止",
+        "曲"
+      ],
+      "ms_augmented": 15.25
+    },
+    {
+      "kanji": "山",
+      "level": "N5",
+      "variant": "split_strokes",
+      "hybrid": [
+        "山",
+        "出",
+        "正",
+        "在",
+        "上"
+      ],
+      "cnn_width6": [
+        "出",
+        "山",
+        "世",
+        "止",
+        "払"
+      ],
+      "ms_width6": 8.97,
+      "cnn_width10": [
+        "出",
+        "山",
+        "世",
+        "止",
+        "曲"
+      ],
+      "ms_width10": 9.49,
+      "cnn_width18": [
+        "出",
+        "山",
+        "世",
+        "止",
+        "曲"
+      ],
+      "ms_width18": 9.36,
+      "cnn_augmented": [
+        "出",
+        "山",
+        "世",
+        "止",
+        "曲"
+      ],
+      "ms_augmented": 16.4
+    },
+    {
+      "kanji": "語",
+      "level": "N5",
+      "variant": "normal",
+      "hybrid": [
+        "語",
+        "誤",
+        "話",
+        "認",
+        "読"
+      ],
+      "cnn_width6": [
+        "語",
+        "幸",
+        "話",
+        "発",
+        "能"
+      ],
+      "ms_width6": 9.89,
+      "cnn_width10": [
+        "語",
+        "幸",
+        "話",
+        "発",
+        "能"
+      ],
+      "ms_width10": 10.94,
+      "cnn_width18": [
+        "語",
+        "幸",
+        "発",
+        "乗",
+        "楽"
+      ],
+      "ms_width18": 11.34,
+      "cnn_augmented": [
+        "語",
+        "幸",
+        "発",
+        "話",
+        "乗"
+      ],
+      "ms_augmented": 18.85
+    },
+    {
+      "kanji": "語",
+      "level": "N5",
+      "variant": "shuffled_jitter",
+      "hybrid": [
+        "語",
+        "誤",
+        "話",
+        "認",
+        "読"
+      ],
+      "cnn_width6": [
+        "幸",
+        "語",
+        "発",
+        "話",
+        "楽"
+      ],
+      "ms_width6": 10.86,
+      "cnn_width10": [
+        "語",
+        "幸",
+        "発",
+        "話",
+        "辞"
+      ],
+      "ms_width10": 8.87,
+      "cnn_width18": [
+        "語",
+        "幸",
+        "発",
+        "弟",
+        "話"
+      ],
+      "ms_width18": 10.4,
+      "cnn_augmented": [
+        "語",
+        "幸",
+        "発",
+        "話",
+        "弟"
+      ],
+      "ms_augmented": 17.33
+    },
+    {
+      "kanji": "語",
+      "level": "N5",
+      "variant": "split_strokes",
+      "hybrid": [
+        "語",
+        "議",
+        "識",
+        "願",
+        "警"
+      ],
+      "cnn_width6": [
+        "語",
+        "幸",
+        "話",
+        "発",
+        "能"
+      ],
+      "ms_width6": 9.86,
+      "cnn_width10": [
+        "語",
+        "幸",
+        "話",
+        "発",
+        "能"
+      ],
+      "ms_width10": 11.25,
+      "cnn_width18": [
+        "語",
+        "幸",
+        "発",
+        "乗",
+        "楽"
+      ],
+      "ms_width18": 10.85,
+      "cnn_augmented": [
+        "語",
+        "幸",
+        "発",
+        "話",
+        "乗"
+      ],
+      "ms_augmented": 17.04
+    },
+    {
+      "kanji": "後",
+      "level": "N5",
+      "variant": "normal",
+      "hybrid": [
+        "後",
+        "待",
+        "段",
+        "政",
+        "変"
+      ],
+      "cnn_width6": [
+        "後",
+        "険",
+        "途",
+        "食",
+        "校"
+      ],
+      "ms_width6": 8.28,
+      "cnn_width10": [
+        "後",
+        "険",
+        "途",
+        "食",
+        "校"
+      ],
+      "ms_width10": 11.06,
+      "cnn_width18": [
+        "後",
+        "険",
+        "食",
+        "校",
+        "残"
+      ],
+      "ms_width18": 7.32,
+      "cnn_augmented": [
+        "後",
+        "険",
+        "残",
+        "途",
+        "校"
+      ],
+      "ms_augmented": 17.69
+    },
+    {
+      "kanji": "後",
+      "level": "N5",
+      "variant": "shuffled_jitter",
+      "hybrid": [
+        "後",
+        "待",
+        "段",
+        "政",
+        "疲"
+      ],
+      "cnn_width6": [
+        "後",
+        "険",
+        "途",
+        "機",
+        "食"
+      ],
+      "ms_width6": 7.44,
+      "cnn_width10": [
+        "後",
+        "険",
+        "途",
+        "校",
+        "絵"
+      ],
+      "ms_width10": 6.73,
+      "cnn_width18": [
+        "後",
+        "険",
+        "途",
+        "食",
+        "残"
+      ],
+      "ms_width18": 7.87,
+      "cnn_augmented": [
+        "後",
+        "険",
+        "途",
+        "絵",
+        "残"
+      ],
+      "ms_augmented": 10.39
+    },
+    {
+      "kanji": "後",
+      "level": "N5",
+      "variant": "split_strokes",
+      "hybrid": [
+        "後",
+        "職",
+        "観",
+        "類",
+        "識"
+      ],
+      "cnn_width6": [
+        "後",
+        "険",
+        "途",
+        "食",
+        "校"
+      ],
+      "ms_width6": 8.42,
+      "cnn_width10": [
+        "後",
+        "険",
+        "途",
+        "食",
+        "校"
+      ],
+      "ms_width10": 8.23,
+      "cnn_width18": [
+        "後",
+        "険",
+        "食",
+        "校",
+        "残"
+      ],
+      "ms_width18": 7.97,
+      "cnn_augmented": [
+        "後",
+        "険",
+        "残",
+        "途",
+        "校"
+      ],
+      "ms_augmented": 12.5
+    },
+    {
+      "kanji": "木",
+      "level": "N5",
+      "variant": "normal",
+      "hybrid": [
+        "木",
+        "水",
+        "本",
+        "中",
+        "未"
+      ],
+      "cnn_width6": [
+        "木",
+        "本",
+        "水",
+        "外",
+        "六"
+      ],
+      "ms_width6": 7.82,
+      "cnn_width10": [
+        "木",
+        "外",
+        "本",
+        "水",
+        "六"
+      ],
+      "ms_width10": 9.07,
+      "cnn_width18": [
+        "木",
+        "本",
+        "六",
+        "水",
+        "外"
+      ],
+      "ms_width18": 9.17,
+      "cnn_augmented": [
+        "木",
+        "本",
+        "六",
+        "水",
+        "外"
+      ],
+      "ms_augmented": 15.46
+    },
+    {
+      "kanji": "木",
+      "level": "N5",
+      "variant": "shuffled_jitter",
+      "hybrid": [
+        "木",
+        "水",
+        "本",
+        "中",
+        "未"
+      ],
+      "cnn_width6": [
+        "木",
+        "本",
+        "外",
+        "水",
+        "六"
+      ],
+      "ms_width6": 12.27,
+      "cnn_width10": [
+        "木",
+        "外",
+        "本",
+        "水",
+        "先"
+      ],
+      "ms_width10": 10.3,
+      "cnn_width18": [
+        "木",
+        "本",
+        "六",
+        "水",
+        "外"
+      ],
+      "ms_width18": 8.16,
+      "cnn_augmented": [
+        "木",
+        "本",
+        "六",
+        "水",
+        "洗"
+      ],
+      "ms_augmented": 14.5
+    },
+    {
+      "kanji": "木",
+      "level": "N5",
+      "variant": "split_strokes",
+      "hybrid": [
+        "木",
+        "妹",
+        "供",
+        "京",
+        "命"
+      ],
+      "cnn_width6": [
+        "木",
+        "本",
+        "水",
+        "外",
+        "六"
+      ],
+      "ms_width6": 7.87,
+      "cnn_width10": [
+        "木",
+        "外",
+        "本",
+        "水",
+        "六"
+      ],
+      "ms_width10": 9.78,
+      "cnn_width18": [
+        "木",
+        "本",
+        "六",
+        "水",
+        "外"
+      ],
+      "ms_width18": 9.65,
+      "cnn_augmented": [
+        "木",
+        "本",
+        "六",
+        "水",
+        "外"
+      ],
+      "ms_augmented": 14.58
+    },
+    {
+      "kanji": "国",
+      "level": "N5",
+      "variant": "normal",
+      "hybrid": [
+        "国",
+        "困",
+        "図",
+        "因",
+        "居"
+      ],
+      "cnn_width6": [
+        "国",
+        "画",
+        "回",
+        "面",
+        "目"
+      ],
+      "ms_width6": 7.37,
+      "cnn_width10": [
+        "国",
+        "画",
+        "回",
+        "面",
+        "困"
+      ],
+      "ms_width10": 7.12,
+      "cnn_width18": [
+        "国",
+        "画",
+        "回",
+        "園",
+        "良"
+      ],
+      "ms_width18": 8.0,
+      "cnn_augmented": [
+        "国",
+        "回",
+        "画",
+        "良",
+        "園"
+      ],
+      "ms_augmented": 11.88
+    },
+    {
+      "kanji": "国",
+      "level": "N5",
+      "variant": "shuffled_jitter",
+      "hybrid": [
+        "国",
+        "困",
+        "図",
+        "因",
+        "面"
+      ],
+      "cnn_width6": [
+        "国",
+        "回",
+        "画",
+        "目",
+        "面"
+      ],
+      "ms_width6": 10.48,
+      "cnn_width10": [
+        "国",
+        "画",
+        "回",
+        "園",
+        "官"
+      ],
+      "ms_width10": 9.68,
+      "cnn_width18": [
+        "国",
+        "画",
+        "回",
+        "官",
+        "園"
+      ],
+      "ms_width18": 11.12,
+      "cnn_augmented": [
+        "国",
+        "画",
+        "回",
+        "官",
+        "良"
+      ],
+      "ms_augmented": 14.66
+    },
+    {
+      "kanji": "国",
+      "level": "N5",
+      "variant": "split_strokes",
+      "hybrid": [
+        "国",
+        "薬",
+        "館",
+        "頭",
+        "頼"
+      ],
+      "cnn_width6": [
+        "国",
+        "画",
+        "回",
+        "面",
+        "目"
+      ],
+      "ms_width6": 7.2,
+      "cnn_width10": [
+        "国",
+        "画",
+        "回",
+        "面",
+        "困"
+      ],
+      "ms_width10": 7.15,
+      "cnn_width18": [
+        "国",
+        "画",
+        "回",
+        "園",
+        "良"
+      ],
+      "ms_width18": 9.49,
+      "cnn_augmented": [
+        "国",
+        "回",
+        "画",
+        "良",
+        "園"
+      ],
+      "ms_augmented": 12.99
+    },
+    {
+      "kanji": "万",
+      "level": "N5",
+      "variant": "normal",
+      "hybrid": [
+        "万",
+        "下",
+        "不",
+        "天",
+        "方"
+      ],
+      "cnn_width6": [
+        "万",
+        "元",
+        "兄",
+        "方",
+        "六"
+      ],
+      "ms_width6": 8.39,
+      "cnn_width10": [
+        "万",
+        "元",
+        "兄",
+        "方",
+        "六"
+      ],
+      "ms_width10": 7.67,
+      "cnn_width18": [
+        "万",
+        "方",
+        "元",
+        "六",
+        "京"
+      ],
+      "ms_width18": 8.94,
+      "cnn_augmented": [
+        "万",
+        "方",
+        "六",
+        "元",
+        "京"
+      ],
+      "ms_augmented": 13.37
+    },
+    {
+      "kanji": "万",
+      "level": "N5",
+      "variant": "shuffled_jitter",
+      "hybrid": [
+        "万",
+        "下",
+        "不",
+        "天",
+        "大"
+      ],
+      "cnn_width6": [
+        "万",
+        "元",
+        "兄",
+        "方",
+        "六"
+      ],
+      "ms_width6": 7.58,
+      "cnn_width10": [
+        "万",
+        "元",
+        "兄",
+        "方",
+        "打"
+      ],
+      "ms_width10": 6.6,
+      "cnn_width18": [
+        "万",
+        "方",
+        "元",
+        "六",
+        "肉"
+      ],
+      "ms_width18": 8.66,
+      "cnn_augmented": [
+        "万",
+        "方",
+        "六",
+        "元",
+        "兄"
+      ],
+      "ms_augmented": 11.06
+    },
+    {
+      "kanji": "万",
+      "level": "N5",
+      "variant": "split_strokes",
+      "hybrid": [
+        "万",
+        "行",
+        "危",
+        "冷",
+        "百"
+      ],
+      "cnn_width6": [
+        "万",
+        "元",
+        "兄",
+        "方",
+        "六"
+      ],
+      "ms_width6": 9.3,
+      "cnn_width10": [
+        "万",
+        "元",
+        "兄",
+        "方",
+        "六"
+      ],
+      "ms_width10": 8.32,
+      "cnn_width18": [
+        "万",
+        "方",
+        "元",
+        "六",
+        "京"
+      ],
+      "ms_width18": 7.27,
+      "cnn_augmented": [
+        "万",
+        "方",
+        "六",
+        "元",
+        "京"
+      ],
+      "ms_augmented": 12.01
+    },
+    {
+      "kanji": "火",
+      "level": "N5",
+      "variant": "normal",
+      "hybrid": [
+        "火",
+        "犬",
+        "欠",
+        "水",
+        "夫"
+      ],
+      "cnn_width6": [
+        "水",
+        "火",
+        "込",
+        "必",
+        "放"
+      ],
+      "ms_width6": 8.87,
+      "cnn_width10": [
+        "水",
+        "火",
+        "必",
+        "込",
+        "放"
+      ],
+      "ms_width10": 9.77,
+      "cnn_width18": [
+        "水",
+        "火",
+        "必",
+        "込",
+        "払"
+      ],
+      "ms_width18": 9.13,
+      "cnn_augmented": [
+        "水",
+        "火",
+        "必",
+        "込",
+        "払"
+      ],
+      "ms_augmented": 12.61
+    },
+    {
+      "kanji": "火",
+      "level": "N5",
+      "variant": "shuffled_jitter",
+      "hybrid": [
+        "火",
+        "犬",
+        "欠",
+        "水",
+        "夫"
+      ],
+      "cnn_width6": [
+        "水",
+        "火",
+        "込",
+        "必",
+        "放"
+      ],
+      "ms_width6": 7.28,
+      "cnn_width10": [
+        "水",
+        "火",
+        "込",
+        "必",
+        "放"
+      ],
+      "ms_width10": 7.6,
+      "cnn_width18": [
+        "水",
+        "火",
+        "込",
+        "必",
+        "放"
+      ],
+      "ms_width18": 7.43,
+      "cnn_augmented": [
+        "水",
+        "火",
+        "込",
+        "必",
+        "放"
+      ],
+      "ms_augmented": 12.04
+    },
+    {
+      "kanji": "火",
+      "level": "N5",
+      "variant": "split_strokes",
+      "hybrid": [
+        "火",
+        "突",
+        "東",
+        "彼",
+        "使"
+      ],
+      "cnn_width6": [
+        "水",
+        "火",
+        "込",
+        "必",
+        "放"
+      ],
+      "ms_width6": 9.93,
+      "cnn_width10": [
+        "水",
+        "火",
+        "必",
+        "込",
+        "放"
+      ],
+      "ms_width10": 11.28,
+      "cnn_width18": [
+        "水",
+        "火",
+        "必",
+        "込",
+        "払"
+      ],
+      "ms_width18": 11.9,
+      "cnn_augmented": [
+        "水",
+        "火",
+        "必",
+        "込",
+        "払"
+      ],
+      "ms_augmented": 16.03
+    },
+    {
+      "kanji": "小",
+      "level": "N5",
+      "variant": "normal",
+      "hybrid": [
+        "小",
+        "川",
+        "不",
+        "山",
+        "水"
+      ],
+      "cnn_width6": [
+        "小",
+        "川",
+        "八",
+        "人",
+        "本"
+      ],
+      "ms_width6": 8.59,
+      "cnn_width10": [
+        "小",
+        "川",
+        "本",
+        "一",
+        "八"
+      ],
+      "ms_width10": 7.43,
+      "cnn_width18": [
+        "小",
+        "川",
+        "本",
+        "八",
+        "人"
+      ],
+      "ms_width18": 7.69,
+      "cnn_augmented": [
+        "小",
+        "川",
+        "本",
+        "外",
+        "一"
+      ],
+      "ms_augmented": 14.16
+    },
+    {
+      "kanji": "小",
+      "level": "N5",
+      "variant": "shuffled_jitter",
+      "hybrid": [
+        "小",
+        "川",
+        "山",
+        "不",
+        "水"
+      ],
+      "cnn_width6": [
+        "小",
+        "川",
+        "八",
+        "本",
+        "人"
+      ],
+      "ms_width6": 7.58,
+      "cnn_width10": [
+        "小",
+        "川",
+        "本",
+        "一",
+        "八"
+      ],
+      "ms_width10": 8.35,
+      "cnn_width18": [
+        "小",
+        "川",
+        "本",
+        "八",
+        "人"
+      ],
+      "ms_width18": 7.95,
+      "cnn_augmented": [
+        "小",
+        "川",
+        "本",
+        "外",
+        "八"
+      ],
+      "ms_augmented": 13.38
+    },
+    {
+      "kanji": "小",
+      "level": "N5",
+      "variant": "split_strokes",
+      "hybrid": [
+        "小",
+        "肉",
+        "地",
+        "出",
+        "存"
+      ],
+      "cnn_width6": [
+        "小",
+        "川",
+        "八",
+        "人",
+        "本"
+      ],
+      "ms_width6": 10.29,
+      "cnn_width10": [
+        "小",
+        "川",
+        "本",
+        "一",
+        "八"
+      ],
+      "ms_width10": 10.99,
+      "cnn_width18": [
+        "小",
+        "川",
+        "本",
+        "八",
+        "人"
+      ],
+      "ms_width18": 10.76,
+      "cnn_augmented": [
+        "小",
+        "川",
+        "本",
+        "外",
+        "一"
+      ],
+      "ms_augmented": 14.7
+    },
+    {
+      "kanji": "九",
+      "level": "N5",
+      "variant": "normal",
+      "hybrid": [
+        "九",
+        "人",
+        "入",
+        "力",
+        "大"
+      ],
+      "cnn_width6": [
+        "九",
+        "礼",
+        "対",
+        "六",
+        "八"
+      ],
+      "ms_width6": 8.38,
+      "cnn_width10": [
+        "九",
+        "礼",
+        "心",
+        "八",
+        "対"
+      ],
+      "ms_width10": 40.5,
+      "cnn_width18": [
+        "九",
+        "礼",
+        "心",
+        "犯",
+        "八"
+      ],
+      "ms_width18": 28.0,
+      "cnn_augmented": [
+        "九",
+        "礼",
+        "心",
+        "犯",
+        "八"
+      ],
+      "ms_augmented": 25.11
+    },
+    {
+      "kanji": "九",
+      "level": "N5",
+      "variant": "shuffled_jitter",
+      "hybrid": [
+        "九",
+        "人",
+        "入",
+        "力",
+        "大"
+      ],
+      "cnn_width6": [
+        "九",
+        "礼",
+        "花",
+        "私",
+        "六"
+      ],
+      "ms_width6": 9.76,
+      "cnn_width10": [
+        "九",
+        "礼",
+        "対",
+        "私",
+        "六"
+      ],
+      "ms_width10": 9.41,
+      "cnn_width18": [
+        "九",
+        "礼",
+        "犯",
+        "花",
+        "北"
+      ],
+      "ms_width18": 9.69,
+      "cnn_augmented": [
+        "九",
+        "礼",
+        "犯",
+        "心",
+        "花"
+      ],
+      "ms_augmented": 14.59
+    },
+    {
+      "kanji": "九",
+      "level": "N5",
+      "variant": "split_strokes",
+      "hybrid": [
+        "元",
+        "九",
+        "六",
+        "兄",
+        "欠"
+      ],
+      "cnn_width6": [
+        "九",
+        "礼",
+        "対",
+        "六",
+        "八"
+      ],
+      "ms_width6": 10.53,
+      "cnn_width10": [
+        "九",
+        "礼",
+        "心",
+        "八",
+        "対"
+      ],
+      "ms_width10": 14.57,
+      "cnn_width18": [
+        "九",
+        "礼",
+        "心",
+        "犯",
+        "八"
+      ],
+      "ms_width18": 10.8,
+      "cnn_augmented": [
+        "九",
+        "礼",
+        "心",
+        "犯",
+        "八"
+      ],
+      "ms_augmented": 18.9
+    },
+    {
+      "kanji": "父",
+      "level": "N5",
+      "variant": "normal",
+      "hybrid": [
+        "父",
+        "文",
+        "欠",
+        "火",
+        "犬"
+      ],
+      "cnn_width6": [
+        "父",
+        "欠",
+        "女",
+        "公",
+        "夕"
+      ],
+      "ms_width6": 7.77,
+      "cnn_width10": [
+        "父",
+        "欠",
+        "女",
+        "公",
+        "夕"
+      ],
+      "ms_width10": 8.68,
+      "cnn_width18": [
+        "父",
+        "欠",
+        "公",
+        "女",
+        "夕"
+      ],
+      "ms_width18": 10.97,
+      "cnn_augmented": [
+        "父",
+        "欠",
+        "女",
+        "公",
+        "夕"
+      ],
+      "ms_augmented": 17.6
+    },
+    {
+      "kanji": "父",
+      "level": "N5",
+      "variant": "shuffled_jitter",
+      "hybrid": [
+        "父",
+        "文",
+        "欠",
+        "火",
+        "犬"
+      ],
+      "cnn_width6": [
+        "父",
+        "欠",
+        "女",
+        "公",
+        "夕"
+      ],
+      "ms_width6": 9.03,
+      "cnn_width10": [
+        "父",
+        "欠",
+        "女",
+        "公",
+        "夕"
+      ],
+      "ms_width10": 11.52,
+      "cnn_width18": [
+        "父",
+        "欠",
+        "公",
+        "女",
+        "夕"
+      ],
+      "ms_width18": 10.06,
+      "cnn_augmented": [
+        "父",
+        "欠",
+        "女",
+        "公",
+        "夕"
+      ],
+      "ms_augmented": 17.32
+    },
+    {
+      "kanji": "父",
+      "level": "N5",
+      "variant": "split_strokes",
+      "hybrid": [
+        "父",
+        "彼",
+        "突",
+        "法",
+        "具"
+      ],
+      "cnn_width6": [
+        "父",
+        "欠",
+        "女",
+        "公",
+        "夕"
+      ],
+      "ms_width6": 8.02,
+      "cnn_width10": [
+        "父",
+        "欠",
+        "女",
+        "公",
+        "夕"
+      ],
+      "ms_width10": 9.14,
+      "cnn_width18": [
+        "父",
+        "欠",
+        "公",
+        "女",
+        "夕"
+      ],
+      "ms_width18": 9.48,
+      "cnn_augmented": [
+        "父",
+        "欠",
+        "女",
+        "公",
+        "夕"
+      ],
+      "ms_augmented": 16.2
+    },
+    {
+      "kanji": "百",
+      "level": "N5",
+      "variant": "normal",
+      "hybrid": [
+        "百",
+        "白",
+        "自",
+        "目",
+        "西"
+      ],
+      "cnn_width6": [
+        "百",
+        "否",
+        "古",
+        "官",
+        "石"
+      ],
+      "ms_width6": 12.7,
+      "cnn_width10": [
+        "百",
+        "古",
+        "否",
+        "官",
+        "面"
+      ],
+      "ms_width10": 9.54,
+      "cnn_width18": [
+        "百",
+        "古",
+        "否",
+        "官",
+        "号"
+      ],
+      "ms_width18": 9.37,
+      "cnn_augmented": [
+        "百",
+        "古",
+        "否",
+        "官",
+        "号"
+      ],
+      "ms_augmented": 14.45
+    },
+    {
+      "kanji": "百",
+      "level": "N5",
+      "variant": "shuffled_jitter",
+      "hybrid": [
+        "百",
+        "白",
+        "自",
+        "目",
+        "西"
+      ],
+      "cnn_width6": [
+        "百",
+        "古",
+        "官",
+        "否",
+        "面"
+      ],
+      "ms_width6": 8.15,
+      "cnn_width10": [
+        "百",
+        "否",
+        "官",
+        "古",
+        "面"
+      ],
+      "ms_width10": 8.43,
+      "cnn_width18": [
+        "百",
+        "古",
+        "否",
+        "官",
+        "石"
+      ],
+      "ms_width18": 9.34,
+      "cnn_augmented": [
+        "百",
+        "否",
+        "古",
+        "号",
+        "官"
+      ],
+      "ms_augmented": 17.07
+    },
+    {
+      "kanji": "百",
+      "level": "N5",
+      "variant": "split_strokes",
+      "hybrid": [
+        "百",
+        "番",
+        "最",
+        "富",
+        "着"
+      ],
+      "cnn_width6": [
+        "百",
+        "否",
+        "古",
+        "官",
+        "石"
+      ],
+      "ms_width6": 18.98,
+      "cnn_width10": [
+        "百",
+        "古",
+        "否",
+        "官",
+        "面"
+      ],
+      "ms_width10": 19.64,
+      "cnn_width18": [
+        "百",
+        "古",
+        "否",
+        "官",
+        "号"
+      ],
+      "ms_width18": 46.04,
+      "cnn_augmented": [
+        "百",
+        "古",
+        "否",
+        "官",
+        "号"
+      ],
+      "ms_augmented": 358.49
+    },
+    {
+      "kanji": "川",
+      "level": "N5",
+      "variant": "normal",
+      "hybrid": [
+        "川",
+        "小",
+        "切",
+        "用",
+        "円"
+      ],
+      "cnn_width6": [
+        "川",
+        "別",
+        "加",
+        "八",
+        "小"
+      ],
+      "ms_width6": 257.48,
+      "cnn_width10": [
+        "川",
+        "別",
+        "加",
+        "八",
+        "小"
+      ],
+      "ms_width10": 163.39,
+      "cnn_width18": [
+        "川",
+        "小",
+        "八",
+        "四",
+        "別"
+      ],
+      "ms_width18": 27.99,
+      "cnn_augmented": [
+        "川",
+        "小",
+        "八",
+        "別",
+        "四"
+      ],
+      "ms_augmented": 30.75
+    },
+    {
+      "kanji": "川",
+      "level": "N5",
+      "variant": "shuffled_jitter",
+      "hybrid": [
+        "川",
+        "小",
+        "切",
+        "用",
+        "円"
+      ],
+      "cnn_width6": [
+        "川",
+        "別",
+        "八",
+        "小",
+        "加"
+      ],
+      "ms_width6": 24.71,
+      "cnn_width10": [
+        "川",
+        "八",
+        "別",
+        "加",
+        "小"
+      ],
+      "ms_width10": 14.65,
+      "cnn_width18": [
+        "川",
+        "小",
+        "八",
+        "別",
+        "四"
+      ],
+      "ms_width18": 18.02,
+      "cnn_augmented": [
+        "川",
+        "小",
+        "八",
+        "別",
+        "四"
+      ],
+      "ms_augmented": 30.91
+    },
+    {
+      "kanji": "川",
+      "level": "N5",
+      "variant": "split_strokes",
+      "hybrid": [
+        "川",
+        "次",
+        "伝",
+        "米",
+        "休"
+      ],
+      "cnn_width6": [
+        "川",
+        "別",
+        "加",
+        "八",
+        "小"
+      ],
+      "ms_width6": 15.06,
+      "cnn_width10": [
+        "川",
+        "別",
+        "加",
+        "八",
+        "小"
+      ],
+      "ms_width10": 16.41,
+      "cnn_width18": [
+        "川",
+        "小",
+        "八",
+        "四",
+        "別"
+      ],
+      "ms_width18": 27.89,
+      "cnn_augmented": [
+        "川",
+        "小",
+        "八",
+        "別",
+        "四"
+      ],
+      "ms_augmented": 35.47
+    },
+    {
+      "kanji": "出",
+      "level": "N5",
+      "variant": "normal",
+      "hybrid": [
+        "出",
+        "世",
+        "去",
+        "由",
+        "王"
+      ],
+      "cnn_width6": [
+        "出",
+        "世",
+        "山",
+        "仕",
+        "止"
+      ],
+      "ms_width6": 96.15,
+      "cnn_width10": [
+        "出",
+        "世",
+        "山",
+        "仕",
+        "曲"
+      ],
+      "ms_width10": 49.51,
+      "cnn_width18": [
+        "出",
+        "世",
+        "山",
+        "払",
+        "止"
+      ],
+      "ms_width18": 236.33,
+      "cnn_augmented": [
+        "出",
+        "世",
+        "山",
+        "仕",
+        "止"
+      ],
+      "ms_augmented": 80.85
+    },
+    {
+      "kanji": "出",
+      "level": "N5",
+      "variant": "shuffled_jitter",
+      "hybrid": [
+        "出",
+        "世",
+        "去",
+        "由",
+        "未"
+      ],
+      "cnn_width6": [
+        "出",
+        "世",
+        "山",
+        "仕",
+        "止"
+      ],
+      "ms_width6": 38.45,
+      "cnn_width10": [
+        "出",
+        "世",
+        "山",
+        "仕",
+        "判"
+      ],
+      "ms_width10": 21.34,
+      "cnn_width18": [
+        "出",
+        "世",
+        "山",
+        "仕",
+        "止"
+      ],
+      "ms_width18": 17.01,
+      "cnn_augmented": [
+        "出",
+        "世",
+        "山",
+        "止",
+        "仕"
+      ],
+      "ms_augmented": 26.23
+    },
+    {
+      "kanji": "出",
+      "level": "N5",
+      "variant": "split_strokes",
+      "hybrid": [
+        "出",
+        "借",
+        "途",
+        "値",
+        "息"
+      ],
+      "cnn_width6": [
+        "出",
+        "世",
+        "山",
+        "仕",
+        "止"
+      ],
+      "ms_width6": 15.9,
+      "cnn_width10": [
+        "出",
+        "世",
+        "山",
+        "仕",
+        "曲"
+      ],
+      "ms_width10": 21.73,
+      "cnn_width18": [
+        "出",
+        "世",
+        "山",
+        "払",
+        "止"
+      ],
+      "ms_width18": 16.06,
+      "cnn_augmented": [
+        "出",
+        "世",
+        "山",
+        "仕",
+        "止"
+      ],
+      "ms_augmented": 61.57
+    },
+    {
+      "kanji": "時",
+      "level": "N5",
+      "variant": "normal",
+      "hybrid": [
+        "時",
+        "特",
+        "持",
+        "待",
+        "徒"
+      ],
+      "cnn_width6": [
+        "時",
+        "持",
+        "断",
+        "特",
+        "暗"
+      ],
+      "ms_width6": 16.34,
+      "cnn_width10": [
+        "時",
+        "持",
+        "暗",
+        "断",
+        "特"
+      ],
+      "ms_width10": 39.92,
+      "cnn_width18": [
+        "時",
+        "持",
+        "断",
+        "暗",
+        "特"
+      ],
+      "ms_width18": 42.65,
+      "cnn_augmented": [
+        "時",
+        "持",
+        "断",
+        "特",
+        "暗"
+      ],
+      "ms_augmented": 40.27
+    },
+    {
+      "kanji": "時",
+      "level": "N5",
+      "variant": "shuffled_jitter",
+      "hybrid": [
+        "時",
+        "特",
+        "持",
+        "待",
+        "徒"
+      ],
+      "cnn_width6": [
+        "時",
+        "持",
+        "断",
+        "特",
+        "暗"
+      ],
+      "ms_width6": 26.31,
+      "cnn_width10": [
+        "時",
+        "持",
+        "暗",
+        "断",
+        "特"
+      ],
+      "ms_width10": 16.37,
+      "cnn_width18": [
+        "時",
+        "特",
+        "持",
+        "断",
+        "暗"
+      ],
+      "ms_width18": 25.49,
+      "cnn_augmented": [
+        "時",
+        "断",
+        "持",
+        "特",
+        "係"
+      ],
+      "ms_augmented": 71.78
+    },
+    {
+      "kanji": "時",
+      "level": "N5",
+      "variant": "split_strokes",
+      "hybrid": [
+        "時",
+        "議",
+        "識",
+        "職",
+        "願"
+      ],
+      "cnn_width6": [
+        "時",
+        "持",
+        "断",
+        "特",
+        "暗"
+      ],
+      "ms_width6": 349.86,
+      "cnn_width10": [
+        "時",
+        "持",
+        "暗",
+        "断",
+        "特"
+      ],
+      "ms_width10": 226.84,
+      "cnn_width18": [
+        "時",
+        "持",
+        "断",
+        "暗",
+        "特"
+      ],
+      "ms_width18": 37.47,
+      "cnn_augmented": [
+        "時",
+        "持",
+        "断",
+        "特",
+        "暗"
+      ],
+      "ms_augmented": 34.45
+    },
+    {
+      "kanji": "半",
+      "level": "N5",
+      "variant": "normal",
+      "hybrid": [
+        "半",
+        "申",
+        "米",
+        "平",
+        "年"
+      ],
+      "cnn_width6": [
+        "半",
+        "老",
+        "苦",
+        "主",
+        "幸"
+      ],
+      "ms_width6": 60.17,
+      "cnn_width10": [
+        "半",
+        "老",
+        "苦",
+        "主",
+        "幸"
+      ],
+      "ms_width10": 14.63,
+      "cnn_width18": [
+        "半",
+        "苦",
+        "老",
+        "主",
+        "幸"
+      ],
+      "ms_width18": 88.95,
+      "cnn_augmented": [
+        "半",
+        "苦",
+        "主",
+        "幸",
+        "老"
+      ],
+      "ms_augmented": 49.12
+    },
+    {
+      "kanji": "半",
+      "level": "N5",
+      "variant": "shuffled_jitter",
+      "hybrid": [
+        "半",
+        "申",
+        "米",
+        "平",
+        "年"
+      ],
+      "cnn_width6": [
+        "半",
+        "老",
+        "苦",
+        "主",
+        "幸"
+      ],
+      "ms_width6": 15.43,
+      "cnn_width10": [
+        "半",
+        "老",
+        "苦",
+        "主",
+        "幸"
+      ],
+      "ms_width10": 14.54,
+      "cnn_width18": [
+        "半",
+        "苦",
+        "幸",
+        "主",
+        "老"
+      ],
+      "ms_width18": 14.19,
+      "cnn_augmented": [
+        "半",
+        "苦",
+        "老",
+        "主",
+        "幸"
+      ],
+      "ms_augmented": 23.69
+    },
+    {
+      "kanji": "半",
+      "level": "N5",
+      "variant": "split_strokes",
+      "hybrid": [
+        "半",
+        "笑",
+        "浮",
+        "旅",
+        "格"
+      ],
+      "cnn_width6": [
+        "半",
+        "老",
+        "苦",
+        "主",
+        "幸"
+      ],
+      "ms_width6": 21.15,
+      "cnn_width10": [
+        "半",
+        "老",
+        "苦",
+        "主",
+        "幸"
+      ],
+      "ms_width10": 14.17,
+      "cnn_width18": [
+        "半",
+        "苦",
+        "老",
+        "主",
+        "幸"
+      ],
+      "ms_width18": 12.98,
+      "cnn_augmented": [
+        "半",
+        "苦",
+        "主",
+        "幸",
+        "老"
+      ],
+      "ms_augmented": 17.31
+    },
+    {
+      "kanji": "水",
+      "level": "N5",
+      "variant": "normal",
+      "hybrid": [
+        "水",
+        "木",
+        "中",
+        "火",
+        "収"
+      ],
+      "cnn_width6": [
+        "水",
+        "米",
+        "本",
+        "木",
+        "犬"
+      ],
+      "ms_width6": 7.69,
+      "cnn_width10": [
+        "水",
+        "米",
+        "本",
+        "木",
+        "犬"
+      ],
+      "ms_width10": 7.8,
+      "cnn_width18": [
+        "水",
+        "木",
+        "本",
+        "米",
+        "先"
+      ],
+      "ms_width18": 8.12,
+      "cnn_augmented": [
+        "水",
+        "米",
+        "木",
+        "本",
+        "犬"
+      ],
+      "ms_augmented": 12.67
+    },
+    {
+      "kanji": "水",
+      "level": "N5",
+      "variant": "shuffled_jitter",
+      "hybrid": [
+        "水",
+        "木",
+        "中",
+        "火",
+        "収"
+      ],
+      "cnn_width6": [
+        "水",
+        "米",
+        "本",
+        "木",
+        "犬"
+      ],
+      "ms_width6": 7.98,
+      "cnn_width10": [
+        "水",
+        "米",
+        "本",
+        "木",
+        "犬"
+      ],
+      "ms_width10": 8.32,
+      "cnn_width18": [
+        "水",
+        "米",
+        "本",
+        "木",
+        "犬"
+      ],
+      "ms_width18": 8.47,
+      "cnn_augmented": [
+        "水",
+        "米",
+        "本",
+        "木",
+        "犬"
+      ],
+      "ms_augmented": 16.04
+    },
+    {
+      "kanji": "水",
+      "level": "N5",
+      "variant": "split_strokes",
+      "hybrid": [
+        "供",
+        "水",
+        "妹",
+        "歩",
+        "京"
+      ],
+      "cnn_width6": [
+        "水",
+        "米",
+        "本",
+        "木",
+        "犬"
+      ],
+      "ms_width6": 7.1,
+      "cnn_width10": [
+        "水",
+        "米",
+        "本",
+        "木",
+        "犬"
+      ],
+      "ms_width10": 7.3,
+      "cnn_width18": [
+        "水",
+        "木",
+        "本",
+        "米",
+        "先"
+      ],
+      "ms_width18": 7.37,
+      "cnn_augmented": [
+        "水",
+        "米",
+        "木",
+        "本",
+        "犬"
+      ],
+      "ms_augmented": 12.03
+    },
+    {
+      "kanji": "西",
+      "level": "N5",
+      "variant": "normal",
+      "hybrid": [
+        "西",
+        "曲",
+        "両",
+        "百",
+        "因"
+      ],
+      "cnn_width6": [
+        "西",
+        "近",
+        "五",
+        "正",
+        "広"
+      ],
+      "ms_width6": 8.41,
+      "cnn_width10": [
+        "西",
+        "近",
+        "五",
+        "正",
+        "広"
+      ],
+      "ms_width10": 6.74,
+      "cnn_width18": [
+        "西",
+        "近",
+        "五",
+        "正",
+        "広"
+      ],
+      "ms_width18": 6.63,
+      "cnn_augmented": [
+        "西",
+        "近",
+        "五",
+        "正",
+        "広"
+      ],
+      "ms_augmented": 13.57
+    },
+    {
+      "kanji": "西",
+      "level": "N5",
+      "variant": "shuffled_jitter",
+      "hybrid": [
+        "西",
+        "曲",
+        "両",
+        "百",
+        "因"
+      ],
+      "cnn_width6": [
+        "西",
+        "近",
+        "五",
+        "正",
+        "広"
+      ],
+      "ms_width6": 7.79,
+      "cnn_width10": [
+        "西",
+        "近",
+        "五",
+        "正",
+        "広"
+      ],
+      "ms_width10": 6.72,
+      "cnn_width18": [
+        "西",
+        "近",
+        "五",
+        "正",
+        "広"
+      ],
+      "ms_width18": 11.16,
+      "cnn_augmented": [
+        "西",
+        "近",
+        "五",
+        "正",
+        "広"
+      ],
+      "ms_augmented": 11.34
+    },
+    {
+      "kanji": "西",
+      "level": "N5",
+      "variant": "split_strokes",
+      "hybrid": [
+        "西",
+        "港",
+        "最",
+        "悲",
+        "陽"
+      ],
+      "cnn_width6": [
+        "西",
+        "近",
+        "五",
+        "正",
+        "広"
+      ],
+      "ms_width6": 6.56,
+      "cnn_width10": [
+        "西",
+        "近",
+        "五",
+        "正",
+        "広"
+      ],
+      "ms_width10": 9.18,
+      "cnn_width18": [
+        "西",
+        "近",
+        "五",
+        "正",
+        "広"
+      ],
+      "ms_width18": 8.41,
+      "cnn_augmented": [
+        "西",
+        "近",
+        "五",
+        "正",
+        "広"
+      ],
+      "ms_augmented": 9.4
+    },
+    {
+      "kanji": "重",
+      "level": "N4",
+      "variant": "normal",
+      "hybrid": [
+        "重",
+        "乗",
+        "昼",
+        "首",
+        "屋"
+      ],
+      "cnn_width6": [
+        "重",
+        "車",
+        "真",
+        "室",
+        "草"
+      ],
+      "ms_width6": 6.02,
+      "cnn_width10": [
+        "重",
+        "車",
+        "真",
+        "室",
+        "責"
+      ],
+      "ms_width10": 7.74,
+      "cnn_width18": [
+        "重",
+        "真",
+        "責",
+        "車",
+        "喜"
+      ],
+      "ms_width18": 7.67,
+      "cnn_augmented": [
+        "重",
+        "真",
+        "車",
+        "責",
+        "草"
+      ],
+      "ms_augmented": 12.51
+    },
+    {
+      "kanji": "重",
+      "level": "N4",
+      "variant": "shuffled_jitter",
+      "hybrid": [
+        "重",
+        "昼",
+        "乗",
+        "首",
+        "屋"
+      ],
+      "cnn_width6": [
+        "重",
+        "真",
+        "車",
+        "責",
+        "室"
+      ],
+      "ms_width6": 6.93,
+      "cnn_width10": [
+        "重",
+        "真",
+        "車",
+        "責",
+        "室"
+      ],
+      "ms_width10": 6.27,
+      "cnn_width18": [
+        "重",
+        "真",
+        "責",
+        "喜",
+        "車"
+      ],
+      "ms_width18": 6.86,
+      "cnn_augmented": [
+        "重",
+        "真",
+        "喜",
+        "責",
+        "草"
+      ],
+      "ms_augmented": 13.98
+    },
+    {
+      "kanji": "重",
+      "level": "N4",
+      "variant": "split_strokes",
+      "hybrid": [
+        "観",
+        "重",
+        "難",
+        "曜",
+        "議"
+      ],
+      "cnn_width6": [
+        "重",
+        "車",
+        "真",
+        "室",
+        "草"
+      ],
+      "ms_width6": 7.38,
+      "cnn_width10": [
+        "重",
+        "車",
+        "真",
+        "室",
+        "責"
+      ],
+      "ms_width10": 7.81,
+      "cnn_width18": [
+        "重",
+        "真",
+        "責",
+        "車",
+        "喜"
+      ],
+      "ms_width18": 7.32,
+      "cnn_augmented": [
+        "重",
+        "真",
+        "車",
+        "責",
+        "草"
+      ],
+      "ms_augmented": 11.79
+    },
+    {
+      "kanji": "建",
+      "level": "N4",
+      "variant": "normal",
+      "hybrid": [
+        "建",
+        "連",
+        "追",
+        "迷",
+        "退"
+      ],
+      "cnn_width6": [
+        "建",
+        "漢",
+        "違",
+        "寒",
+        "選"
+      ],
+      "ms_width6": 9.18,
+      "cnn_width10": [
+        "建",
+        "違",
+        "漢",
+        "選",
+        "進"
+      ],
+      "ms_width10": 6.51,
+      "cnn_width18": [
+        "建",
+        "達",
+        "違",
+        "選",
+        "遅"
+      ],
+      "ms_width18": 7.25,
+      "cnn_augmented": [
+        "建",
+        "達",
+        "違",
+        "選",
+        "遅"
+      ],
+      "ms_augmented": 9.37
+    },
+    {
+      "kanji": "建",
+      "level": "N4",
+      "variant": "shuffled_jitter",
+      "hybrid": [
+        "建",
+        "連",
+        "追",
+        "迷",
+        "退"
+      ],
+      "cnn_width6": [
+        "建",
+        "進",
+        "違",
+        "漢",
+        "寒"
+      ],
+      "ms_width6": 6.86,
+      "cnn_width10": [
+        "建",
+        "違",
+        "選",
+        "進",
+        "漢"
+      ],
+      "ms_width10": 6.47,
+      "cnn_width18": [
+        "建",
+        "違",
+        "漢",
+        "進",
+        "寒"
+      ],
+      "ms_width18": 7.41,
+      "cnn_augmented": [
+        "建",
+        "違",
+        "漢",
+        "達",
+        "進"
+      ],
+      "ms_augmented": 10.28
+    },
+    {
+      "kanji": "建",
+      "level": "N4",
+      "variant": "split_strokes",
+      "hybrid": [
+        "曜",
+        "題",
+        "難",
+        "観",
+        "類"
+      ],
+      "cnn_width6": [
+        "建",
+        "漢",
+        "違",
+        "寒",
+        "選"
+      ],
+      "ms_width6": 6.97,
+      "cnn_width10": [
+        "建",
+        "違",
+        "漢",
+        "選",
+        "進"
+      ],
+      "ms_width10": 6.22,
+      "cnn_width18": [
+        "建",
+        "達",
+        "違",
+        "選",
+        "遅"
+      ],
+      "ms_width18": 7.45,
+      "cnn_augmented": [
+        "建",
+        "達",
+        "違",
+        "選",
+        "遅"
+      ],
+      "ms_augmented": 10.91
+    },
+    {
+      "kanji": "屋",
+      "level": "N4",
+      "variant": "normal",
+      "hybrid": [
+        "屋",
+        "昼",
+        "重",
+        "居",
+        "春"
+      ],
+      "cnn_width6": [
+        "屋",
+        "庭",
+        "昼",
+        "医",
+        "度"
+      ],
+      "ms_width6": 6.36,
+      "cnn_width10": [
+        "屋",
+        "庭",
+        "度",
+        "医",
+        "昼"
+      ],
+      "ms_width10": 8.31,
+      "cnn_width18": [
+        "屋",
+        "昼",
+        "運",
+        "庭",
+        "度"
+      ],
+      "ms_width18": 6.81,
+      "cnn_augmented": [
+        "屋",
+        "昼",
+        "運",
+        "庭",
+        "度"
+      ],
+      "ms_augmented": 12.0
+    },
+    {
+      "kanji": "屋",
+      "level": "N4",
+      "variant": "shuffled_jitter",
+      "hybrid": [
+        "屋",
+        "昼",
+        "重",
+        "居",
+        "春"
+      ],
+      "cnn_width6": [
+        "屋",
+        "昼",
+        "運",
+        "庭",
+        "連"
+      ],
+      "ms_width6": 7.75,
+      "cnn_width10": [
+        "屋",
+        "昼",
+        "運",
+        "庭",
+        "連"
+      ],
+      "ms_width10": 7.15,
+      "cnn_width18": [
+        "屋",
+        "昼",
+        "運",
+        "庭",
+        "連"
+      ],
+      "ms_width18": 7.86,
+      "cnn_augmented": [
+        "屋",
+        "昼",
+        "運",
+        "庭",
+        "煙"
+      ],
+      "ms_augmented": 16.62
+    },
+    {
+      "kanji": "屋",
+      "level": "N4",
+      "variant": "split_strokes",
+      "hybrid": [
+        "顔",
+        "屋",
+        "題",
+        "願",
+        "類"
+      ],
+      "cnn_width6": [
+        "屋",
+        "庭",
+        "昼",
+        "医",
+        "度"
+      ],
+      "ms_width6": 6.19,
+      "cnn_width10": [
+        "屋",
+        "庭",
+        "度",
+        "医",
+        "昼"
+      ],
+      "ms_width10": 6.71,
+      "cnn_width18": [
+        "屋",
+        "昼",
+        "運",
+        "庭",
+        "度"
+      ],
+      "ms_width18": 9.0,
+      "cnn_augmented": [
+        "屋",
+        "昼",
+        "運",
+        "庭",
+        "度"
+      ],
+      "ms_augmented": 11.95
+    },
+    {
+      "kanji": "不",
+      "level": "N4",
+      "variant": "normal",
+      "hybrid": [
+        "不",
+        "下",
+        "天",
+        "木",
+        "引"
+      ],
+      "cnn_width6": [
+        "不",
+        "死",
+        "木",
+        "犯",
+        "本"
+      ],
+      "ms_width6": 10.45,
+      "cnn_width10": [
+        "不",
+        "死",
+        "木",
+        "犯",
+        "杯"
+      ],
+      "ms_width10": 15.85,
+      "cnn_width18": [
+        "不",
+        "死",
+        "木",
+        "本",
+        "杯"
+      ],
+      "ms_width18": 9.3,
+      "cnn_augmented": [
+        "不",
+        "死",
+        "木",
+        "本",
+        "犯"
+      ],
+      "ms_augmented": 15.59
+    },
+    {
+      "kanji": "不",
+      "level": "N4",
+      "variant": "shuffled_jitter",
+      "hybrid": [
+        "不",
+        "下",
+        "天",
+        "木",
+        "引"
+      ],
+      "cnn_width6": [
+        "不",
+        "死",
+        "木",
+        "本",
+        "犯"
+      ],
+      "ms_width6": 7.89,
+      "cnn_width10": [
+        "不",
+        "死",
+        "木",
+        "本",
+        "杯"
+      ],
+      "ms_width10": 9.03,
+      "cnn_width18": [
+        "不",
+        "木",
+        "本",
+        "死",
+        "一"
+      ],
+      "ms_width18": 7.47,
+      "cnn_augmented": [
+        "不",
+        "死",
+        "木",
+        "本",
+        "一"
+      ],
+      "ms_augmented": 20.41
+    },
+    {
+      "kanji": "不",
+      "level": "N4",
+      "variant": "split_strokes",
+      "hybrid": [
+        "不",
+        "歩",
+        "所",
+        "杯",
+        "押"
+      ],
+      "cnn_width6": [
+        "不",
+        "死",
+        "木",
+        "犯",
+        "本"
+      ],
+      "ms_width6": 6.67,
+      "cnn_width10": [
+        "不",
+        "死",
+        "木",
+        "犯",
+        "杯"
+      ],
+      "ms_width10": 12.52,
+      "cnn_width18": [
+        "不",
+        "死",
+        "木",
+        "本",
+        "杯"
+      ],
+      "ms_width18": 8.41,
+      "cnn_augmented": [
+        "不",
+        "死",
+        "木",
+        "本",
+        "犯"
+      ],
+      "ms_augmented": 11.95
+    },
+    {
+      "kanji": "昼",
+      "level": "N4",
+      "variant": "normal",
+      "hybrid": [
+        "昼",
+        "重",
+        "屋",
+        "春",
+        "首"
+      ],
+      "cnn_width6": [
+        "昼",
+        "座",
+        "理",
+        "母",
+        "色"
+      ],
+      "ms_width6": 6.19,
+      "cnn_width10": [
+        "昼",
+        "座",
+        "理",
+        "母",
+        "良"
+      ],
+      "ms_width10": 7.02,
+      "cnn_width18": [
+        "昼",
+        "理",
+        "座",
+        "母",
+        "良"
+      ],
+      "ms_width18": 6.4,
+      "cnn_augmented": [
+        "昼",
+        "理",
+        "座",
+        "良",
+        "母"
+      ],
+      "ms_augmented": 10.1
+    },
+    {
+      "kanji": "昼",
+      "level": "N4",
+      "variant": "shuffled_jitter",
+      "hybrid": [
+        "昼",
+        "重",
+        "屋",
+        "春",
+        "首"
+      ],
+      "cnn_width6": [
+        "昼",
+        "座",
+        "理",
+        "母",
+        "追"
+      ],
+      "ms_width6": 8.25,
+      "cnn_width10": [
+        "昼",
+        "座",
+        "理",
+        "母",
+        "追"
+      ],
+      "ms_width10": 6.94,
+      "cnn_width18": [
+        "昼",
+        "理",
+        "座",
+        "母",
+        "良"
+      ],
+      "ms_width18": 6.59,
+      "cnn_augmented": [
+        "昼",
+        "理",
+        "座",
+        "良",
+        "母"
+      ],
+      "ms_augmented": 10.42
+    },
+    {
+      "kanji": "昼",
+      "level": "N4",
+      "variant": "split_strokes",
+      "hybrid": [
+        "昼",
+        "観",
+        "験",
+        "顔",
+        "題"
+      ],
+      "cnn_width6": [
+        "昼",
+        "座",
+        "理",
+        "母",
+        "色"
+      ],
+      "ms_width6": 6.07,
+      "cnn_width10": [
+        "昼",
+        "座",
+        "理",
+        "母",
+        "良"
+      ],
+      "ms_width10": 6.41,
+      "cnn_width18": [
+        "昼",
+        "理",
+        "座",
+        "母",
+        "良"
+      ],
+      "ms_width18": 6.29,
+      "cnn_augmented": [
+        "昼",
+        "理",
+        "座",
+        "良",
+        "母"
+      ],
+      "ms_augmented": 9.37
+    },
+    {
+      "kanji": "発",
+      "level": "N4",
+      "variant": "normal",
+      "hybrid": [
+        "発",
+        "要",
+        "美",
+        "変",
+        "背"
+      ],
+      "cnn_width6": [
+        "発",
+        "務",
+        "盗",
+        "楽",
+        "究"
+      ],
+      "ms_width6": 7.52,
+      "cnn_width10": [
+        "発",
+        "務",
+        "盗",
+        "究",
+        "楽"
+      ],
+      "ms_width10": 7.61,
+      "cnn_width18": [
+        "発",
+        "務",
+        "盗",
+        "究",
+        "冷"
+      ],
+      "ms_width18": 6.29,
+      "cnn_augmented": [
+        "発",
+        "究",
+        "務",
+        "盗",
+        "笑"
+      ],
+      "ms_augmented": 9.74
+    },
+    {
+      "kanji": "発",
+      "level": "N4",
+      "variant": "shuffled_jitter",
+      "hybrid": [
+        "発",
+        "要",
+        "美",
+        "変",
+        "笑"
+      ],
+      "cnn_width6": [
+        "発",
+        "盗",
+        "務",
+        "楽",
+        "究"
+      ],
+      "ms_width6": 6.71,
+      "cnn_width10": [
+        "発",
+        "盗",
+        "務",
+        "楽",
+        "究"
+      ],
+      "ms_width10": 7.19,
+      "cnn_width18": [
+        "発",
+        "盗",
+        "務",
+        "究",
+        "冷"
+      ],
+      "ms_width18": 8.56,
+      "cnn_augmented": [
+        "発",
+        "盗",
+        "務",
+        "究",
+        "楽"
+      ],
+      "ms_augmented": 13.4
+    },
+    {
+      "kanji": "発",
+      "level": "N4",
+      "variant": "split_strokes",
+      "hybrid": [
+        "発",
+        "難",
+        "類",
+        "題",
+        "警"
+      ],
+      "cnn_width6": [
+        "発",
+        "務",
+        "盗",
+        "楽",
+        "究"
+      ],
+      "ms_width6": 9.18,
+      "cnn_width10": [
+        "発",
+        "務",
+        "盗",
+        "究",
+        "楽"
+      ],
+      "ms_width10": 6.81,
+      "cnn_width18": [
+        "発",
+        "務",
+        "盗",
+        "究",
+        "冷"
+      ],
+      "ms_width18": 6.78,
+      "cnn_augmented": [
+        "発",
+        "究",
+        "務",
+        "盗",
+        "笑"
+      ],
+      "ms_augmented": 9.23
+    },
+    {
+      "kanji": "口",
+      "level": "N4",
+      "variant": "normal",
+      "hybrid": [
+        "口",
+        "田",
+        "四",
+        "回",
+        "工"
+      ],
+      "cnn_width6": [
+        "回",
+        "田",
+        "四",
+        "口",
+        "耳"
+      ],
+      "ms_width6": 5.7,
+      "cnn_width10": [
+        "回",
+        "田",
+        "口",
+        "四",
+        "因"
+      ],
+      "ms_width10": 5.95,
+      "cnn_width18": [
+        "口",
+        "田",
+        "回",
+        "四",
+        "因"
+      ],
+      "ms_width18": 5.89,
+      "cnn_augmented": [
+        "口",
+        "田",
+        "回",
+        "四",
+        "因"
+      ],
+      "ms_augmented": 8.77
+    },
+    {
+      "kanji": "口",
+      "level": "N4",
+      "variant": "shuffled_jitter",
+      "hybrid": [
+        "口",
+        "田",
+        "四",
+        "回",
+        "工"
+      ],
+      "cnn_width6": [
+        "回",
+        "耳",
+        "田",
+        "四",
+        "口"
+      ],
+      "ms_width6": 5.94,
+      "cnn_width10": [
+        "回",
+        "耳",
+        "田",
+        "四",
+        "口"
+      ],
+      "ms_width10": 6.15,
+      "cnn_width18": [
+        "田",
+        "口",
+        "回",
+        "四",
+        "因"
+      ],
+      "ms_width18": 5.84,
+      "cnn_augmented": [
+        "口",
+        "田",
+        "回",
+        "四",
+        "因"
+      ],
+      "ms_augmented": 8.6
+    },
+    {
+      "kanji": "口",
+      "level": "N4",
+      "variant": "split_strokes",
+      "hybrid": [
+        "口",
+        "回",
+        "伝",
+        "吸",
+        "田"
+      ],
+      "cnn_width6": [
+        "回",
+        "田",
+        "四",
+        "口",
+        "耳"
+      ],
+      "ms_width6": 6.08,
+      "cnn_width10": [
+        "回",
+        "田",
+        "口",
+        "四",
+        "因"
+      ],
+      "ms_width10": 5.65,
+      "cnn_width18": [
+        "口",
+        "田",
+        "回",
+        "四",
+        "因"
+      ],
+      "ms_width18": 6.84,
+      "cnn_augmented": [
+        "口",
+        "田",
+        "回",
+        "四",
+        "因"
+      ],
+      "ms_augmented": 10.95
+    },
+    {
+      "kanji": "黒",
+      "level": "N4",
+      "variant": "normal",
+      "hybrid": [
+        "黒",
+        "魚",
+        "悪",
+        "鳥",
+        "景"
+      ],
+      "cnn_width6": [
+        "黒",
+        "悪",
+        "景",
+        "東",
+        "乗"
+      ],
+      "ms_width6": 7.77,
+      "cnn_width10": [
+        "黒",
+        "悪",
+        "東",
+        "景",
+        "乗"
+      ],
+      "ms_width10": 6.99,
+      "cnn_width18": [
+        "黒",
+        "悪",
+        "東",
+        "景",
+        "馬"
+      ],
+      "ms_width18": 6.95,
+      "cnn_augmented": [
+        "黒",
+        "景",
+        "悪",
+        "東",
+        "乗"
+      ],
+      "ms_augmented": 10.14
+    },
+    {
+      "kanji": "黒",
+      "level": "N4",
+      "variant": "shuffled_jitter",
+      "hybrid": [
+        "黒",
+        "魚",
+        "悪",
+        "鳥",
+        "景"
+      ],
+      "cnn_width6": [
+        "黒",
+        "悪",
+        "乗",
+        "東",
+        "景"
+      ],
+      "ms_width6": 6.66,
+      "cnn_width10": [
+        "黒",
+        "悪",
+        "乗",
+        "東",
+        "景"
+      ],
+      "ms_width10": 8.75,
+      "cnn_width18": [
+        "黒",
+        "悪",
+        "東",
+        "景",
+        "頭"
+      ],
+      "ms_width18": 7.22,
+      "cnn_augmented": [
+        "黒",
+        "悪",
+        "景",
+        "東",
+        "乗"
+      ],
+      "ms_augmented": 13.35
+    },
+    {
+      "kanji": "黒",
+      "level": "N4",
+      "variant": "split_strokes",
+      "hybrid": [
+        "黒",
+        "議",
+        "警",
+        "験",
+        "難"
+      ],
+      "cnn_width6": [
+        "黒",
+        "悪",
+        "景",
+        "東",
+        "乗"
+      ],
+      "ms_width6": 7.65,
+      "cnn_width10": [
+        "黒",
+        "悪",
+        "東",
+        "景",
+        "乗"
+      ],
+      "ms_width10": 7.11,
+      "cnn_width18": [
+        "黒",
+        "悪",
+        "東",
+        "景",
+        "馬"
+      ],
+      "ms_width18": 6.89,
+      "cnn_augmented": [
+        "黒",
+        "景",
+        "悪",
+        "東",
+        "乗"
+      ],
+      "ms_augmented": 15.17
+    },
+    {
+      "kanji": "色",
+      "level": "N4",
+      "variant": "normal",
+      "hybrid": [
+        "色",
+        "危",
+        "争",
+        "宅",
+        "年"
+      ],
+      "cnn_width6": [
+        "色",
+        "住",
+        "位",
+        "食",
+        "毎"
+      ],
+      "ms_width6": 10.03,
+      "cnn_width10": [
+        "色",
+        "住",
+        "位",
+        "食",
+        "世"
+      ],
+      "ms_width10": 9.2,
+      "cnn_width18": [
+        "色",
+        "住",
+        "位",
+        "世",
+        "食"
+      ],
+      "ms_width18": 9.4,
+      "cnn_augmented": [
+        "色",
+        "住",
+        "位",
+        "世",
+        "食"
+      ],
+      "ms_augmented": 15.61
+    },
+    {
+      "kanji": "色",
+      "level": "N4",
+      "variant": "shuffled_jitter",
+      "hybrid": [
+        "色",
+        "危",
+        "争",
+        "宅",
+        "年"
+      ],
+      "cnn_width6": [
+        "色",
+        "住",
+        "位",
+        "食",
+        "世"
+      ],
+      "ms_width6": 7.7,
+      "cnn_width10": [
+        "色",
+        "住",
+        "位",
+        "食",
+        "世"
+      ],
+      "ms_width10": 8.42,
+      "cnn_width18": [
+        "色",
+        "住",
+        "食",
+        "性",
+        "世"
+      ],
+      "ms_width18": 6.58,
+      "cnn_augmented": [
+        "色",
+        "住",
+        "食",
+        "世",
+        "性"
+      ],
+      "ms_augmented": 11.42
+    },
+    {
+      "kanji": "色",
+      "level": "N4",
+      "variant": "split_strokes",
+      "hybrid": [
+        "色",
+        "覚",
+        "寒",
+        "集",
+        "飲"
+      ],
+      "cnn_width6": [
+        "色",
+        "住",
+        "位",
+        "食",
+        "毎"
+      ],
+      "ms_width6": 10.69,
+      "cnn_width10": [
+        "色",
+        "住",
+        "位",
+        "食",
+        "世"
+      ],
+      "ms_width10": 12.16,
+      "cnn_width18": [
+        "色",
+        "住",
+        "位",
+        "世",
+        "食"
+      ],
+      "ms_width18": 11.26,
+      "cnn_augmented": [
+        "色",
+        "住",
+        "位",
+        "世",
+        "食"
+      ],
+      "ms_augmented": 17.63
+    },
+    {
+      "kanji": "飯",
+      "level": "N4",
+      "variant": "normal",
+      "hybrid": [
+        "飯",
+        "飲",
+        "散",
+        "報",
+        "最"
+      ],
+      "cnn_width6": [
+        "飯",
+        "銀",
+        "飲",
+        "眠",
+        "配"
+      ],
+      "ms_width6": 11.09,
+      "cnn_width10": [
+        "飯",
+        "銀",
+        "飲",
+        "眠",
+        "配"
+      ],
+      "ms_width10": 9.61,
+      "cnn_width18": [
+        "飯",
+        "銀",
+        "飲",
+        "段",
+        "戦"
+      ],
+      "ms_width18": 10.3,
+      "cnn_augmented": [
+        "飯",
+        "銀",
+        "飲",
+        "段",
+        "取"
+      ],
+      "ms_augmented": 14.4
+    },
+    {
+      "kanji": "飯",
+      "level": "N4",
+      "variant": "shuffled_jitter",
+      "hybrid": [
+        "飯",
+        "飲",
+        "散",
+        "報",
+        "最"
+      ],
+      "cnn_width6": [
+        "飯",
+        "銀",
+        "飲",
+        "配",
+        "眠"
+      ],
+      "ms_width6": 9.58,
+      "cnn_width10": [
+        "飯",
+        "銀",
+        "飲",
+        "配",
+        "眠"
+      ],
+      "ms_width10": 9.68,
+      "cnn_width18": [
+        "飯",
+        "銀",
+        "飲",
+        "戦",
+        "眠"
+      ],
+      "ms_width18": 10.02,
+      "cnn_augmented": [
+        "飯",
+        "銀",
+        "飲",
+        "段",
+        "取"
+      ],
+      "ms_augmented": 15.07
+    },
+    {
+      "kanji": "飯",
+      "level": "N4",
+      "variant": "split_strokes",
+      "hybrid": [
+        "飯",
+        "観",
+        "議",
+        "警",
+        "験"
+      ],
+      "cnn_width6": [
+        "飯",
+        "銀",
+        "飲",
+        "眠",
+        "配"
+      ],
+      "ms_width6": 7.96,
+      "cnn_width10": [
+        "飯",
+        "銀",
+        "飲",
+        "眠",
+        "配"
+      ],
+      "ms_width10": 8.41,
+      "cnn_width18": [
+        "飯",
+        "銀",
+        "飲",
+        "段",
+        "戦"
+      ],
+      "ms_width18": 9.07,
+      "cnn_augmented": [
+        "飯",
+        "銀",
+        "飲",
+        "段",
+        "取"
+      ],
+      "ms_augmented": 14.39
+    },
+    {
+      "kanji": "場",
+      "level": "N4",
+      "variant": "normal",
+      "hybrid": [
+        "場",
+        "陽",
+        "晴",
+        "婦",
+        "痛"
+      ],
+      "cnn_width6": [
+        "場",
+        "易",
+        "残",
+        "規",
+        "演"
+      ],
+      "ms_width6": 8.27,
+      "cnn_width10": [
+        "場",
+        "易",
+        "規",
+        "残",
+        "歳"
+      ],
+      "ms_width10": 13.44,
+      "cnn_width18": [
+        "場",
+        "易",
+        "残",
+        "規",
+        "歳"
+      ],
+      "ms_width18": 11.71,
+      "cnn_augmented": [
+        "場",
+        "易",
+        "残",
+        "観",
+        "規"
+      ],
+      "ms_augmented": 16.67
+    },
+    {
+      "kanji": "場",
+      "level": "N4",
+      "variant": "shuffled_jitter",
+      "hybrid": [
+        "場",
+        "陽",
+        "晴",
+        "婦",
+        "痛"
+      ],
+      "cnn_width6": [
+        "場",
+        "易",
+        "規",
+        "演",
+        "残"
+      ],
+      "ms_width6": 7.95,
+      "cnn_width10": [
+        "場",
+        "易",
+        "規",
+        "残",
+        "演"
+      ],
+      "ms_width10": 7.79,
+      "cnn_width18": [
+        "場",
+        "易",
+        "規",
+        "親",
+        "歳"
+      ],
+      "ms_width18": 12.01,
+      "cnn_augmented": [
+        "場",
+        "易",
+        "規",
+        "残",
+        "婦"
+      ],
+      "ms_augmented": 17.12
+    },
+    {
+      "kanji": "場",
+      "level": "N4",
+      "variant": "split_strokes",
+      "hybrid": [
+        "場",
+        "議",
+        "警",
+        "優",
+        "願"
+      ],
+      "cnn_width6": [
+        "場",
+        "易",
+        "残",
+        "規",
+        "演"
+      ],
+      "ms_width6": 10.74,
+      "cnn_width10": [
+        "場",
+        "易",
+        "規",
+        "残",
+        "歳"
+      ],
+      "ms_width10": 12.08,
+      "cnn_width18": [
+        "場",
+        "易",
+        "残",
+        "規",
+        "歳"
+      ],
+      "ms_width18": 7.82,
+      "cnn_augmented": [
+        "場",
+        "易",
+        "残",
+        "観",
+        "規"
+      ],
+      "ms_augmented": 14.3
+    },
+    {
+      "kanji": "親",
+      "level": "N4",
+      "variant": "normal",
+      "hybrid": [
+        "親",
+        "観",
+        "頭",
+        "新",
+        "館"
+      ],
+      "cnn_width6": [
+        "親",
+        "熱",
+        "規",
+        "類",
+        "黒"
+      ],
+      "ms_width6": 9.02,
+      "cnn_width10": [
+        "親",
+        "熱",
+        "黒",
+        "規",
+        "類"
+      ],
+      "ms_width10": 8.23,
+      "cnn_width18": [
+        "親",
+        "熱",
+        "黒",
+        "規",
+        "類"
+      ],
+      "ms_width18": 8.65,
+      "cnn_augmented": [
+        "親",
+        "熱",
+        "類",
+        "規",
+        "黒"
+      ],
+      "ms_augmented": 11.38
+    },
+    {
+      "kanji": "親",
+      "level": "N4",
+      "variant": "shuffled_jitter",
+      "hybrid": [
+        "親",
+        "観",
+        "頭",
+        "新",
+        "館"
+      ],
+      "cnn_width6": [
+        "親",
+        "熱",
+        "黒",
+        "規",
+        "類"
+      ],
+      "ms_width6": 10.24,
+      "cnn_width10": [
+        "親",
+        "熱",
+        "規",
+        "黒",
+        "期"
+      ],
+      "ms_width10": 12.17,
+      "cnn_width18": [
+        "親",
+        "熱",
+        "黒",
+        "類",
+        "規"
+      ],
+      "ms_width18": 10.83,
+      "cnn_augmented": [
+        "親",
+        "熱",
+        "黒",
+        "類",
+        "規"
+      ],
+      "ms_augmented": 12.4
+    },
+    {
+      "kanji": "親",
+      "level": "N4",
+      "variant": "split_strokes",
+      "hybrid": [
+        "親",
+        "観",
+        "議",
+        "警",
+        "験"
+      ],
+      "cnn_width6": [
+        "親",
+        "熱",
+        "規",
+        "類",
+        "黒"
+      ],
+      "ms_width6": 8.87,
+      "cnn_width10": [
+        "親",
+        "熱",
+        "黒",
+        "規",
+        "類"
+      ],
+      "ms_width10": 9.2,
+      "cnn_width18": [
+        "親",
+        "熱",
+        "黒",
+        "規",
+        "類"
+      ],
+      "ms_width18": 10.94,
+      "cnn_augmented": [
+        "親",
+        "熱",
+        "類",
+        "規",
+        "黒"
+      ],
+      "ms_augmented": 12.15
+    },
+    {
+      "kanji": "考",
+      "level": "N4",
+      "variant": "normal",
+      "hybrid": [
+        "考",
+        "老",
+        "者",
+        "争",
+        "年"
+      ],
+      "cnn_width6": [
+        "考",
+        "労",
+        "老",
+        "洋",
+        "弟"
+      ],
+      "ms_width6": 10.22,
+      "cnn_width10": [
+        "考",
+        "老",
+        "労",
+        "洋",
+        "辞"
+      ],
+      "ms_width10": 8.67,
+      "cnn_width18": [
+        "考",
+        "労",
+        "老",
+        "洋",
+        "弟"
+      ],
+      "ms_width18": 8.36,
+      "cnn_augmented": [
+        "考",
+        "労",
+        "老",
+        "洋",
+        "弟"
+      ],
+      "ms_augmented": 17.0
+    },
+    {
+      "kanji": "考",
+      "level": "N4",
+      "variant": "shuffled_jitter",
+      "hybrid": [
+        "考",
+        "老",
+        "者",
+        "争",
+        "声"
+      ],
+      "cnn_width6": [
+        "考",
+        "労",
+        "老",
+        "洋",
+        "弟"
+      ],
+      "ms_width6": 10.97,
+      "cnn_width10": [
+        "考",
+        "老",
+        "労",
+        "洋",
+        "浮"
+      ],
+      "ms_width10": 10.18,
+      "cnn_width18": [
+        "考",
+        "労",
+        "老",
+        "洋",
+        "浮"
+      ],
+      "ms_width18": 11.12,
+      "cnn_augmented": [
+        "考",
+        "労",
+        "老",
+        "洋",
+        "若"
+      ],
+      "ms_augmented": 16.05
+    },
+    {
+      "kanji": "考",
+      "level": "N4",
+      "variant": "split_strokes",
+      "hybrid": [
+        "考",
+        "場",
+        "集",
+        "葉",
+        "等"
+      ],
+      "cnn_width6": [
+        "考",
+        "労",
+        "老",
+        "洋",
+        "弟"
+      ],
+      "ms_width6": 9.95,
+      "cnn_width10": [
+        "考",
+        "老",
+        "労",
+        "洋",
+        "辞"
+      ],
+      "ms_width10": 10.41,
+      "cnn_width18": [
+        "考",
+        "労",
+        "老",
+        "洋",
+        "弟"
+      ],
+      "ms_width18": 10.6,
+      "cnn_augmented": [
+        "考",
+        "労",
+        "老",
+        "洋",
+        "弟"
+      ],
+      "ms_augmented": 15.75
+    },
+    {
+      "kanji": "音",
+      "level": "N4",
+      "variant": "normal",
+      "hybrid": [
+        "音",
+        "昔",
+        "春",
+        "首",
+        "苦"
+      ],
+      "cnn_width6": [
+        "音",
+        "苦",
+        "首",
+        "昔",
+        "者"
+      ],
+      "ms_width6": 8.72,
+      "cnn_width10": [
+        "音",
+        "苦",
+        "昔",
+        "首",
+        "者"
+      ],
+      "ms_width10": 9.58,
+      "cnn_width18": [
+        "苦",
+        "音",
+        "昔",
+        "首",
+        "者"
+      ],
+      "ms_width18": 9.34,
+      "cnn_augmented": [
+        "苦",
+        "音",
+        "昔",
+        "首",
+        "者"
+      ],
+      "ms_augmented": 14.54
+    },
+    {
+      "kanji": "音",
+      "level": "N4",
+      "variant": "shuffled_jitter",
+      "hybrid": [
+        "音",
+        "昔",
+        "首",
+        "春",
+        "苦"
+      ],
+      "cnn_width6": [
+        "苦",
+        "音",
+        "昔",
+        "者",
+        "首"
+      ],
+      "ms_width6": 10.45,
+      "cnn_width10": [
+        "苦",
+        "音",
+        "昔",
+        "首",
+        "者"
+      ],
+      "ms_width10": 10.4,
+      "cnn_width18": [
+        "苦",
+        "昔",
+        "音",
+        "首",
+        "者"
+      ],
+      "ms_width18": 9.65,
+      "cnn_augmented": [
+        "苦",
+        "昔",
+        "音",
+        "首",
+        "皆"
+      ],
+      "ms_augmented": 17.94
+    },
+    {
+      "kanji": "音",
+      "level": "N4",
+      "variant": "split_strokes",
+      "hybrid": [
+        "観",
+        "警",
+        "顔",
+        "職",
+        "題"
+      ],
+      "cnn_width6": [
+        "音",
+        "苦",
+        "首",
+        "昔",
+        "者"
+      ],
+      "ms_width6": 9.42,
+      "cnn_width10": [
+        "音",
+        "苦",
+        "昔",
+        "首",
+        "者"
+      ],
+      "ms_width10": 9.0,
+      "cnn_width18": [
+        "苦",
+        "音",
+        "昔",
+        "首",
+        "者"
+      ],
+      "ms_width18": 6.35,
+      "cnn_augmented": [
+        "苦",
+        "音",
+        "昔",
+        "首",
+        "者"
+      ],
+      "ms_augmented": 12.52
+    },
+    {
+      "kanji": "走",
+      "level": "N4",
+      "variant": "normal",
+      "hybrid": [
+        "走",
+        "定",
+        "赤",
+        "足",
+        "声"
+      ],
+      "cnn_width6": [
+        "走",
+        "注",
+        "定",
+        "左",
+        "去"
+      ],
+      "ms_width6": 10.29,
+      "cnn_width10": [
+        "走",
+        "定",
+        "左",
+        "注",
+        "去"
+      ],
+      "ms_width10": 10.42,
+      "cnn_width18": [
+        "走",
+        "左",
+        "注",
+        "定",
+        "去"
+      ],
+      "ms_width18": 9.67,
+      "cnn_augmented": [
+        "走",
+        "左",
+        "注",
+        "定",
+        "去"
+      ],
+      "ms_augmented": 16.57
+    },
+    {
+      "kanji": "走",
+      "level": "N4",
+      "variant": "shuffled_jitter",
+      "hybrid": [
+        "走",
+        "定",
+        "赤",
+        "足",
+        "声"
+      ],
+      "cnn_width6": [
+        "走",
+        "注",
+        "定",
+        "左",
+        "去"
+      ],
+      "ms_width6": 9.16,
+      "cnn_width10": [
+        "走",
+        "注",
+        "定",
+        "左",
+        "売"
+      ],
+      "ms_width10": 11.82,
+      "cnn_width18": [
+        "走",
+        "定",
+        "注",
+        "左",
+        "去"
+      ],
+      "ms_width18": 11.18,
+      "cnn_augmented": [
+        "走",
+        "定",
+        "左",
+        "注",
+        "去"
+      ],
+      "ms_augmented": 15.77
+    },
+    {
+      "kanji": "走",
+      "level": "N4",
+      "variant": "split_strokes",
+      "hybrid": [
+        "走",
+        "緒",
+        "資",
+        "疑",
+        "歳"
+      ],
+      "cnn_width6": [
+        "走",
+        "注",
+        "定",
+        "左",
+        "去"
+      ],
+      "ms_width6": 7.67,
+      "cnn_width10": [
+        "走",
+        "定",
+        "左",
+        "注",
+        "去"
+      ],
+      "ms_width10": 7.58,
+      "cnn_width18": [
+        "走",
+        "左",
+        "注",
+        "定",
+        "去"
+      ],
+      "ms_width18": 7.09,
+      "cnn_augmented": [
+        "走",
+        "左",
+        "注",
+        "定",
+        "去"
+      ],
+      "ms_augmented": 14.21
+    },
+    {
+      "kanji": "道",
+      "level": "N4",
+      "variant": "normal",
+      "hybrid": [
+        "道",
+        "過",
+        "達",
+        "進",
+        "遅"
+      ],
+      "cnn_width6": [
+        "道",
+        "追",
+        "皆",
+        "背",
+        "強"
+      ],
+      "ms_width6": 10.96,
+      "cnn_width10": [
+        "道",
+        "追",
+        "違",
+        "皆",
+        "増"
+      ],
+      "ms_width10": 9.73,
+      "cnn_width18": [
+        "道",
+        "追",
+        "違",
+        "適",
+        "通"
+      ],
+      "ms_width18": 11.26,
+      "cnn_augmented": [
+        "道",
+        "追",
+        "適",
+        "違",
+        "通"
+      ],
+      "ms_augmented": 16.61
+    },
+    {
+      "kanji": "道",
+      "level": "N4",
+      "variant": "shuffled_jitter",
+      "hybrid": [
+        "道",
+        "過",
+        "進",
+        "達",
+        "遅"
+      ],
+      "cnn_width6": [
+        "道",
+        "追",
+        "違",
+        "背",
+        "進"
+      ],
+      "ms_width6": 7.56,
+      "cnn_width10": [
+        "道",
+        "追",
+        "違",
+        "進",
+        "達"
+      ],
+      "ms_width10": 8.1,
+      "cnn_width18": [
+        "道",
+        "追",
+        "進",
+        "違",
+        "皆"
+      ],
+      "ms_width18": 7.62,
+      "cnn_augmented": [
+        "道",
+        "追",
+        "違",
+        "達",
+        "進"
+      ],
+      "ms_augmented": 15.11
+    },
+    {
+      "kanji": "道",
+      "level": "N4",
+      "variant": "split_strokes",
+      "hybrid": [
+        "道",
+        "議",
+        "識",
+        "優",
+        "題"
+      ],
+      "cnn_width6": [
+        "道",
+        "追",
+        "皆",
+        "背",
+        "強"
+      ],
+      "ms_width6": 9.54,
+      "cnn_width10": [
+        "道",
+        "追",
+        "違",
+        "皆",
+        "増"
+      ],
+      "ms_width10": 8.06,
+      "cnn_width18": [
+        "道",
+        "追",
+        "違",
+        "適",
+        "通"
+      ],
+      "ms_width18": 8.56,
+      "cnn_augmented": [
+        "道",
+        "追",
+        "適",
+        "違",
+        "通"
+      ],
+      "ms_augmented": 16.48
+    },
+    {
+      "kanji": "文",
+      "level": "N4",
+      "variant": "normal",
+      "hybrid": [
+        "文",
+        "支",
+        "方",
+        "父",
+        "友"
+      ],
+      "cnn_width6": [
+        "文",
+        "支",
+        "友",
+        "交",
+        "女"
+      ],
+      "ms_width6": 6.31,
+      "cnn_width10": [
+        "文",
+        "支",
+        "友",
+        "女",
+        "交"
+      ],
+      "ms_width10": 6.46,
+      "cnn_width18": [
+        "文",
+        "支",
+        "女",
+        "友",
+        "交"
+      ],
+      "ms_width18": 8.45,
+      "cnn_augmented": [
+        "文",
+        "支",
+        "女",
+        "交",
+        "友"
+      ],
+      "ms_augmented": 11.14
+    },
+    {
+      "kanji": "文",
+      "level": "N4",
+      "variant": "shuffled_jitter",
+      "hybrid": [
+        "文",
+        "支",
+        "方",
+        "父",
+        "友"
+      ],
+      "cnn_width6": [
+        "文",
+        "支",
+        "友",
+        "女",
+        "交"
+      ],
+      "ms_width6": 6.84,
+      "cnn_width10": [
+        "文",
+        "支",
+        "友",
+        "女",
+        "交"
+      ],
+      "ms_width10": 6.68,
+      "cnn_width18": [
+        "文",
+        "支",
+        "女",
+        "交",
+        "求"
+      ],
+      "ms_width18": 6.81,
+      "cnn_augmented": [
+        "文",
+        "支",
+        "女",
+        "交",
+        "友"
+      ],
+      "ms_augmented": 9.56
+    },
+    {
+      "kanji": "文",
+      "level": "N4",
+      "variant": "split_strokes",
+      "hybrid": [
+        "文",
+        "突",
+        "実",
+        "具",
+        "定"
+      ],
+      "cnn_width6": [
+        "文",
+        "支",
+        "友",
+        "交",
+        "女"
+      ],
+      "ms_width6": 14.76,
+      "cnn_width10": [
+        "文",
+        "支",
+        "友",
+        "女",
+        "交"
+      ],
+      "ms_width10": 22.33,
+      "cnn_width18": [
+        "文",
+        "支",
+        "女",
+        "友",
+        "交"
+      ],
+      "ms_width18": 13.37,
+      "cnn_augmented": [
+        "文",
+        "支",
+        "女",
+        "交",
+        "友"
+      ],
+      "ms_augmented": 21.36
+    },
+    {
+      "kanji": "品",
+      "level": "N4",
+      "variant": "normal",
+      "hybrid": [
+        "品",
+        "点",
+        "負",
+        "屋",
+        "面"
+      ],
+      "cnn_width6": [
+        "品",
+        "田",
+        "兄",
+        "早",
+        "正"
+      ],
+      "ms_width6": 9.02,
+      "cnn_width10": [
+        "品",
+        "田",
+        "早",
+        "兄",
+        "耳"
+      ],
+      "ms_width10": 12.03,
+      "cnn_width18": [
+        "品",
+        "田",
+        "兄",
+        "早",
+        "耳"
+      ],
+      "ms_width18": 12.94,
+      "cnn_augmented": [
+        "品",
+        "早",
+        "田",
+        "兄",
+        "耳"
+      ],
+      "ms_augmented": 20.18
+    },
+    {
+      "kanji": "品",
+      "level": "N4",
+      "variant": "shuffled_jitter",
+      "hybrid": [
+        "品",
+        "点",
+        "負",
+        "屋",
+        "面"
+      ],
+      "cnn_width6": [
+        "品",
+        "田",
+        "兄",
+        "早",
+        "足"
+      ],
+      "ms_width6": 11.34,
+      "cnn_width10": [
+        "品",
+        "田",
+        "早",
+        "兄",
+        "配"
+      ],
+      "ms_width10": 11.99,
+      "cnn_width18": [
+        "品",
+        "田",
+        "早",
+        "母",
+        "耳"
+      ],
+      "ms_width18": 11.63,
+      "cnn_augmented": [
+        "品",
+        "早",
+        "田",
+        "耳",
+        "母"
+      ],
+      "ms_augmented": 17.52
+    },
+    {
+      "kanji": "品",
+      "level": "N4",
+      "variant": "split_strokes",
+      "hybrid": [
+        "品",
+        "顔",
+        "験",
+        "類",
+        "識"
+      ],
+      "cnn_width6": [
+        "品",
+        "田",
+        "兄",
+        "早",
+        "正"
+      ],
+      "ms_width6": 18.55,
+      "cnn_width10": [
+        "品",
+        "田",
+        "早",
+        "兄",
+        "耳"
+      ],
+      "ms_width10": 12.33,
+      "cnn_width18": [
+        "品",
+        "田",
+        "兄",
+        "早",
+        "耳"
+      ],
+      "ms_width18": 12.02,
+      "cnn_augmented": [
+        "品",
+        "早",
+        "田",
+        "兄",
+        "耳"
+      ],
+      "ms_augmented": 27.25
+    },
+    {
+      "kanji": "力",
+      "level": "N4",
+      "variant": "normal",
+      "hybrid": [
+        "力",
+        "九",
+        "人",
+        "入",
+        "方"
+      ],
+      "cnn_width6": [
+        "方",
+        "力",
+        "六",
+        "万",
+        "式"
+      ],
+      "ms_width6": 16.13,
+      "cnn_width10": [
+        "方",
+        "力",
+        "六",
+        "式",
+        "万"
+      ],
+      "ms_width10": 21.47,
+      "cnn_width18": [
+        "方",
+        "力",
+        "六",
+        "式",
+        "九"
+      ],
+      "ms_width18": 18.93,
+      "cnn_augmented": [
+        "方",
+        "力",
+        "六",
+        "式",
+        "九"
+      ],
+      "ms_augmented": 29.47
+    },
+    {
+      "kanji": "力",
+      "level": "N4",
+      "variant": "shuffled_jitter",
+      "hybrid": [
+        "力",
+        "九",
+        "人",
+        "入",
+        "方"
+      ],
+      "cnn_width6": [
+        "方",
+        "力",
+        "六",
+        "式",
+        "九"
+      ],
+      "ms_width6": 9.86,
+      "cnn_width10": [
+        "力",
+        "方",
+        "六",
+        "式",
+        "五"
+      ],
+      "ms_width10": 8.97,
+      "cnn_width18": [
+        "力",
+        "方",
+        "六",
+        "式",
+        "五"
+      ],
+      "ms_width18": 10.11,
+      "cnn_augmented": [
+        "方",
+        "力",
+        "六",
+        "式",
+        "五"
+      ],
+      "ms_augmented": 15.99
+    },
+    {
+      "kanji": "力",
+      "level": "N4",
+      "variant": "split_strokes",
+      "hybrid": [
+        "六",
+        "方",
+        "力",
+        "欠",
+        "元"
+      ],
+      "cnn_width6": [
+        "方",
+        "力",
+        "六",
+        "万",
+        "式"
+      ],
+      "ms_width6": 10.6,
+      "cnn_width10": [
+        "方",
+        "力",
+        "六",
+        "式",
+        "万"
+      ],
+      "ms_width10": 10.67,
+      "cnn_width18": [
+        "方",
+        "力",
+        "六",
+        "式",
+        "九"
+      ],
+      "ms_width18": 10.93,
+      "cnn_augmented": [
+        "方",
+        "力",
+        "六",
+        "式",
+        "九"
+      ],
+      "ms_augmented": 22.07
+    },
+    {
+      "kanji": "物",
+      "level": "N4",
+      "variant": "normal",
+      "hybrid": [
+        "物",
+        "味",
+        "明",
+        "怖",
+        "制"
+      ],
+      "cnn_width6": [
+        "後",
+        "校",
+        "彼",
+        "欲",
+        "役"
+      ],
+      "ms_width6": 8.2,
+      "cnn_width10": [
+        "物",
+        "欲",
+        "破",
+        "彼",
+        "飲"
+      ],
+      "ms_width10": 11.36,
+      "cnn_width18": [
+        "物",
+        "破",
+        "勉",
+        "飲",
+        "散"
+      ],
+      "ms_width18": 12.07,
+      "cnn_augmented": [
+        "物",
+        "破",
+        "欲",
+        "彼",
+        "抱"
+      ],
+      "ms_augmented": 18.86
+    },
+    {
+      "kanji": "物",
+      "level": "N4",
+      "variant": "shuffled_jitter",
+      "hybrid": [
+        "物",
+        "味",
+        "明",
+        "怖",
+        "制"
+      ],
+      "cnn_width6": [
+        "欲",
+        "彼",
+        "後",
+        "校",
+        "物"
+      ],
+      "ms_width6": 46.43,
+      "cnn_width10": [
+        "彼",
+        "欲",
+        "物",
+        "破",
+        "後"
+      ],
+      "ms_width10": 28.55,
+      "cnn_width18": [
+        "物",
+        "欲",
+        "破",
+        "彼",
+        "飲"
+      ],
+      "ms_width18": 12.57,
+      "cnn_augmented": [
+        "物",
+        "欲",
+        "破",
+        "彼",
+        "校"
+      ],
+      "ms_augmented": 21.59
+    },
+    {
+      "kanji": "物",
+      "level": "N4",
+      "variant": "split_strokes",
+      "hybrid": [
+        "親",
+        "物",
+        "館",
+        "薬",
+        "頼"
+      ],
+      "cnn_width6": [
+        "後",
+        "校",
+        "彼",
+        "欲",
+        "役"
+      ],
+      "ms_width6": 34.26,
+      "cnn_width10": [
+        "物",
+        "欲",
+        "破",
+        "彼",
+        "飲"
+      ],
+      "ms_width10": 15.84,
+      "cnn_width18": [
+        "物",
+        "破",
+        "勉",
+        "飲",
+        "散"
+      ],
+      "ms_width18": 22.75,
+      "cnn_augmented": [
+        "物",
+        "破",
+        "欲",
+        "彼",
+        "抱"
+      ],
+      "ms_augmented": 47.06
+    },
+    {
+      "kanji": "利",
+      "level": "N3",
+      "variant": "normal",
+      "hybrid": [
+        "利",
+        "私",
+        "判",
+        "和",
+        "別"
+      ],
+      "cnn_width6": [
+        "利",
+        "科",
+        "料",
+        "和",
+        "私"
+      ],
+      "ms_width6": 30.97,
+      "cnn_width10": [
+        "利",
+        "科",
+        "料",
+        "和",
+        "制"
+      ],
+      "ms_width10": 17.8,
+      "cnn_width18": [
+        "利",
+        "科",
+        "料",
+        "和",
+        "制"
+      ],
+      "ms_width18": 12.28,
+      "cnn_augmented": [
+        "利",
+        "科",
+        "料",
+        "和",
+        "制"
+      ],
+      "ms_augmented": 15.66
+    },
+    {
+      "kanji": "利",
+      "level": "N3",
+      "variant": "shuffled_jitter",
+      "hybrid": [
+        "利",
+        "私",
+        "判",
+        "和",
+        "別"
+      ],
+      "cnn_width6": [
+        "利",
+        "科",
+        "料",
+        "和",
+        "私"
+      ],
+      "ms_width6": 10.2,
+      "cnn_width10": [
+        "利",
+        "科",
+        "料",
+        "和",
+        "制"
+      ],
+      "ms_width10": 10.41,
+      "cnn_width18": [
+        "利",
+        "科",
+        "和",
+        "料",
+        "制"
+      ],
+      "ms_width18": 9.16,
+      "cnn_augmented": [
+        "利",
+        "科",
+        "料",
+        "和",
+        "制"
+      ],
+      "ms_augmented": 14.94
+    },
+    {
+      "kanji": "利",
+      "level": "N3",
+      "variant": "split_strokes",
+      "hybrid": [
+        "利",
+        "歌",
+        "察",
+        "静",
+        "髪"
+      ],
+      "cnn_width6": [
+        "利",
+        "科",
+        "料",
+        "和",
+        "私"
+      ],
+      "ms_width6": 9.22,
+      "cnn_width10": [
+        "利",
+        "科",
+        "料",
+        "和",
+        "制"
+      ],
+      "ms_width10": 9.47,
+      "cnn_width18": [
+        "利",
+        "科",
+        "料",
+        "和",
+        "制"
+      ],
+      "ms_width18": 9.46,
+      "cnn_augmented": [
+        "利",
+        "科",
+        "料",
+        "和",
+        "制"
+      ],
+      "ms_augmented": 15.44
+    },
+    {
+      "kanji": "未",
+      "level": "N3",
+      "variant": "normal",
+      "hybrid": [
+        "未",
+        "末",
+        "米",
+        "本",
+        "申"
+      ],
+      "cnn_width6": [
+        "未",
+        "末",
+        "赤",
+        "本",
+        "木"
+      ],
+      "ms_width6": 15.33,
+      "cnn_width10": [
+        "未",
+        "末",
+        "本",
+        "赤",
+        "木"
+      ],
+      "ms_width10": 12.79,
+      "cnn_width18": [
+        "未",
+        "末",
+        "本",
+        "木",
+        "赤"
+      ],
+      "ms_width18": 11.46,
+      "cnn_augmented": [
+        "未",
+        "末",
+        "赤",
+        "本",
+        "木"
+      ],
+      "ms_augmented": 18.56
+    },
+    {
+      "kanji": "未",
+      "level": "N3",
+      "variant": "shuffled_jitter",
+      "hybrid": [
+        "未",
+        "末",
+        "米",
+        "本",
+        "申"
+      ],
+      "cnn_width6": [
+        "未",
+        "末",
+        "本",
+        "赤",
+        "来"
+      ],
+      "ms_width6": 12.78,
+      "cnn_width10": [
+        "未",
+        "末",
+        "赤",
+        "来",
+        "本"
+      ],
+      "ms_width10": 9.98,
+      "cnn_width18": [
+        "未",
+        "末",
+        "本",
+        "木",
+        "赤"
+      ],
+      "ms_width18": 11.4,
+      "cnn_augmented": [
+        "未",
+        "末",
+        "本",
+        "赤",
+        "来"
+      ],
+      "ms_augmented": 18.18
+    },
+    {
+      "kanji": "未",
+      "level": "N3",
+      "variant": "split_strokes",
+      "hybrid": [
+        "未",
+        "起",
+        "旅",
+        "時",
+        "候"
+      ],
+      "cnn_width6": [
+        "未",
+        "末",
+        "赤",
+        "本",
+        "木"
+      ],
+      "ms_width6": 8.76,
+      "cnn_width10": [
+        "未",
+        "末",
+        "本",
+        "赤",
+        "木"
+      ],
+      "ms_width10": 11.71,
+      "cnn_width18": [
+        "未",
+        "末",
+        "本",
+        "木",
+        "赤"
+      ],
+      "ms_width18": 10.21,
+      "cnn_augmented": [
+        "未",
+        "末",
+        "赤",
+        "本",
+        "木"
+      ],
+      "ms_augmented": 15.48
+    },
+    {
+      "kanji": "際",
+      "level": "N3",
+      "variant": "normal",
+      "hybrid": [
+        "際",
+        "髪",
+        "関",
+        "聞",
+        "誤"
+      ],
+      "cnn_width6": [
+        "深",
+        "際",
+        "探",
+        "雑",
+        "緒"
+      ],
+      "ms_width6": 24.4,
+      "cnn_width10": [
+        "際",
+        "深",
+        "探",
+        "除",
+        "係"
+      ],
+      "ms_width10": 28.46,
+      "cnn_width18": [
+        "際",
+        "除",
+        "探",
+        "係",
+        "深"
+      ],
+      "ms_width18": 24.39,
+      "cnn_augmented": [
+        "際",
+        "深",
+        "探",
+        "係",
+        "除"
+      ],
+      "ms_augmented": 26.42
+    },
+    {
+      "kanji": "際",
+      "level": "N3",
+      "variant": "shuffled_jitter",
+      "hybrid": [
+        "際",
+        "髪",
+        "関",
+        "聞",
+        "誤"
+      ],
+      "cnn_width6": [
+        "深",
+        "雑",
+        "緒",
+        "際",
+        "探"
+      ],
+      "ms_width6": 7.83,
+      "cnn_width10": [
+        "深",
+        "雑",
+        "緒",
+        "際",
+        "探"
+      ],
+      "ms_width10": 11.62,
+      "cnn_width18": [
+        "際",
+        "深",
+        "除",
+        "係",
+        "探"
+      ],
+      "ms_width18": 12.34,
+      "cnn_augmented": [
+        "際",
+        "深",
+        "探",
+        "除",
+        "係"
+      ],
+      "ms_augmented": 16.09
+    },
+    {
+      "kanji": "際",
+      "level": "N3",
+      "variant": "split_strokes",
+      "hybrid": [
+        "際",
+        "願",
+        "類",
+        "警",
+        "題"
+      ],
+      "cnn_width6": [
+        "深",
+        "際",
+        "探",
+        "雑",
+        "緒"
+      ],
+      "ms_width6": 18.57,
+      "cnn_width10": [
+        "際",
+        "深",
+        "探",
+        "除",
+        "係"
+      ],
+      "ms_width10": 26.92,
+      "cnn_width18": [
+        "際",
+        "除",
+        "探",
+        "係",
+        "深"
+      ],
+      "ms_width18": 26.08,
+      "cnn_augmented": [
+        "際",
+        "深",
+        "探",
+        "係",
+        "除"
+      ],
+      "ms_augmented": 25.9
+    },
+    {
+      "kanji": "探",
+      "level": "N3",
+      "variant": "normal",
+      "hybrid": [
+        "探",
+        "深",
+        "婦",
+        "旅",
+        "族"
+      ],
+      "cnn_width6": [
+        "深",
+        "探",
+        "茶",
+        "旅",
+        "妹"
+      ],
+      "ms_width6": 10.18,
+      "cnn_width10": [
+        "探",
+        "深",
+        "旅",
+        "茶",
+        "妹"
+      ],
+      "ms_width10": 9.98,
+      "cnn_width18": [
+        "深",
+        "探",
+        "然",
+        "旅",
+        "茶"
+      ],
+      "ms_width18": 9.65,
+      "cnn_augmented": [
+        "深",
+        "旅",
+        "探",
+        "茶",
+        "妹"
+      ],
+      "ms_augmented": 14.15
+    },
+    {
+      "kanji": "探",
+      "level": "N3",
+      "variant": "shuffled_jitter",
+      "hybrid": [
+        "探",
+        "深",
+        "婦",
+        "旅",
+        "族"
+      ],
+      "cnn_width6": [
+        "探",
+        "深",
+        "茶",
+        "旅",
+        "然"
+      ],
+      "ms_width6": 7.79,
+      "cnn_width10": [
+        "探",
+        "深",
+        "旅",
+        "茶",
+        "妹"
+      ],
+      "ms_width10": 7.79,
+      "cnn_width18": [
+        "深",
+        "探",
+        "旅",
+        "茶",
+        "妹"
+      ],
+      "ms_width18": 7.35,
+      "cnn_augmented": [
+        "深",
+        "探",
+        "旅",
+        "茶",
+        "妹"
+      ],
+      "ms_augmented": 11.07
+    },
+    {
+      "kanji": "探",
+      "level": "N3",
+      "variant": "split_strokes",
+      "hybrid": [
+        "願",
+        "議",
+        "探",
+        "深",
+        "警"
+      ],
+      "cnn_width6": [
+        "深",
+        "探",
+        "茶",
+        "旅",
+        "妹"
+      ],
+      "ms_width6": 8.33,
+      "cnn_width10": [
+        "探",
+        "深",
+        "旅",
+        "茶",
+        "妹"
+      ],
+      "ms_width10": 7.21,
+      "cnn_width18": [
+        "深",
+        "探",
+        "然",
+        "旅",
+        "茶"
+      ],
+      "ms_width18": 8.11,
+      "cnn_augmented": [
+        "深",
+        "旅",
+        "探",
+        "茶",
+        "妹"
+      ],
+      "ms_augmented": 12.86
+    },
+    {
+      "kanji": "支",
+      "level": "N3",
+      "variant": "normal",
+      "hybrid": [
+        "支",
+        "文",
+        "友",
+        "方",
+        "夫"
+      ],
+      "cnn_width6": [
+        "支",
+        "安",
+        "文",
+        "女",
+        "夫"
+      ],
+      "ms_width6": 7.41,
+      "cnn_width10": [
+        "支",
+        "安",
+        "文",
+        "女",
+        "夫"
+      ],
+      "ms_width10": 7.3,
+      "cnn_width18": [
+        "支",
+        "安",
+        "文",
+        "夫",
+        "交"
+      ],
+      "ms_width18": 7.67,
+      "cnn_augmented": [
+        "支",
+        "安",
+        "文",
+        "交",
+        "夫"
+      ],
+      "ms_augmented": 11.17
+    },
+    {
+      "kanji": "支",
+      "level": "N3",
+      "variant": "shuffled_jitter",
+      "hybrid": [
+        "支",
+        "文",
+        "友",
+        "方",
+        "夫"
+      ],
+      "cnn_width6": [
+        "支",
+        "安",
+        "文",
+        "女",
+        "夫"
+      ],
+      "ms_width6": 7.45,
+      "cnn_width10": [
+        "支",
+        "安",
+        "夫",
+        "女",
+        "英"
+      ],
+      "ms_width10": 7.7,
+      "cnn_width18": [
+        "支",
+        "安",
+        "文",
+        "夫",
+        "交"
+      ],
+      "ms_width18": 6.91,
+      "cnn_augmented": [
+        "支",
+        "安",
+        "文",
+        "交",
+        "夫"
+      ],
+      "ms_augmented": 12.14
+    },
+    {
+      "kanji": "支",
+      "level": "N3",
+      "variant": "split_strokes",
+      "hybrid": [
+        "実",
+        "突",
+        "英",
+        "具",
+        "官"
+      ],
+      "cnn_width6": [
+        "支",
+        "安",
+        "文",
+        "女",
+        "夫"
+      ],
+      "ms_width6": 7.03,
+      "cnn_width10": [
+        "支",
+        "安",
+        "文",
+        "女",
+        "夫"
+      ],
+      "ms_width10": 6.82,
+      "cnn_width18": [
+        "支",
+        "安",
+        "文",
+        "夫",
+        "交"
+      ],
+      "ms_width18": 5.61,
+      "cnn_augmented": [
+        "支",
+        "安",
+        "文",
+        "交",
+        "夫"
+      ],
+      "ms_augmented": 9.81
+    },
+    {
+      "kanji": "約",
+      "level": "N3",
+      "variant": "normal",
+      "hybrid": [
+        "約",
+        "紙",
+        "組",
+        "政",
+        "給"
+      ],
+      "cnn_width6": [
+        "約",
+        "絶",
+        "給",
+        "紙",
+        "絵"
+      ],
+      "ms_width6": 6.02,
+      "cnn_width10": [
+        "約",
+        "絶",
+        "命",
+        "紙",
+        "給"
+      ],
+      "ms_width10": 6.26,
+      "cnn_width18": [
+        "約",
+        "命",
+        "絶",
+        "念",
+        "紙"
+      ],
+      "ms_width18": 6.3,
+      "cnn_augmented": [
+        "約",
+        "命",
+        "絶",
+        "念",
+        "初"
+      ],
+      "ms_augmented": 10.55
+    },
+    {
+      "kanji": "約",
+      "level": "N3",
+      "variant": "shuffled_jitter",
+      "hybrid": [
+        "約",
+        "紙",
+        "政",
+        "組",
+        "計"
+      ],
+      "cnn_width6": [
+        "約",
+        "命",
+        "絶",
+        "紙",
+        "念"
+      ],
+      "ms_width6": 6.55,
+      "cnn_width10": [
+        "約",
+        "命",
+        "絶",
+        "念",
+        "紙"
+      ],
+      "ms_width10": 6.73,
+      "cnn_width18": [
+        "約",
+        "命",
+        "絶",
+        "念",
+        "初"
+      ],
+      "ms_width18": 6.56,
+      "cnn_augmented": [
+        "約",
+        "命",
+        "念",
+        "絶",
+        "初"
+      ],
+      "ms_augmented": 9.15
+    },
+    {
+      "kanji": "約",
+      "level": "N3",
+      "variant": "split_strokes",
+      "hybrid": [
+        "約",
+        "験",
+        "観",
+        "職",
+        "識"
+      ],
+      "cnn_width6": [
+        "約",
+        "絶",
+        "給",
+        "紙",
+        "絵"
+      ],
+      "ms_width6": 6.19,
+      "cnn_width10": [
+        "約",
+        "絶",
+        "命",
+        "紙",
+        "給"
+      ],
+      "ms_width10": 5.97,
+      "cnn_width18": [
+        "約",
+        "命",
+        "絶",
+        "念",
+        "紙"
+      ],
+      "ms_width18": 6.41,
+      "cnn_augmented": [
+        "約",
+        "命",
+        "絶",
+        "念",
+        "初"
+      ],
+      "ms_augmented": 9.53
+    },
+    {
+      "kanji": "当",
+      "level": "N3",
+      "variant": "normal",
+      "hybrid": [
+        "当",
+        "光",
+        "自",
+        "全",
+        "先"
+      ],
+      "cnn_width6": [
+        "当",
+        "堂",
+        "半",
+        "皆",
+        "老"
+      ],
+      "ms_width6": 5.69,
+      "cnn_width10": [
+        "当",
+        "堂",
+        "皆",
+        "半",
+        "単"
+      ],
+      "ms_width10": 5.59,
+      "cnn_width18": [
+        "当",
+        "堂",
+        "皆",
+        "強",
+        "単"
+      ],
+      "ms_width18": 6.53,
+      "cnn_augmented": [
+        "当",
+        "堂",
+        "皆",
+        "苦",
+        "強"
+      ],
+      "ms_augmented": 9.08
+    },
+    {
+      "kanji": "当",
+      "level": "N3",
+      "variant": "shuffled_jitter",
+      "hybrid": [
+        "当",
+        "光",
+        "自",
+        "全",
+        "告"
+      ],
+      "cnn_width6": [
+        "当",
+        "堂",
+        "皆",
+        "老",
+        "単"
+      ],
+      "ms_width6": 5.91,
+      "cnn_width10": [
+        "当",
+        "堂",
+        "皆",
+        "単",
+        "老"
+      ],
+      "ms_width10": 6.34,
+      "cnn_width18": [
+        "当",
+        "堂",
+        "皆",
+        "単",
+        "老"
+      ],
+      "ms_width18": 6.36,
+      "cnn_augmented": [
+        "当",
+        "堂",
+        "皆",
+        "単",
+        "強"
+      ],
+      "ms_augmented": 9.87
+    },
+    {
+      "kanji": "当",
+      "level": "N3",
+      "variant": "split_strokes",
+      "hybrid": [
+        "当",
+        "歯",
+        "登",
+        "貸",
+        "道"
+      ],
+      "cnn_width6": [
+        "当",
+        "堂",
+        "半",
+        "皆",
+        "老"
+      ],
+      "ms_width6": 5.85,
+      "cnn_width10": [
+        "当",
+        "堂",
+        "皆",
+        "半",
+        "単"
+      ],
+      "ms_width10": 6.05,
+      "cnn_width18": [
+        "当",
+        "堂",
+        "皆",
+        "強",
+        "単"
+      ],
+      "ms_width18": 7.39,
+      "cnn_augmented": [
+        "当",
+        "堂",
+        "皆",
+        "苦",
+        "強"
+      ],
+      "ms_augmented": 14.3
+    },
+    {
+      "kanji": "辞",
+      "level": "N3",
+      "variant": "normal",
+      "hybrid": [
+        "辞",
+        "静",
+        "続",
+        "解",
+        "煙"
+      ],
+      "cnn_width6": [
+        "辞",
+        "路",
+        "係",
+        "部",
+        "学"
+      ],
+      "ms_width6": 6.93,
+      "cnn_width10": [
+        "辞",
+        "部",
+        "路",
+        "係",
+        "学"
+      ],
+      "ms_width10": 7.43,
+      "cnn_width18": [
+        "辞",
+        "部",
+        "路",
+        "学",
+        "持"
+      ],
+      "ms_width18": 7.64,
+      "cnn_augmented": [
+        "辞",
+        "部",
+        "学",
+        "持",
+        "幸"
+      ],
+      "ms_augmented": 8.74
+    },
+    {
+      "kanji": "辞",
+      "level": "N3",
+      "variant": "shuffled_jitter",
+      "hybrid": [
+        "辞",
+        "静",
+        "続",
+        "煙",
+        "罪"
+      ],
+      "cnn_width6": [
+        "辞",
+        "部",
+        "係",
+        "路",
+        "持"
+      ],
+      "ms_width6": 6.93,
+      "cnn_width10": [
+        "辞",
+        "部",
+        "路",
+        "持",
+        "学"
+      ],
+      "ms_width10": 6.7,
+      "cnn_width18": [
+        "辞",
+        "学",
+        "持",
+        "弟",
+        "部"
+      ],
+      "ms_width18": 6.29,
+      "cnn_augmented": [
+        "辞",
+        "学",
+        "持",
+        "常",
+        "部"
+      ],
+      "ms_augmented": 10.18
+    },
+    {
+      "kanji": "辞",
+      "level": "N3",
+      "variant": "split_strokes",
+      "hybrid": [
+        "辞",
+        "難",
+        "警",
+        "験",
+        "職"
+      ],
+      "cnn_width6": [
+        "辞",
+        "路",
+        "係",
+        "部",
+        "学"
+      ],
+      "ms_width6": 8.56,
+      "cnn_width10": [
+        "辞",
+        "部",
+        "路",
+        "係",
+        "学"
+      ],
+      "ms_width10": 9.32,
+      "cnn_width18": [
+        "辞",
+        "部",
+        "路",
+        "学",
+        "持"
+      ],
+      "ms_width18": 9.59,
+      "cnn_augmented": [
+        "辞",
+        "部",
+        "学",
+        "持",
+        "幸"
+      ],
+      "ms_augmented": 11.16
+    },
+    {
+      "kanji": "由",
+      "level": "N3",
+      "variant": "normal",
+      "hybrid": [
+        "由",
+        "白",
+        "生",
+        "古",
+        "目"
+      ],
+      "cnn_width6": [
+        "由",
+        "出",
+        "七",
+        "古",
+        "世"
+      ],
+      "ms_width6": 7.47,
+      "cnn_width10": [
+        "由",
+        "出",
+        "七",
+        "古",
+        "世"
+      ],
+      "ms_width10": 5.91,
+      "cnn_width18": [
+        "出",
+        "由",
+        "七",
+        "古",
+        "世"
+      ],
+      "ms_width18": 7.02,
+      "cnn_augmented": [
+        "由",
+        "出",
+        "七",
+        "古",
+        "世"
+      ],
+      "ms_augmented": 10.61
+    },
+    {
+      "kanji": "由",
+      "level": "N3",
+      "variant": "shuffled_jitter",
+      "hybrid": [
+        "由",
+        "白",
+        "生",
+        "古",
+        "目"
+      ],
+      "cnn_width6": [
+        "由",
+        "出",
+        "七",
+        "古",
+        "世"
+      ],
+      "ms_width6": 7.51,
+      "cnn_width10": [
+        "由",
+        "出",
+        "七",
+        "古",
+        "世"
+      ],
+      "ms_width10": 7.63,
+      "cnn_width18": [
+        "由",
+        "出",
+        "七",
+        "古",
+        "山"
+      ],
+      "ms_width18": 7.3,
+      "cnn_augmented": [
+        "由",
+        "出",
+        "七",
+        "世",
+        "古"
+      ],
+      "ms_augmented": 11.07
+    },
+    {
+      "kanji": "由",
+      "level": "N3",
+      "variant": "split_strokes",
+      "hybrid": [
+        "由",
+        "格",
+        "破",
+        "息",
+        "借"
+      ],
+      "cnn_width6": [
+        "由",
+        "出",
+        "七",
+        "古",
+        "世"
+      ],
+      "ms_width6": 6.15,
+      "cnn_width10": [
+        "由",
+        "出",
+        "七",
+        "古",
+        "世"
+      ],
+      "ms_width10": 7.8,
+      "cnn_width18": [
+        "出",
+        "由",
+        "七",
+        "古",
+        "世"
+      ],
+      "ms_width18": 6.49,
+      "cnn_augmented": [
+        "由",
+        "出",
+        "七",
+        "古",
+        "世"
+      ],
+      "ms_augmented": 8.99
+    },
+    {
+      "kanji": "加",
+      "level": "N3",
+      "variant": "normal",
+      "hybrid": [
+        "加",
+        "仕",
+        "和",
+        "処",
+        "由"
+      ],
+      "cnn_width6": [
+        "九",
+        "加",
+        "八",
+        "小",
+        "六"
+      ],
+      "ms_width6": 6.56,
+      "cnn_width10": [
+        "九",
+        "加",
+        "小",
+        "八",
+        "木"
+      ],
+      "ms_width10": 6.96,
+      "cnn_width18": [
+        "九",
+        "加",
+        "八",
+        "小",
+        "対"
+      ],
+      "ms_width18": 5.78,
+      "cnn_augmented": [
+        "九",
+        "加",
+        "八",
+        "小",
+        "対"
+      ],
+      "ms_augmented": 9.2
+    },
+    {
+      "kanji": "加",
+      "level": "N3",
+      "variant": "shuffled_jitter",
+      "hybrid": [
+        "加",
+        "仕",
+        "和",
+        "処",
+        "由"
+      ],
+      "cnn_width6": [
+        "九",
+        "木",
+        "小",
+        "加",
+        "八"
+      ],
+      "ms_width6": 6.25,
+      "cnn_width10": [
+        "九",
+        "木",
+        "小",
+        "加",
+        "六"
+      ],
+      "ms_width10": 5.75,
+      "cnn_width18": [
+        "加",
+        "九",
+        "八",
+        "小",
+        "対"
+      ],
+      "ms_width18": 6.23,
+      "cnn_augmented": [
+        "九",
+        "加",
+        "八",
+        "小",
+        "木"
+      ],
+      "ms_augmented": 8.63
+    },
+    {
+      "kanji": "加",
+      "level": "N3",
+      "variant": "split_strokes",
+      "hybrid": [
+        "加",
+        "除",
+        "起",
+        "徒",
+        "和"
+      ],
+      "cnn_width6": [
+        "九",
+        "加",
+        "八",
+        "小",
+        "六"
+      ],
+      "ms_width6": 5.63,
+      "cnn_width10": [
+        "九",
+        "加",
+        "小",
+        "八",
+        "木"
+      ],
+      "ms_width10": 7.08,
+      "cnn_width18": [
+        "九",
+        "加",
+        "八",
+        "小",
+        "対"
+      ],
+      "ms_width18": 7.9,
+      "cnn_augmented": [
+        "九",
+        "加",
+        "八",
+        "小",
+        "対"
+      ],
+      "ms_augmented": 9.83
+    },
+    {
+      "kanji": "吸",
+      "level": "N3",
+      "variant": "normal",
+      "hybrid": [
+        "吸",
+        "必",
+        "列",
+        "米",
+        "投"
+      ],
+      "cnn_width6": [
+        "必",
+        "政",
+        "投",
+        "文",
+        "泳"
+      ],
+      "ms_width6": 7.55,
+      "cnn_width10": [
+        "必",
+        "文",
+        "夕",
+        "投",
+        "政"
+      ],
+      "ms_width10": 6.84,
+      "cnn_width18": [
+        "必",
+        "文",
+        "夕",
+        "友",
+        "泳"
+      ],
+      "ms_width18": 7.11,
+      "cnn_augmented": [
+        "必",
+        "夕",
+        "泳",
+        "文",
+        "友"
+      ],
+      "ms_augmented": 9.66
+    },
+    {
+      "kanji": "吸",
+      "level": "N3",
+      "variant": "shuffled_jitter",
+      "hybrid": [
+        "吸",
+        "必",
+        "列",
+        "米",
+        "投"
+      ],
+      "cnn_width6": [
+        "必",
+        "政",
+        "投",
+        "吸",
+        "図"
+      ],
+      "ms_width6": 7.44,
+      "cnn_width10": [
+        "必",
+        "政",
+        "文",
+        "投",
+        "夕"
+      ],
+      "ms_width10": 7.27,
+      "cnn_width18": [
+        "必",
+        "文",
+        "夕",
+        "政",
+        "友"
+      ],
+      "ms_width18": 9.49,
+      "cnn_augmented": [
+        "必",
+        "政",
+        "夕",
+        "文",
+        "泳"
+      ],
+      "ms_augmented": 15.26
+    },
+    {
+      "kanji": "吸",
+      "level": "N3",
+      "variant": "split_strokes",
+      "hybrid": [
+        "飯",
+        "散",
+        "飲",
+        "報",
+        "絵"
+      ],
+      "cnn_width6": [
+        "必",
+        "政",
+        "投",
+        "文",
+        "泳"
+      ],
+      "ms_width6": 9.25,
+      "cnn_width10": [
+        "必",
+        "文",
+        "夕",
+        "投",
+        "政"
+      ],
+      "ms_width10": 8.22,
+      "cnn_width18": [
+        "必",
+        "文",
+        "夕",
+        "友",
+        "泳"
+      ],
+      "ms_width18": 8.14,
+      "cnn_augmented": [
+        "必",
+        "夕",
+        "泳",
+        "文",
+        "友"
+      ],
+      "ms_augmented": 11.8
+    },
+    {
+      "kanji": "財",
+      "level": "N3",
+      "variant": "normal",
+      "hybrid": [
+        "財",
+        "敗",
+        "訪",
+        "師",
+        "紙"
+      ],
+      "cnn_width6": [
+        "財",
+        "取",
+        "助",
+        "歌",
+        "敗"
+      ],
+      "ms_width6": 7.83,
+      "cnn_width10": [
+        "財",
+        "助",
+        "取",
+        "閉",
+        "明"
+      ],
+      "ms_width10": 8.68,
+      "cnn_width18": [
+        "財",
+        "助",
+        "取",
+        "閉",
+        "明"
+      ],
+      "ms_width18": 8.73,
+      "cnn_augmented": [
+        "財",
+        "助",
+        "取",
+        "閉",
+        "明"
+      ],
+      "ms_augmented": 11.46
+    },
+    {
+      "kanji": "財",
+      "level": "N3",
+      "variant": "shuffled_jitter",
+      "hybrid": [
+        "財",
+        "敗",
+        "師",
+        "紙",
+        "勉"
+      ],
+      "cnn_width6": [
+        "財",
+        "取",
+        "助",
+        "明",
+        "敗"
+      ],
+      "ms_width6": 8.62,
+      "cnn_width10": [
+        "財",
+        "助",
+        "取",
+        "閉",
+        "明"
+      ],
+      "ms_width10": 7.32,
+      "cnn_width18": [
+        "財",
+        "助",
+        "取",
+        "閉",
+        "明"
+      ],
+      "ms_width18": 9.94,
+      "cnn_augmented": [
+        "財",
+        "助",
+        "取",
+        "閉",
+        "明"
+      ],
+      "ms_augmented": 14.05
+    },
+    {
+      "kanji": "財",
+      "level": "N3",
+      "variant": "split_strokes",
+      "hybrid": [
+        "財",
+        "験",
+        "議",
+        "識",
+        "観"
+      ],
+      "cnn_width6": [
+        "財",
+        "取",
+        "助",
+        "歌",
+        "敗"
+      ],
+      "ms_width6": 7.23,
+      "cnn_width10": [
+        "財",
+        "助",
+        "取",
+        "閉",
+        "明"
+      ],
+      "ms_width10": 6.58,
+      "cnn_width18": [
+        "財",
+        "助",
+        "取",
+        "閉",
+        "明"
+      ],
+      "ms_width18": 8.49,
+      "cnn_augmented": [
+        "財",
+        "助",
+        "取",
+        "閉",
+        "明"
+      ],
+      "ms_augmented": 11.78
+    },
+    {
+      "kanji": "夢",
+      "level": "N3",
+      "variant": "normal",
+      "hybrid": [
+        "夢",
+        "愛",
+        "置",
+        "暮",
+        "業"
+      ],
+      "cnn_width6": [
+        "夢",
+        "要",
+        "参",
+        "顔",
+        "妻"
+      ],
+      "ms_width6": 6.48,
+      "cnn_width10": [
+        "夢",
+        "要",
+        "参",
+        "顔",
+        "妻"
+      ],
+      "ms_width10": 6.83,
+      "cnn_width18": [
+        "夢",
+        "要",
+        "参",
+        "寄",
+        "顔"
+      ],
+      "ms_width18": 6.42,
+      "cnn_augmented": [
+        "夢",
+        "要",
+        "参",
+        "易",
+        "顔"
+      ],
+      "ms_augmented": 12.01
+    },
+    {
+      "kanji": "夢",
+      "level": "N3",
+      "variant": "shuffled_jitter",
+      "hybrid": [
+        "夢",
+        "愛",
+        "置",
+        "業",
+        "暮"
+      ],
+      "cnn_width6": [
+        "夢",
+        "要",
+        "参",
+        "寄",
+        "顔"
+      ],
+      "ms_width6": 10.17,
+      "cnn_width10": [
+        "夢",
+        "参",
+        "要",
+        "寄",
+        "顔"
+      ],
+      "ms_width10": 10.37,
+      "cnn_width18": [
+        "夢",
+        "要",
+        "参",
+        "寄",
+        "考"
+      ],
+      "ms_width18": 10.52,
+      "cnn_augmented": [
+        "夢",
+        "要",
+        "参",
+        "寄",
+        "号"
+      ],
+      "ms_augmented": 14.87
+    },
+    {
+      "kanji": "夢",
+      "level": "N3",
+      "variant": "split_strokes",
+      "hybrid": [
+        "夢",
+        "警",
+        "薬",
+        "賛",
+        "顔"
+      ],
+      "cnn_width6": [
+        "夢",
+        "要",
+        "参",
+        "顔",
+        "妻"
+      ],
+      "ms_width6": 6.3,
+      "cnn_width10": [
+        "夢",
+        "要",
+        "参",
+        "顔",
+        "妻"
+      ],
+      "ms_width10": 6.51,
+      "cnn_width18": [
+        "夢",
+        "要",
+        "参",
+        "寄",
+        "顔"
+      ],
+      "ms_width18": 6.92,
+      "cnn_augmented": [
+        "夢",
+        "要",
+        "参",
+        "易",
+        "顔"
+      ],
+      "ms_augmented": 9.97
+    },
+    {
+      "kanji": "煙",
+      "level": "N3",
+      "variant": "normal",
+      "hybrid": [
+        "煙",
+        "腹",
+        "寝",
+        "違",
+        "漢"
+      ],
+      "cnn_width6": [
+        "煙",
+        "座",
+        "確",
+        "理",
+        "足"
+      ],
+      "ms_width6": 6.8,
+      "cnn_width10": [
+        "煙",
+        "座",
+        "確",
+        "足",
+        "遅"
+      ],
+      "ms_width10": 6.39,
+      "cnn_width18": [
+        "煙",
+        "座",
+        "確",
+        "遅",
+        "足"
+      ],
+      "ms_width18": 6.28,
+      "cnn_augmented": [
+        "煙",
+        "確",
+        "程",
+        "座",
+        "遅"
+      ],
+      "ms_augmented": 10.35
+    },
+    {
+      "kanji": "煙",
+      "level": "N3",
+      "variant": "shuffled_jitter",
+      "hybrid": [
+        "煙",
+        "腹",
+        "違",
+        "寝",
+        "漢"
+      ],
+      "cnn_width6": [
+        "煙",
+        "座",
+        "確",
+        "遅",
+        "足"
+      ],
+      "ms_width6": 7.07,
+      "cnn_width10": [
+        "煙",
+        "座",
+        "確",
+        "遅",
+        "庭"
+      ],
+      "ms_width10": 7.0,
+      "cnn_width18": [
+        "煙",
+        "確",
+        "座",
+        "遅",
+        "程"
+      ],
+      "ms_width18": 6.62,
+      "cnn_augmented": [
+        "煙",
+        "確",
+        "程",
+        "座",
+        "遅"
+      ],
+      "ms_augmented": 11.0
+    },
+    {
+      "kanji": "煙",
+      "level": "N3",
+      "variant": "split_strokes",
+      "hybrid": [
+        "煙",
+        "議",
+        "難",
+        "顔",
+        "識"
+      ],
+      "cnn_width6": [
+        "煙",
+        "座",
+        "確",
+        "理",
+        "足"
+      ],
+      "ms_width6": 9.62,
+      "cnn_width10": [
+        "煙",
+        "座",
+        "確",
+        "足",
+        "遅"
+      ],
+      "ms_width10": 8.91,
+      "cnn_width18": [
+        "煙",
+        "座",
+        "確",
+        "遅",
+        "足"
+      ],
+      "ms_width18": 12.89,
+      "cnn_augmented": [
+        "煙",
+        "確",
+        "程",
+        "座",
+        "遅"
+      ],
+      "ms_augmented": 22.79
+    },
+    {
+      "kanji": "然",
+      "level": "N3",
+      "variant": "normal",
+      "hybrid": [
+        "然",
+        "悲",
+        "越",
+        "黒",
+        "勝"
+      ],
+      "cnn_width6": [
+        "然",
+        "余",
+        "念",
+        "冷",
+        "次"
+      ],
+      "ms_width6": 13.71,
+      "cnn_width10": [
+        "然",
+        "余",
+        "冷",
+        "念",
+        "茶"
+      ],
+      "ms_width10": 16.72,
+      "cnn_width18": [
+        "然",
+        "余",
+        "念",
+        "冷",
+        "深"
+      ],
+      "ms_width18": 13.15,
+      "cnn_augmented": [
+        "然",
+        "余",
+        "冷",
+        "次",
+        "茶"
+      ],
+      "ms_augmented": 21.5
+    },
+    {
+      "kanji": "然",
+      "level": "N3",
+      "variant": "shuffled_jitter",
+      "hybrid": [
+        "然",
+        "悲",
+        "越",
+        "幾",
+        "黒"
+      ],
+      "cnn_width6": [
+        "然",
+        "余",
+        "茶",
+        "次",
+        "冷"
+      ],
+      "ms_width6": 21.08,
+      "cnn_width10": [
+        "然",
+        "余",
+        "茶",
+        "深",
+        "冷"
+      ],
+      "ms_width10": 13.56,
+      "cnn_width18": [
+        "然",
+        "余",
+        "深",
+        "茶",
+        "次"
+      ],
+      "ms_width18": 12.77,
+      "cnn_augmented": [
+        "然",
+        "余",
+        "深",
+        "茶",
+        "次"
+      ],
+      "ms_augmented": 18.98
+    },
+    {
+      "kanji": "然",
+      "level": "N3",
+      "variant": "split_strokes",
+      "hybrid": [
+        "然",
+        "警",
+        "願",
+        "類",
+        "難"
+      ],
+      "cnn_width6": [
+        "然",
+        "余",
+        "念",
+        "冷",
+        "次"
+      ],
+      "ms_width6": 12.2,
+      "cnn_width10": [
+        "然",
+        "余",
+        "冷",
+        "念",
+        "茶"
+      ],
+      "ms_width10": 11.63,
+      "cnn_width18": [
+        "然",
+        "余",
+        "念",
+        "冷",
+        "深"
+      ],
+      "ms_width18": 13.61,
+      "cnn_augmented": [
+        "然",
+        "余",
+        "冷",
+        "次",
+        "茶"
+      ],
+      "ms_augmented": 15.21
+    },
+    {
+      "kanji": "皆",
+      "level": "N3",
+      "variant": "normal",
+      "hybrid": [
+        "皆",
+        "音",
+        "首",
+        "背",
+        "客"
+      ],
+      "cnn_width6": [
+        "路",
+        "皆",
+        "留",
+        "習",
+        "辞"
+      ],
+      "ms_width6": 7.92,
+      "cnn_width10": [
+        "皆",
+        "路",
+        "習",
+        "留",
+        "辞"
+      ],
+      "ms_width10": 7.46,
+      "cnn_width18": [
+        "皆",
+        "路",
+        "習",
+        "首",
+        "者"
+      ],
+      "ms_width18": 8.31,
+      "cnn_augmented": [
+        "皆",
+        "路",
+        "首",
+        "習",
+        "者"
+      ],
+      "ms_augmented": 13.79
+    },
+    {
+      "kanji": "皆",
+      "level": "N3",
+      "variant": "shuffled_jitter",
+      "hybrid": [
+        "皆",
+        "音",
+        "首",
+        "客",
+        "背"
+      ],
+      "cnn_width6": [
+        "皆",
+        "路",
+        "習",
+        "留",
+        "者"
+      ],
+      "ms_width6": 6.93,
+      "cnn_width10": [
+        "皆",
+        "路",
+        "習",
+        "首",
+        "留"
+      ],
+      "ms_width10": 7.21,
+      "cnn_width18": [
+        "皆",
+        "首",
+        "者",
+        "音",
+        "番"
+      ],
+      "ms_width18": 7.33,
+      "cnn_augmented": [
+        "皆",
+        "首",
+        "音",
+        "者",
+        "昔"
+      ],
+      "ms_augmented": 14.16
+    },
+    {
+      "kanji": "皆",
+      "level": "N3",
+      "variant": "split_strokes",
+      "hybrid": [
+        "皆",
+        "観",
+        "難",
+        "験",
+        "識"
+      ],
+      "cnn_width6": [
+        "路",
+        "皆",
+        "留",
+        "習",
+        "辞"
+      ],
+      "ms_width6": 6.48,
+      "cnn_width10": [
+        "皆",
+        "路",
+        "習",
+        "留",
+        "辞"
+      ],
+      "ms_width10": 6.78,
+      "cnn_width18": [
+        "皆",
+        "路",
+        "習",
+        "首",
+        "者"
+      ],
+      "ms_width18": 6.63,
+      "cnn_augmented": [
+        "皆",
+        "路",
+        "首",
+        "習",
+        "者"
+      ],
+      "ms_augmented": 10.67
+    },
+    {
+      "kanji": "段",
+      "level": "N3",
+      "variant": "normal",
+      "hybrid": [
+        "段",
+        "政",
+        "殺",
+        "後",
+        "秋"
+      ],
+      "cnn_width6": [
+        "段",
+        "食",
+        "多",
+        "飲",
+        "役"
+      ],
+      "ms_width6": 9.93,
+      "cnn_width10": [
+        "段",
+        "飲",
+        "食",
+        "欲",
+        "役"
+      ],
+      "ms_width10": 9.51,
+      "cnn_width18": [
+        "段",
+        "飲",
+        "欲",
+        "多",
+        "食"
+      ],
+      "ms_width18": 10.93,
+      "cnn_augmented": [
+        "段",
+        "飲",
+        "欲",
+        "多",
+        "食"
+      ],
+      "ms_augmented": 13.7
+    },
+    {
+      "kanji": "段",
+      "level": "N3",
+      "variant": "shuffled_jitter",
+      "hybrid": [
+        "段",
+        "政",
+        "殺",
+        "後",
+        "秋"
+      ],
+      "cnn_width6": [
+        "段",
+        "飲",
+        "欲",
+        "食",
+        "多"
+      ],
+      "ms_width6": 11.31,
+      "cnn_width10": [
+        "段",
+        "飲",
+        "欲",
+        "食",
+        "多"
+      ],
+      "ms_width10": 12.8,
+      "cnn_width18": [
+        "段",
+        "飲",
+        "欲",
+        "多",
+        "食"
+      ],
+      "ms_width18": 10.78,
+      "cnn_augmented": [
+        "段",
+        "飲",
+        "欲",
+        "多",
+        "食"
+      ],
+      "ms_augmented": 18.15
+    },
+    {
+      "kanji": "段",
+      "level": "N3",
+      "variant": "split_strokes",
+      "hybrid": [
+        "験",
+        "観",
+        "段",
+        "難",
+        "顔"
+      ],
+      "cnn_width6": [
+        "段",
+        "食",
+        "多",
+        "飲",
+        "役"
+      ],
+      "ms_width6": 12.33,
+      "cnn_width10": [
+        "段",
+        "飲",
+        "食",
+        "欲",
+        "役"
+      ],
+      "ms_width10": 16.51,
+      "cnn_width18": [
+        "段",
+        "飲",
+        "欲",
+        "多",
+        "食"
+      ],
+      "ms_width18": 14.9,
+      "cnn_augmented": [
+        "段",
+        "飲",
+        "欲",
+        "多",
+        "食"
+      ],
+      "ms_augmented": 28.19
+    },
+    {
+      "kanji": "礼",
+      "level": "N3",
+      "variant": "normal",
+      "hybrid": [
+        "礼",
+        "社",
+        "払",
+        "民",
+        "石"
+      ],
+      "cnn_width6": [
+        "礼",
+        "私",
+        "利",
+        "和",
+        "料"
+      ],
+      "ms_width6": 11.42,
+      "cnn_width10": [
+        "礼",
+        "私",
+        "利",
+        "和",
+        "冷"
+      ],
+      "ms_width10": 11.07,
+      "cnn_width18": [
+        "礼",
+        "私",
+        "社",
+        "冷",
+        "和"
+      ],
+      "ms_width18": 10.77,
+      "cnn_augmented": [
+        "礼",
+        "私",
+        "利",
+        "小",
+        "和"
+      ],
+      "ms_augmented": 17.9
+    },
+    {
+      "kanji": "礼",
+      "level": "N3",
+      "variant": "shuffled_jitter",
+      "hybrid": [
+        "礼",
+        "社",
+        "払",
+        "民",
+        "石"
+      ],
+      "cnn_width6": [
+        "礼",
+        "私",
+        "利",
+        "和",
+        "犯"
+      ],
+      "ms_width6": 11.9,
+      "cnn_width10": [
+        "礼",
+        "私",
+        "利",
+        "和",
+        "料"
+      ],
+      "ms_width10": 12.41,
+      "cnn_width18": [
+        "礼",
+        "私",
+        "利",
+        "小",
+        "和"
+      ],
+      "ms_width18": 12.69,
+      "cnn_augmented": [
+        "礼",
+        "私",
+        "利",
+        "九",
+        "小"
+      ],
+      "ms_augmented": 20.0
+    },
+    {
+      "kanji": "礼",
+      "level": "N3",
+      "variant": "split_strokes",
+      "hybrid": [
+        "礼",
+        "員",
+        "真",
+        "殺",
+        "師"
+      ],
+      "cnn_width6": [
+        "礼",
+        "私",
+        "利",
+        "和",
+        "料"
+      ],
+      "ms_width6": 15.19,
+      "cnn_width10": [
+        "礼",
+        "私",
+        "利",
+        "和",
+        "冷"
+      ],
+      "ms_width10": 16.21,
+      "cnn_width18": [
+        "礼",
+        "私",
+        "社",
+        "冷",
+        "和"
+      ],
+      "ms_width18": 17.19,
+      "cnn_augmented": [
+        "礼",
+        "私",
+        "利",
+        "小",
+        "和"
+      ],
+      "ms_augmented": 27.13
+    },
+    {
+      "kanji": "庭",
+      "level": "N3",
+      "variant": "normal",
+      "hybrid": [
+        "庭",
+        "座",
+        "席",
+        "度",
+        "速"
+      ],
+      "cnn_width6": [
+        "庭",
+        "医",
+        "度",
+        "産",
+        "遠"
+      ],
+      "ms_width6": 10.29,
+      "cnn_width10": [
+        "庭",
+        "医",
+        "産",
+        "度",
+        "疲"
+      ],
+      "ms_width10": 10.66,
+      "cnn_width18": [
+        "庭",
+        "医",
+        "戻",
+        "度",
+        "疲"
+      ],
+      "ms_width18": 11.73,
+      "cnn_augmented": [
+        "庭",
+        "医",
+        "度",
+        "疲",
+        "戻"
+      ],
+      "ms_augmented": 16.95
+    },
+    {
+      "kanji": "庭",
+      "level": "N3",
+      "variant": "shuffled_jitter",
+      "hybrid": [
+        "庭",
+        "座",
+        "席",
+        "度",
+        "速"
+      ],
+      "cnn_width6": [
+        "庭",
+        "医",
+        "疲",
+        "度",
+        "産"
+      ],
+      "ms_width6": 13.01,
+      "cnn_width10": [
+        "庭",
+        "医",
+        "度",
+        "産",
+        "疲"
+      ],
+      "ms_width10": 17.92,
+      "cnn_width18": [
+        "庭",
+        "医",
+        "度",
+        "疲",
+        "反"
+      ],
+      "ms_width18": 19.68,
+      "cnn_augmented": [
+        "庭",
+        "医",
+        "度",
+        "疲",
+        "返"
+      ],
+      "ms_augmented": 18.55
+    },
+    {
+      "kanji": "庭",
+      "level": "N3",
+      "variant": "split_strokes",
+      "hybrid": [
+        "庭",
+        "議",
+        "願",
+        "顔",
+        "優"
+      ],
+      "cnn_width6": [
+        "庭",
+        "医",
+        "度",
+        "産",
+        "遠"
+      ],
+      "ms_width6": 11.53,
+      "cnn_width10": [
+        "庭",
+        "医",
+        "産",
+        "度",
+        "疲"
+      ],
+      "ms_width10": 11.8,
+      "cnn_width18": [
+        "庭",
+        "医",
+        "戻",
+        "度",
+        "疲"
+      ],
+      "ms_width18": 12.0,
+      "cnn_augmented": [
+        "庭",
+        "医",
+        "度",
+        "疲",
+        "戻"
+      ],
+      "ms_augmented": 17.33
+    },
+    {
+      "kanji": "猫",
+      "level": "N3",
+      "variant": "normal",
+      "hybrid": [
+        "猫",
+        "宿",
+        "程",
+        "婚",
+        "険"
+      ],
+      "cnn_width6": [
+        "猫",
+        "雑",
+        "箱",
+        "神",
+        "始"
+      ],
+      "ms_width6": 9.72,
+      "cnn_width10": [
+        "猫",
+        "箱",
+        "神",
+        "始",
+        "雑"
+      ],
+      "ms_width10": 12.65,
+      "cnn_width18": [
+        "猫",
+        "始",
+        "雑",
+        "海",
+        "箱"
+      ],
+      "ms_width18": 13.7,
+      "cnn_augmented": [
+        "猫",
+        "始",
+        "海",
+        "洗",
+        "神"
+      ],
+      "ms_augmented": 21.57
+    },
+    {
+      "kanji": "猫",
+      "level": "N3",
+      "variant": "shuffled_jitter",
+      "hybrid": [
+        "猫",
+        "宿",
+        "婚",
+        "険",
+        "理"
+      ],
+      "cnn_width6": [
+        "猫",
+        "箱",
+        "神",
+        "雑",
+        "始"
+      ],
+      "ms_width6": 18.19,
+      "cnn_width10": [
+        "猫",
+        "箱",
+        "神",
+        "始",
+        "雑"
+      ],
+      "ms_width10": 16.49,
+      "cnn_width18": [
+        "猫",
+        "始",
+        "箱",
+        "神",
+        "雑"
+      ],
+      "ms_width18": 19.97,
+      "cnn_augmented": [
+        "猫",
+        "海",
+        "始",
+        "洗",
+        "雑"
+      ],
+      "ms_augmented": 25.69
+    },
+    {
+      "kanji": "猫",
+      "level": "N3",
+      "variant": "split_strokes",
+      "hybrid": [
+        "猫",
+        "議",
+        "職",
+        "識",
+        "曜"
+      ],
+      "cnn_width6": [
+        "猫",
+        "雑",
+        "箱",
+        "神",
+        "始"
+      ],
+      "ms_width6": 12.19,
+      "cnn_width10": [
+        "猫",
+        "箱",
+        "神",
+        "始",
+        "雑"
+      ],
+      "ms_width10": 13.34,
+      "cnn_width18": [
+        "猫",
+        "始",
+        "雑",
+        "海",
+        "箱"
+      ],
+      "ms_width18": 10.92,
+      "cnn_augmented": [
+        "猫",
+        "始",
+        "海",
+        "洗",
+        "神"
+      ],
+      "ms_augmented": 24.47
+    }
+  ]
+}

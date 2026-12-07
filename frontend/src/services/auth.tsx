@@ -1,5 +1,6 @@
-import { createContext, useContext, useEffect, useState, ReactNode } from 'react'
-import { api } from './api'
+import { Fragment, createContext, useContext, useEffect, useState, useCallback, useRef, ReactNode } from 'react'
+import { api, maintainSession } from './api'
+import { useQueryClient } from 'react-query'
 
 interface User {
   id: number
@@ -26,8 +27,24 @@ interface AuthContextType {
 const AuthContext = createContext<AuthContextType | undefined>(undefined)
 
 export function AuthProvider({ children }: { children: ReactNode }) {
+  const queryClient = useQueryClient()
   const [user, setUser] = useState<User | null>(null)
   const [isLoading, setIsLoading] = useState(true)
+
+  const generation = useRef(0)
+
+  const fetchUser = useCallback(async () => {
+    const requestGeneration = generation.current
+    try {
+      const response = await api.get('/auth/me')
+      if (requestGeneration === generation.current) setUser(response.data)
+    } catch (error) {
+      // A temporary API or network failure does not invalidate the saved token.
+      console.warn('Could not load the current user profile.')
+    } finally {
+      if (requestGeneration === generation.current) setIsLoading(false)
+    }
+  }, [])
 
   useEffect(() => {
     const token = localStorage.getItem('access_token')
@@ -37,28 +54,48 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     } else {
       setIsLoading(false)
     }
+  }, [fetchUser])
+
+  useEffect(() => {
+    const changed = (event: StorageEvent) => {
+      if (event.key !== 'refresh_token' || event.oldValue?.split('.')[0] === event.newValue?.split('.')[0]) return
+      ++generation.current
+      void queryClient.cancelQueries().then(() => {
+        queryClient.clear()
+        setUser(null)
+        setIsLoading(true)
+        if (localStorage.getItem('access_token')) void fetchUser()
+        else setIsLoading(false)
+      })
+    }
+    window.addEventListener('storage', changed)
+    return () => window.removeEventListener('storage', changed)
+  }, [queryClient, fetchUser])
+
+  useEffect(() => {
+    const tick = () => { void maintainSession() }
+    const timer = window.setInterval(tick, 30000)
+    window.addEventListener('focus', tick)
+    return () => { window.clearInterval(timer); window.removeEventListener('focus', tick) }
   }, [])
 
-  const fetchUser = async () => {
-    try {
-      const response = await api.get('/auth/me')
-      setUser(response.data)
-    } catch (error) {
-      // A temporary API or network failure does not invalidate the saved token.
-      console.warn('Could not load the current user profile.')
-    } finally {
-      setIsLoading(false)
-    }
-  }
 
   const login = async (email: string, password: string) => {
+    const requestGeneration = ++generation.current
     const response = await api.post('/auth/login', { email, password })
-    const { access_token } = response.data
+    if (requestGeneration !== generation.current) return
+    const { access_token, refresh_token } = response.data
+    if (refresh_token) localStorage.setItem('refresh_token', refresh_token)
+    else localStorage.removeItem('refresh_token')
+    await queryClient.cancelQueries()
+    if (requestGeneration !== generation.current) return
+    queryClient.clear()
     
     localStorage.setItem('access_token', access_token)
     api.defaults.headers.common['Authorization'] = `Bearer ${access_token}`
     
-    await fetchUser()
+    const profile = await api.get<User>('/auth/me')
+    if (requestGeneration === generation.current) setUser(profile.data)
   }
 
   const register = async (email: string, username: string, password: string) => {
@@ -67,15 +104,20 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }
 
   const logout = () => {
+    ++generation.current
     if (user) sessionStorage.removeItem(`placement-skipped:${user.id}`)
+    const refresh = localStorage.getItem('refresh_token')
+    if (refresh) void api.post('/auth/logout', { refresh_token: refresh }).catch(() => undefined)
+    localStorage.removeItem('refresh_token')
     localStorage.removeItem('access_token')
+    queryClient.clear()
     delete api.defaults.headers.common['Authorization']
     setUser(null)
   }
 
   return (
     <AuthContext.Provider value={{ user, login, register, logout, isLoading, refreshUser: fetchUser }}>
-      {children}
+      <Fragment key={user?.id ?? "anonymous"}>{children}</Fragment>
     </AuthContext.Provider>
   )
 }

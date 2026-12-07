@@ -98,7 +98,9 @@ def upsert_documents(db, model, docs, index_fn, delete_vectors_fn):
 
         match_titles = [title, *(doc.get("legacy_titles") or [])]
         query = db.query(model).filter(model.title.in_(match_titles))
-        if has_owner:
+        if hasattr(model, 'scope'):
+            query = query.filter(model.scope == 'system')
+        elif has_owner:
             query = query.filter(model.owner_id.is_(None))  # chỉ tài liệu hệ thống
         existing = query.first()
 

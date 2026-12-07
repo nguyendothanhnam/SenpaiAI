@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { KanjiText } from '../components/kanji/KanjiText'
 import { useForm } from 'react-hook-form'
 import { useMutation } from 'react-query'
@@ -7,13 +7,15 @@ import { BookOpen, Loader2, Languages, Star, Lightbulb } from 'lucide-react'
 import { analysisAPI } from '../services/api'
 import toast from 'react-hot-toast'
 import GrammarTabs from '../components/layout/GrammarTabs'
+import type { AnalysisEvidenceData } from '../components/grammar/AnalysisEvidence'
+import GrammarLibrarySuggestions from '../components/library/GrammarLibrarySuggestions'
 import { getErrorMessage } from '../utils/getErrorMessage'
 
 interface GrammarFormData {
   text: string
 }
 
-interface GrammarAnalysis {
+interface GrammarAnalysis extends AnalysisEvidenceData {
   text: string
   analysis_status?: 'complete' | 'partial'
   analysis_note?: string
@@ -22,15 +24,22 @@ interface GrammarAnalysis {
   vocabulary: Array<{
     term: string
     meaning: string
+    reading?: string
+    reading_source?: string
+    part_of_speech?: string
+    dictionary_found?: boolean
+    source?: string
     jlpt_level?: string
   }>
   grammar_patterns: Array<{
     pattern: string
+    source?: string
     explanation: string
     example: string
   }>
   grammar_points: Array<{
     pattern: string
+    source?: string
     explanation: string
     example: string
   }>
@@ -41,6 +50,11 @@ interface GrammarAnalysis {
 
 export default function Grammar() {
   const { t, i18n } = useTranslation('grammar')
+  const {t:tc}=useTranslation('common')
+  const [vocabLimit,setVocabLimit]=useState(40)
+  const [phase,setPhase]=useState('idle')
+  const sequence=useRef(0)
+  const pendingAnalysis=useRef<AbortController|null>(null)
   const [analysis, setAnalysis] = useState<GrammarAnalysis | null>(null)
   const language = i18n.resolvedLanguage === 'en' ? 'en' : 'vi'
   const currentLanguage = useRef(language)
@@ -50,20 +64,26 @@ export default function Grammar() {
     defaultValues: { text: '' }
   })
 
+  const cancelAnalysis=useCallback(()=>{sequence.current++;pendingAnalysis.current?.abort()},[])
   useEffect(() => {
-    setAnalysis(null)
-  }, [language])
+    cancelAnalysis();setAnalysis(null)
+    return cancelAnalysis
+  }, [language,cancelAnalysis])
 
   const analyzeMutation = useMutation(
-    (data: { text: string; language: 'vi' | 'en' }) =>
-      analysisAPI.analyzeGrammar(data.text, data.language).then(res => res.data),
+    (data: { text: string; language: 'vi' | 'en'; id:number;signal:AbortSignal }) =>
+      (async()=>{const id=data.id;setPhase('rules');const base=(await analysisAPI.analyzeGrammar(data.text,data.language,'rules',data.signal)).data;
+        if(data.language!==currentLanguage.current||id!==sequence.current)return base;setAnalysis(base);if(base.ai_status==='rules_timeout')return base;setPhase('ai');
+        try{return (await analysisAPI.analyzeGrammar(data.text,data.language,'full',data.signal)).data}catch{if(id===sequence.current&&!data.signal.aborted)setPhase('fallback');return {...base,ai_status:'unavailable'}}})(),
     {
       onSuccess: (data, request) => {
-        if (request.language !== currentLanguage.current) return
-        setAnalysis(data)
+        if (request.signal.aborted||request.language !== currentLanguage.current||request.id!==sequence.current) return
+        setAnalysis(data);setPhase('done')
         if (data.analysis_status !== 'partial') toast.success(t('analysis.success'))
       },
-      onError: (error) => {
+      onError: (error,request) => {
+        if(request.id!==sequence.current||request.signal.aborted)return
+        setPhase('error')
         toast.error(getErrorMessage(error))
       },
     }
@@ -71,8 +91,9 @@ export default function Grammar() {
 
   const handleSubmit = (data: GrammarFormData) => {
     if (!data.text.trim()) return
-    setAnalysis(null)
-    analyzeMutation.mutate({ text: data.text.trim(), language })
+    setAnalysis(null);setVocabLimit(40)
+    pendingAnalysis.current?.abort();const controller=new AbortController();pendingAnalysis.current=controller
+    analyzeMutation.mutate({ text: data.text.trim(), language,id:++sequence.current,signal:controller.signal })
   }
 
   return (
@@ -144,6 +165,7 @@ export default function Grammar() {
 
         {/* Analysis Results */}
         <div className="space-y-6">
+          {analyzeMutation.isLoading&&<p role="status">{tc(phase==='rules'?'grammarAudit.progressRules':'grammarAudit.progressAI')}</p>}
           {analysis ? (
             <>
                 {analysis.analysis_note && <div role="status" className="rounded-2xl border border-[color:var(--border)] bg-[color:var(--accent)] p-4 text-sm leading-7 text-[color:var(--text)]">{analysis.analysis_note}</div>}
@@ -156,7 +178,7 @@ export default function Grammar() {
                   <div className="flex items-center justify-between">
                     <span className="text-sm font-semibold text-[color:var(--text)]">{t('analysis.level')}</span>
                     <span className={`jlpt-badge bg-[color:var(--accent)] text-[color:var(--primary)]`}>
-                      {analysis.jlpt_level}
+                      {analysis.jlpt_level==='unknown'?tc('grammarAudit.unknown'):analysis.jlpt_level}
                     </span>
                   </div>
                   
@@ -176,7 +198,7 @@ export default function Grammar() {
                         ))}
                       </div>
                       <span className="text-sm font-medium text-[color:var(--text-muted)]">
-                        {analysis.difficulty_score.toFixed(1)}/10
+                        {analysis.jlpt_level==='unknown'?tc('grammarAudit.unknown'):`${analysis.difficulty_score.toFixed(1)}/10`}
                       </span>
                     </div>
                   </div>
@@ -206,17 +228,19 @@ export default function Grammar() {
                   </div>
                   <div className="card-content">
                     <div className="space-y-3">
-                      {analysis.vocabulary.map((item, index) => (
+                      <p>{tc('grammarAudit.vocabCount',{shown:Math.min(vocabLimit,analysis.vocabulary.length),total:analysis.vocabulary.length})}</p>
+                      {analysis.vocabulary.slice(0,vocabLimit).map((item, index) => (
                         <div key={`${item.term}-${index}`} className="border border-[color:var(--border)] rounded-xl p-4 bg-[color:var(--accent)]">
                           <div className="flex items-center justify-between gap-3">
-                            <h4 className="text-sm font-semibold text-[color:var(--primary)] japanese-text">
+                            <h4 className="text-sm font-semibold text-[color:var(--primary)] japanese-text break-all">
                               {item.term}
                             </h4>
                             {item.jlpt_level && (
                               <span className="jlpt-badge bg-[color:var(--accent)] text-[color:var(--primary)]">{item.jlpt_level}</span>
                             )}
                           </div>
-                          <p className="mt-2 text-sm text-[color:var(--text)]">{item.meaning}</p>
+                          <p className="mt-2 text-sm text-[color:var(--text)]">{item.reading||tc('grammarAudit.unknown')} {item.reading_source==='estimated'&&tc('grammarAudit.readingEstimated')} · {tc('grammarAudit.pos')}: {item.part_of_speech?tc(`grammarAudit.posNames.${item.part_of_speech}`,{defaultValue:item.part_of_speech}):tc('grammarAudit.unknown')}</p>
+                          <p className="mt-2 text-sm text-[color:var(--text)]">{item.meaning||tc(item.source==='rule'?'grammarAudit.functionWord':'grammarAudit.unknownWord')}</p>
                         </div>
                       ))}
                     </div>
@@ -224,6 +248,7 @@ export default function Grammar() {
                 </div>
               )}
 
+              {analysis.vocabulary.length>vocabLimit&&<button type="button" className="btn btn-outline" onClick={()=>setVocabLimit(n=>n+40)}>{tc('grammarAudit.moreWords')}</button>}
               {/* Grammar Patterns */}
               {(analysis.grammar_patterns?.length || analysis.grammar_points.length) > 0 && (
                 <div className="card bg-[color:var(--card)] border border-[color:var(--border)] rounded-2xl shadow-md">
@@ -244,7 +269,7 @@ export default function Grammar() {
                             </div>
                             <div className="flex-1">
                               <h4 className="text-sm font-semibold text-[color:var(--primary)] mb-1">
-                                <KanjiText text={point.pattern} />
+                                <KanjiText text={point.pattern} />{point.source==='ai_unreviewed'&&<span className="ml-2 text-xs">{tc('grammarAudit.aiPattern')}</span>}
                               </h4>
                               <p className="text-sm text-[color:var(--text)] mb-2">
                                 <KanjiText text={point.explanation} />
@@ -264,6 +289,7 @@ export default function Grammar() {
               )}
 
               {/* Learning Suggestions */}
+              <GrammarLibrarySuggestions text={analysis.text} patterns={(analysis.grammar_patterns?.length ? analysis.grammar_patterns : analysis.grammar_points).map(point => point.pattern)} language={language} />
               {analysis.suggestions.length > 0 && (
                 <div className="card bg-[color:var(--card)] border border-[color:var(--border)] rounded-2xl shadow-md">
                   <div className="card-header border-b border-[color:var(--border)]">
