@@ -1,0 +1,29 @@
+%%{init: {"theme":"neutral","htmlLabels":false,"flowchart":{"htmlLabels":false},"themeVariables":{"background":"#ffffff","fontFamily":"Arial, sans-serif","primaryTextColor":"#111827","lineColor":"#475569"}}}%%
+flowchart LR
+  Learner["Người học"]
+  Provider["Ollama / OpenAI"]
+  subgraph Chat["SenpaiAI — hội thoại"]
+    Ask(["Gửi câu hỏi học tiếng Nhật"])
+    Prepare(["Chuẩn bị hội thoại thuộc tài khoản"])
+    Intent(["Xác định ngôn ngữ và ý định"])
+    Answer(["Chọn câu trả lời và kiểm tra chất lượng"])
+    Save(["Lưu lượt chat và nguồn"])
+    Vector(["Tìm học liệu vector system"])
+    Generate(["Sinh câu trả lời bằng LLM"])
+    Conversations(["Tạo / đổi tên / ghim / xóa hội thoại"])
+    Folders(["Quản lý thư mục hội thoại"])
+    History(["Xem / tìm lịch sử"])
+    Feedback(["Gửi góp ý cho lượt trả lời"])
+  end
+  Learner --- Ask
+  Learner --- Conversations
+  Learner --- Folders
+  Learner --- History
+  Learner --- Feedback
+  Ask -.->|include| Prepare
+  Ask -.->|include| Intent
+  Ask -.->|include| Answer
+  Ask -.->|include| Save
+  Vector -.->|extend: cần tìm vector| Answer
+  Generate -.->|extend: nhánh cần sinh nội dung| Answer
+  Provider --- Generate

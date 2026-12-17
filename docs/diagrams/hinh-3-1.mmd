@@ -1,0 +1,45 @@
+%%{init: {"theme":"neutral","htmlLabels":false,"flowchart":{"htmlLabels":false},"themeVariables":{"background":"#ffffff","fontFamily":"Arial, sans-serif","primaryTextColor":"#111827","lineColor":"#475569"}}}%%
+flowchart LR
+  Guest["Khách"]
+  Learner["Người học"]
+  Operator["Người vận hành"]
+  AI["Ollama hoặc OpenAI"]
+  TTS["VOICEVOX"]
+  subgraph SenpaiAI["Ranh giới hệ thống SenpaiAI"]
+    Auth(["Đăng ký / đăng nhập"])
+    Lookup(["Tra cứu công khai"])
+    Placement(["Đánh giá đầu vào"])
+    Chat(["Chat và quản lý hội thoại"])
+    Grammar(["Phân tích / học / luyện ngữ pháp"])
+    Library(["Quản lý tài liệu cá nhân"])
+    Kanji(["Học / nhận dạng / luyện viết Kanji"])
+    Study(["Flashcard / quiz / nghe"])
+    Daily(["Bài hằng ngày / trò chơi / thưởng"])
+    Progress(["Tiến độ / hồ sơ / nhắc học"])
+    Interview(["Phỏng vấn trên web"])
+    Voice(["Hội thoại giọng nói: chưa gắn router"])
+    Setup(["Migration / seed / index / model"])
+  end
+  Guest --- Auth
+  Guest --- Lookup
+  Learner --- Auth
+  Learner --- Lookup
+  Learner --- Placement
+  Learner --- Chat
+  Learner --- Grammar
+  Learner --- Library
+  Learner --- Kanji
+  Learner --- Study
+  Learner --- Daily
+  Learner --- Progress
+  Learner --- Interview
+  Learner -.-> Voice
+  Chat --- AI
+  Grammar --- AI
+  Interview --- AI
+  Study --- TTS
+  Operator --- Setup
+  %% Liên kết ẩn chỉ điều khiển bố cục, không phải quan hệ nghiệp vụ.
+  Auth ~~~ Lookup ~~~ Placement ~~~ Chat
+  Grammar ~~~ Library ~~~ Kanji ~~~ Study
+  Daily ~~~ Progress ~~~ Interview ~~~ Voice

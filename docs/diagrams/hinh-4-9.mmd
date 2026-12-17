@@ -1,0 +1,15 @@
+%%{init: {"theme":"neutral","htmlLabels":false,"flowchart":{"htmlLabels":false},"themeVariables":{"background":"#ffffff","fontFamily":"Arial, sans-serif","primaryTextColor":"#111827","lineColor":"#475569"}}}%%
+stateDiagram-v2
+  state "Chưa học: not_started" as NotStarted
+  state "Đã học: studied" as Studied
+  state "Đã thuộc: mastered" as Mastered
+  [*] --> NotStarted: Chưa có progress
+  NotStarted --> Studied: PUT studied / tạo progress
+  NotStarted --> Mastered: PUT mastered / tạo progress
+  Studied --> Mastered: PUT mastered / cập nhật
+  Mastered --> Studied: PUT studied / cập nhật
+  Studied --> NotStarted: PUT not_started / xóa progress
+  Mastered --> NotStarted: PUT not_started / xóa progress
+  NotStarted --> NotStarted: PUT not_started / không tạo dòng
+  Studied --> Studied: PUT studied / cập nhật thời điểm
+  Mastered --> Mastered: PUT mastered / cập nhật thời điểm

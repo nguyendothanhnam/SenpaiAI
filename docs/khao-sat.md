@@ -8,7 +8,7 @@ Khảo sát các nhóm mã, cấu hình, học liệu, script, migration, test v
 
 Không tuyên bố đã đọc từng trọng số mô hình, từng pixel hoặc mọi bản ghi dữ liệu. Dependency cài sẵn, cache, file nhị phân/media/font/nén, mẫu nét người dùng và dữ liệu runtime được kiểm kê ở mức phù hợp, không sao chép nội dung. Tệp môi trường chỉ được xem xét tên biến/cấu hình mẫu cần thiết và che dòng nhạy cảm; không đọc `.env` cá nhân để đưa vào báo cáo. Kiểm kê diện rộng bỏ qua lockfile, thư mục dependency/cache/môi trường và văn bản dữ liệu lớn hơn 8 MiB. Phần 7 ghi số tệp đã đọc và loại trừ.
 
-Đây là khảo sát tĩnh, chưa phải nghiệm thu hệ thống. Không khởi động server, sửa mã nguồn, migration/seed, gọi AI, tải model hoặc chạy tác vụ làm thay đổi dữ liệu người học. Chỉ hai tài liệu Markdown là kết quả cuối của nhiệm vụ; công cụ tạo phụ lục tạm sẽ được loại bỏ sau khi dùng.
+Đây là khảo sát tĩnh ứng dụng, chưa phải nghiệm thu hệ thống. Không khởi động server, sửa mã nguồn, migration/seed, gọi AI học tiếng Nhật, tải model hoặc chạy tác vụ làm thay đổi dữ liệu người học. Kết quả ban đầu gồm hai tài liệu Markdown. Theo yêu cầu hoàn thiện bằng UML-MCP, bộ mã Mermaid, ảnh SVG/PNG, thư viện xem ảnh và công cụ tái lập tài liệu được bổ sung trong `docs/diagrams/`; công cụ tạo phụ lục tạm của lần khảo sát đầu đã được loại bỏ.
 
 ## 2. Bản đồ repository
 
@@ -150,3 +150,11 @@ Không chạy test nghiệp vụ trong lần khảo sát; kiểm tra tài liệu
 | Lockfile: kiểm kê hiện diện | 2 |
 
 Số lỗi đọc tệp: 0. Kiểm kê không truy vấn DB, không đọc .env, không trích dữ liệu tài khoản/CV/audio/mẫu nét người học.
+
+## 8. Hoàn thiện biểu đồ theo UML-MCP
+
+Theo yêu cầu bổ sung, đã áp dụng skill `uml-mcp-diagrams` cùng hướng dẫn Mermaid/batch từ repository UML-MCP. Báo cáo được hoàn thiện thành 29 hình, đủ tám nhóm: use case tổng quát, use case chi tiết, lớp, trình tự, trạng thái, thành phần, hoạt động và triển khai. Hai use case chi tiết bổ sung mô tả đầu vào và Kanji; biểu đồ module được phân biệt với lớp ORM thật. Ma trận Bảng 11.3 trong báo cáo liên kết FR, use case, hình và ca kiểm thử.
+
+Mỗi hình có mã Mermaid, SVG và PNG cục bộ trong [docs/diagrams](diagrams/README.md), cùng catalog/validation/render metadata và checksum ở `manifest.json`. Đã dùng MCP HTTP để validate nghiêm ngặt và render qua backend của UML-MCP, tải tệp đầy đủ, kiểm tra chữ ký/nhãn và mở các trang liên hệ ảnh để rà soát. Các vấn đề màu nhãn HTML, nền trong suốt, bố cục tổng quan và nhãn vòng lặp chồng nhau đã được hiệu chỉnh trong tài liệu. Các ảnh được nhúng vào báo cáo và [thư viện HTML](diagrams/index.html); mã Mermaid vẫn được giữ để chỉnh sửa.
+
+Việc render sơ đồ là kiểm chứng tài liệu, không thay thế kết quả chạy test ứng dụng, CSDL thực tế, đánh giá AI hay nghiệm thu thiết bị. Những mục BS-01 đến BS-10 chưa được chứng minh vẫn giữ nguyên. Chỉ nội dung tài liệu/DSL được gửi tới renderer; không gửi mã ứng dụng, cấu hình bí mật hoặc mẫu dữ liệu cá nhân.

@@ -8,11 +8,13 @@ Quy ước trạng thái: **Đã triển khai** là có mã xử lý và điểm
 
 **Bảng 0.1. Vị trí tám nhóm biểu đồ trong báo cáo.** Tất cả biểu đồ được viết bằng Mermaid. Use case, thành phần và triển khai dùng flowchart với ranh giới hệ thống/module/nút triển khai; đây là cách biểu diễn tương đương phục vụ tài liệu, không phải ký pháp UML chuyên dụng của Mermaid. Các biểu đồ là hình chiếu rút gọn của mã hiện có; thuộc tính đầy đủ xem Phụ lục A và C.
 
+Bản hoàn thiện áp dụng quy trình [UML-MCP diagrams](https://github.com/antoinebou12/uml-mcp/blob/main/plugins/uml-mcp/skills/uml-diagrams/SKILL.md): đối chiếu danh mục renderer, validate nghiêm ngặt, render ảnh, tải bản đầy đủ và kiểm tra nhãn. Các tệp `.mmd`, SVG/PNG và checksum được lưu trong `docs/diagrams/`; hình trong báo cáo dùng ảnh cục bộ, mã Mermaid được giữ để tái lập. UML-MCP chỉ là công cụ biên soạn tài liệu, không phải thành phần runtime hay công nghệ AI của SenpaiAI. Use case là góc nhìn chức năng, trình tự/hoạt động là hành vi, trạng thái là vòng đời đối tượng, lớp là cấu trúc dữ liệu, thành phần là phụ thuộc phần mềm, triển khai là môi trường thực thi.
+
 | Nhóm biểu đồ | Hình | Nội dung |
 |---|---|---|
 | Use case tổng quát | 3.1 | Tác nhân và phạm vi chức năng toàn hệ thống |
-| Use case chi tiết | 3.2–3.6 | Tài khoản, chat AI, học ngữ pháp, thư viện/nghe và luyện tập/phần thưởng |
-| Lớp | 7.1–7.4 | Phụ thuộc module, các lớp ORM tài khoản/chat, ngữ pháp và flashcard |
+| Use case chi tiết | 3.2–3.8 | Tài khoản, chat AI, ngữ pháp, học liệu/nghe, luyện tập/thưởng, đầu vào và Kanji |
+| Lớp | 7.2–7.4 | Các lớp ORM tài khoản/chat, ngữ pháp và flashcard; Hình 7.1 bổ trợ phụ thuộc module |
 | Trình tự | 4.2, 4.4–4.7 | Chat, luyện viết, bài hằng ngày, refresh phiên và lưu tiến độ ngữ pháp |
 | Trạng thái | 4.9–4.11 | Tiến độ bài ngữ pháp, đánh giá đầu vào v2 và phiên đánh giá flashcard |
 | Thành phần | 5.2 | Client, thành phần trong backend và dịch vụ phụ thuộc |
@@ -112,7 +114,15 @@ Mobile có các màn học tập nhưng không có màn phỏng vấn tương �
 
 **Hình 3.1. Use case tổng quát của SenpaiAI.** Hình dùng flowchart với ranh giới hệ thống và các tác nhân bên ngoài; đường nét đứt từ người học đến voice chỉ luồng có mã nhưng chưa tích hợp đầy đủ. Các nhóm chức năng được phân rã ở Hình 3.2–3.6; tác nhân vận hành dùng công cụ kỹ thuật, không phải vai trò quản trị được cấp quyền trong ứng dụng.
 
+![Hình 3.1. Use case tổng quát của SenpaiAI](diagrams/hinh-3-1.svg)
+
+[SVG](diagrams/hinh-3-1.svg) · [PNG](diagrams/hinh-3-1.png) · [Mã Mermaid](diagrams/hinh-3-1.mmd)
+
+<details>
+<summary>Xem mã Mermaid của Hình 3.1</summary>
+
 ```mermaid
+%%{init: {"theme":"neutral","htmlLabels":false,"flowchart":{"htmlLabels":false},"themeVariables":{"background":"#ffffff","fontFamily":"Arial, sans-serif","primaryTextColor":"#111827","lineColor":"#475569"}}}%%
 flowchart LR
   Guest["Khách"]
   Learner["Người học"]
@@ -153,7 +163,13 @@ flowchart LR
   Interview --- AI
   Study --- TTS
   Operator --- Setup
+  %% Liên kết ẩn chỉ điều khiển bố cục, không phải quan hệ nghiệp vụ.
+  Auth ~~~ Lookup ~~~ Placement ~~~ Chat
+  Grammar ~~~ Library ~~~ Kanji ~~~ Study
+  Daily ~~~ Progress ~~~ Interview ~~~ Voice
 ```
+
+</details>
 
 ### 3.2. Biểu đồ use case chi tiết
 
@@ -161,7 +177,15 @@ Các biểu đồ chi tiết phân rã chức năng ở Hình 3.1. Đường n�
 
 **Hình 3.2. Use case chi tiết quản lý tài khoản và phiên.** Nguồn: `backend/app/api/auth.py`, `backend/app/core/auth.py`, `backend/app/services/auth_sessions.py`. Khách đăng ký/đăng nhập; refresh dùng refresh credential hợp lệ. Xuất/reset/xóa dữ liệu là các nghiệp vụ tài khoản độc lập, không tự xảy ra khi đăng xuất.
 
+![Hình 3.2. Use case chi tiết quản lý tài khoản và phiên](diagrams/hinh-3-2.svg)
+
+[SVG](diagrams/hinh-3-2.svg) · [PNG](diagrams/hinh-3-2.png) · [Mã Mermaid](diagrams/hinh-3-2.mmd)
+
+<details>
+<summary>Xem mã Mermaid của Hình 3.2</summary>
+
 ```mermaid
+%%{init: {"theme":"neutral","htmlLabels":false,"flowchart":{"htmlLabels":false},"themeVariables":{"background":"#ffffff","fontFamily":"Arial, sans-serif","primaryTextColor":"#111827","lineColor":"#475569"}}}%%
 flowchart LR
   Guest["Khách"]
   Learner["Người học"]
@@ -192,9 +216,19 @@ flowchart LR
   Learner --- Delete
 ```
 
+</details>
+
 **Hình 3.3. Use case chi tiết hỏi đáp AI và quản lý hội thoại.** Nguồn: `api/chat.py`, `api/chat_conversations.py`, `api/chat_feedback.py`, `services/chat_*` trong `backend/app/`. Gọi LLM và tìm vector chỉ xảy ra khi nhánh xử lý cần đến; câu trả lời trực tiếp có thể dùng từ điển/quy tắc. Góp ý là nghiệp vụ tùy chọn thực hiện sau khi có lượt chat.
 
+![Hình 3.3. Use case chi tiết hỏi đáp AI và quản lý hội thoại](diagrams/hinh-3-3.svg)
+
+[SVG](diagrams/hinh-3-3.svg) · [PNG](diagrams/hinh-3-3.png) · [Mã Mermaid](diagrams/hinh-3-3.mmd)
+
+<details>
+<summary>Xem mã Mermaid của Hình 3.3</summary>
+
 ```mermaid
+%%{init: {"theme":"neutral","htmlLabels":false,"flowchart":{"htmlLabels":false},"themeVariables":{"background":"#ffffff","fontFamily":"Arial, sans-serif","primaryTextColor":"#111827","lineColor":"#475569"}}}%%
 flowchart LR
   Learner["Người học"]
   Provider["Ollama / OpenAI"]
@@ -219,15 +253,25 @@ flowchart LR
   Ask -.->|include| Prepare
   Ask -.->|include| Intent
   Ask -.->|include| Answer
-  Ask -.->|include khi xử lý thành công| Save
+  Ask -.->|include| Save
   Vector -.->|extend: cần tìm vector| Answer
   Generate -.->|extend: nhánh cần sinh nội dung| Answer
   Provider --- Generate
 ```
 
+</details>
+
 **Hình 3.4. Use case chi tiết học và luyện ngữ pháp.** Nguồn: `api/grammar_lessons.py`, `api/grammar_practice.py`, `api/analysis.py`, `frontend/src/pages/GrammarLessons.tsx`. Trạng thái “đã học/đã thuộc” do người học chọn; mở chi tiết hoặc nghe ví dụ không tự cập nhật tiến độ. Bài kiểm tra nhanh liên kết sang luồng luyện tập, không phải bài thi tự động bắt buộc.
 
+![Hình 3.4. Use case chi tiết học và luyện ngữ pháp](diagrams/hinh-3-4.svg)
+
+[SVG](diagrams/hinh-3-4.svg) · [PNG](diagrams/hinh-3-4.png) · [Mã Mermaid](diagrams/hinh-3-4.mmd)
+
+<details>
+<summary>Xem mã Mermaid của Hình 3.4</summary>
+
 ```mermaid
+%%{init: {"theme":"neutral","htmlLabels":false,"flowchart":{"htmlLabels":false},"themeVariables":{"background":"#ffffff","fontFamily":"Arial, sans-serif","primaryTextColor":"#111827","lineColor":"#475569"}}}%%
 flowchart LR
   Learner["Người học"]
   Speech["Giọng Nhật trên trình duyệt / thiết bị"]
@@ -256,14 +300,23 @@ flowchart LR
   Read -.->|include| Detail
   Listen -.->|extend: có giọng Nhật và chọn nghe| Read
   Quick -.->|extend: chọn luyện mẫu này| Read
-  Quick --> Practice
-  Practice -.->|include khi nộp đáp án| Grade
+  Practice -.->|include| Grade
   Speech --- Listen
 ```
 
+</details>
+
 **Hình 3.5. Use case chi tiết thư viện và tạo bài nghe.** Nguồn: `api/library.py`, `services/document_access.py`, `services/library_extract.py`, `api/listening.py` trong `backend/app/`. Tài liệu hệ thống và tài liệu cá nhân có quyền sửa/xóa khác nhau. Nhập file và URL là các lựa chọn chuẩn bị nội dung, không phải hai bước luôn thực hiện cùng nhau.
 
+![Hình 3.5. Use case chi tiết thư viện và tạo bài nghe](diagrams/hinh-3-5.svg)
+
+[SVG](diagrams/hinh-3-5.svg) · [PNG](diagrams/hinh-3-5.png) · [Mã Mermaid](diagrams/hinh-3-5.mmd)
+
+<details>
+<summary>Xem mã Mermaid của Hình 3.5</summary>
+
 ```mermaid
+%%{init: {"theme":"neutral","htmlLabels":false,"flowchart":{"htmlLabels":false},"themeVariables":{"background":"#ffffff","fontFamily":"Arial, sans-serif","primaryTextColor":"#111827","lineColor":"#475569"}}}%%
 flowchart LR
   Learner["Người học"]
   Source["Website / video nguồn"]
@@ -292,15 +345,25 @@ flowchart LR
   URL -.->|extend: chọn lấy URL| Create
   Source --- URL
   Source --- Video
-  Draft --> Review
-  Video --> Review
+  Draft -.->|include: khi lưu bản nháp đã duyệt| Review
+  Video -.->|include| Review
   Audio -.->|extend: bài cần audio và chưa có file| Play
   TTS --- Audio
 ```
 
+</details>
+
 **Hình 3.6. Use case chi tiết luyện tập và phần thưởng.** Nguồn: `api/flashcards.py`, `services/flashcard_assessments.py`, `api/daily.py`, `api/minigame_rewards.py`, `api/rewards.py` trong `backend/app/`. Thưởng điểm bài hằng ngày, xu minigame và tiến độ flashcard là các cơ chế riêng; không vẽ việc học flashcard luôn được thưởng xu.
 
+![Hình 3.6. Use case chi tiết luyện tập và phần thưởng](diagrams/hinh-3-6.svg)
+
+[SVG](diagrams/hinh-3-6.svg) · [PNG](diagrams/hinh-3-6.png) · [Mã Mermaid](diagrams/hinh-3-6.mmd)
+
+<details>
+<summary>Xem mã Mermaid của Hình 3.6</summary>
+
 ```mermaid
+%%{init: {"theme":"neutral","htmlLabels":false,"flowchart":{"htmlLabels":false},"themeVariables":{"background":"#ffffff","fontFamily":"Arial, sans-serif","primaryTextColor":"#111827","lineColor":"#475569"}}}%%
 flowchart LR
   Learner["Người học"]
   subgraph Practice["SenpaiAI — luyện tập và phần thưởng"]
@@ -324,12 +387,102 @@ flowchart LR
   Learner --- Game
   Learner --- Shop
   Learner --- Equip
-  Assessment -.->|include khi nộp phiên| Submit
-  Submit -.->|include khi hợp lệ| CardProgress
-  Daily -.->|include khi làm bài| DailyAnswer
-  Complete -.->|include khi đủ điều kiện| Reward
+  Assessment -.->|include| Submit
+  Submit -.->|include| CardProgress
+  Daily -.->|include| DailyAnswer
+  Complete -.->|include| Reward
   Round -.->|extend: gửi kết quả vòng| Game
 ```
+
+</details>
+
+**Hình 3.7. Use case chi tiết đánh giá đầu vào.** Nguồn: `backend/app/api/placement.py`, `backend/app/services/placement_assessment_service.py`, `backend/app/services/placement_question_bank.py`. Hai chế độ adaptive/confirmation và luồng legacy được phân biệt trong đặc tả/API; hình tập trung nghiệp vụ v2. Xác nhận kết quả là use case riêng sau khi hoàn thành, không tự động diễn ra khi nộp bài. Đăng nhập là tiền điều kiện.
+
+![Hình 3.7. Use case chi tiết đánh giá đầu vào](diagrams/hinh-3-7.svg)
+
+[SVG](diagrams/hinh-3-7.svg) · [PNG](diagrams/hinh-3-7.png) · [Mã Mermaid](diagrams/hinh-3-7.mmd)
+
+<details>
+<summary>Xem mã Mermaid của Hình 3.7</summary>
+
+```mermaid
+%%{init: {"theme":"neutral","htmlLabels":false,"flowchart":{"htmlLabels":false},"themeVariables":{"background":"#ffffff","fontFamily":"Arial, sans-serif","primaryTextColor":"#111827","lineColor":"#475569"}}}%%
+flowchart LR
+  Learner["Người học"]
+  subgraph Placement["SenpaiAI — đánh giá đầu vào v2"]
+    Availability(["Xem cấp và ngân hàng khả dụng"])
+    Start(["Bắt đầu / tiếp tục lượt đánh giá"])
+    Prepare(["Chuẩn bị câu hỏi và giới hạn thời gian"])
+    Answer(["Gửi đáp án"])
+    Check(["Kiểm tra chủ sở hữu, thời hạn và revision"])
+    Submit(["Nộp lượt đánh giá"])
+    Score(["Tổng hợp kết quả và bằng chứng kỹ năng"])
+    Result(["Xem kết quả ước lượng"])
+    Confirm(["Xác nhận kết quả hoàn thành mới nhất"])
+    Abandon(["Bỏ dở lượt đang làm"])
+    History(["Xem lịch sử đánh giá"])
+  end
+  Learner --- Availability
+  Learner --- Start
+  Learner --- Answer
+  Learner --- Submit
+  Learner --- Result
+  Learner --- Confirm
+  Learner --- Abandon
+  Learner --- History
+  Start -.->|include| Prepare
+  Answer -.->|include| Check
+  Submit -.->|include| Score
+```
+
+</details>
+
+**Hình 3.8. Use case chi tiết tra cứu, nhận dạng và luyện viết Kanji.** Nguồn: `backend/app/api/kanji.py`, `backend/app/api/kanji_writing.py`, `backend/app/api/kanji_notes.py`, `backend/app/api/kanji_study.py`. Nhận dạng chữ chưa biết và chấm nét chữ mục tiêu là hai nghiệp vụ độc lập. Preview luyện viết không ghi attempt; gửi final hợp lệ mới lưu. Báo chấm sai yêu cầu xác nhận đồng ý, không đồng nhất với cơ chế lưu mẫu nhận dạng trong sample store.
+
+![Hình 3.8. Use case chi tiết tra cứu, nhận dạng và luyện viết Kanji](diagrams/hinh-3-8.svg)
+
+[SVG](diagrams/hinh-3-8.svg) · [PNG](diagrams/hinh-3-8.png) · [Mã Mermaid](diagrams/hinh-3-8.mmd)
+
+<details>
+<summary>Xem mã Mermaid của Hình 3.8</summary>
+
+```mermaid
+%%{init: {"theme":"neutral","htmlLabels":false,"flowchart":{"htmlLabels":false},"themeVariables":{"background":"#ffffff","fontFamily":"Arial, sans-serif","primaryTextColor":"#111827","lineColor":"#475569"}}}%%
+flowchart LR
+  Guest["Khách / người tra cứu"]
+  Learner["Người học đã đăng nhập"]
+  subgraph Kanji["SenpaiAI — Kanji"]
+    Lookup(["Tra cứu chữ, cách đọc, nghĩa và ví dụ"])
+    Strokes(["Xem nét chuẩn KanjiVG"])
+    Recognize(["Nhận dạng chữ viết tay chưa biết"])
+    CNN(["Xử lý ảnh và trả ứng viên CNN"])
+    Correction(["Gửi sửa kết quả nhận dạng"])
+    Notes(["Lưu ghi chú Kanji cá nhân"])
+    Progress(["Ghi nhận đã học chữ"])
+    Evaluate(["Chấm chữ mục tiêu ở chế độ preview"])
+    Geometry(["Đối chiếu hình học và thứ tự nét chuẩn"])
+    Final(["Nộp final và lưu lượt luyện viết"])
+    Report(["Báo chấm sai lượt đã lưu"])
+    Consent(["Xác nhận đồng ý gửi báo cáo và dữ liệu nét"])
+  end
+  Guest --- Lookup
+  Guest --- Strokes
+  Guest --- Recognize
+  Guest --- Correction
+  Learner --- Notes
+  Learner --- Progress
+  Learner --- Evaluate
+  Learner --- Final
+  Learner --- Report
+  Recognize -.->|include| CNN
+  Evaluate -.->|include| Geometry
+  Final -.->|include| Geometry
+  Report -.->|include| Consent
+```
+
+</details>
+
+Trong Hình 3.3–3.8, quan hệ `include` mô tả luồng thành công; kiểm tra đầu vào/quyền có thể dừng use case trước bước được bao gồm. Không dùng mũi tên use case để mô tả thứ tự thời gian; xem biểu đồ hoạt động và trình tự ở mục 4. Các handler tra cứu/nhận dạng công khai được giữ đúng quyền hiện tại, không suy diễn đã có cơ chế quản trị dữ liệu.
 
 ### 3.3. Đặc tả các use case chính
 
@@ -374,11 +527,30 @@ flowchart LR
 | Ngoại lệ | Bài chưa công bố/không sở hữu; audio chưa sẵn sàng; video ngoài không mở được; đầu vào sai | CV không đọc được; session không thuộc người dùng; đầu vào/lượt sai; mô hình timeout hoặc trả kết quả không hợp lệ |
 | Hậu điều kiện | ListeningAttempt lưu điểm, chi tiết, thời lượng | InternshipSession lưu turns_data, điểm và feedback; không suy ra chứng chỉ năng lực chính thức |
 
+**Bảng 3.5. Đặc tả học bài và nhận dạng Kanji.** Bổ sung hai luồng để đối chiếu Hình 3.4, 3.8 với các màn thực tế. Kết quả nhận dạng không được coi là chứng nhận người học viết đúng.
+
+| Thành phần | UC-10 Học bài ngữ pháp | UC-11 Nhận dạng Kanji chưa biết |
+|---|---|---|
+| Liên kết | FR-07 | FR-11 |
+| Tác nhân | Người học đăng nhập | Người tra cứu qua API công khai hiện có |
+| Tiền điều kiện | Có bài học ở cấp/ngôn ngữ tương ứng; tài khoản hoạt động | Có ảnh/nét đúng hợp đồng; runtime nhận dạng khả dụng |
+| Luồng chính | Tải danh mục → lọc/tìm → đọc chi tiết → tùy chọn nghe hoặc mở luyện mẫu → chủ động chọn trạng thái → server lưu → client cập nhật tiến độ | Vẽ chữ → gửi nhận dạng → kiểm tra ảnh/chuẩn hóa → suy luận và hậu xử lý → xem các ứng viên → chọn chữ để tra cứu |
+| Ngoại lệ | Bài không tồn tại 404; lỗi tải/lưu; không có giọng Nhật thì không phát âm; thao tác đọc không tự ghi đã thuộc | Ảnh rỗng/hỏng, chữ ngoài phạm vi nhãn, runtime/model chưa sẵn sàng, độ tin cậy thấp; không chọn bừa một chữ làm kết quả chắc chắn |
+| Hậu điều kiện | studied/mastered được ghi; not_started xóa progress; lỗi lưu không được hiển thị như thành công | Trả ứng viên và thông tin trạng thái theo response; mẫu có thể được lưu theo nhánh service, cần kiểm tra chính sách dữ liệu BS-04 |
+
 ## 4. Quy trình và tương tác
 
 **Hình 4.1. Activity diagram của chat có kiểm chứng.** Các nhánh dữ liệu cục bộ có thể kết thúc mà không gọi LLM.
 
+![Hình 4.1. Activity diagram của chat có kiểm chứng](diagrams/hinh-4-1.svg)
+
+[SVG](diagrams/hinh-4-1.svg) · [PNG](diagrams/hinh-4-1.png) · [Mã Mermaid](diagrams/hinh-4-1.mmd)
+
+<details>
+<summary>Xem mã Mermaid của Hình 4.1</summary>
+
 ```mermaid
+%%{init: {"theme":"neutral","htmlLabels":false,"flowchart":{"htmlLabels":false},"themeVariables":{"background":"#ffffff","fontFamily":"Arial, sans-serif","primaryTextColor":"#111827","lineColor":"#475569"}}}%%
 flowchart TD
   A([Gửi câu hỏi]) --> B[Kiểm tra phiên và chủ sở hữu hội thoại]
   B --> C[Xác định ngôn ngữ và ý định]
@@ -398,9 +570,19 @@ flowchart TD
   M --> N([Kết thúc])
 ```
 
+</details>
+
 **Hình 4.2. Sequence diagram của một lượt chat cần sinh câu trả lời.** `api/chat.py` chỉ truy xuất vector các ID tài liệu system ở nhánh này; không mặc định gửi toàn bộ thư viện cá nhân.
 
+![Hình 4.2. Sequence diagram của một lượt chat cần sinh câu trả lời](diagrams/hinh-4-2.svg)
+
+[SVG](diagrams/hinh-4-2.svg) · [PNG](diagrams/hinh-4-2.png) · [Mã Mermaid](diagrams/hinh-4-2.mmd)
+
+<details>
+<summary>Xem mã Mermaid của Hình 4.2</summary>
+
 ```mermaid
+%%{init: {"theme":"neutral","htmlLabels":false,"flowchart":{"htmlLabels":false},"themeVariables":{"background":"#ffffff","fontFamily":"Arial, sans-serif","primaryTextColor":"#111827","lineColor":"#475569"}}}%%
 sequenceDiagram
   actor U as Người học
   participant C as Web / Expo
@@ -427,9 +609,19 @@ sequenceDiagram
   C-->>U: Câu trả lời và nguồn
 ```
 
+</details>
+
 **Hình 4.3. Activity diagram của đánh giá đầu vào.** Cấp có thể chọn phụ thuộc ngân hàng, không chỉ phụ thuộc danh sách N5–N1 trong giao diện.
 
+![Hình 4.3. Activity diagram của đánh giá đầu vào](diagrams/hinh-4-3.svg)
+
+[SVG](diagrams/hinh-4-3.svg) · [PNG](diagrams/hinh-4-3.png) · [Mã Mermaid](diagrams/hinh-4-3.mmd)
+
+<details>
+<summary>Xem mã Mermaid của Hình 4.3</summary>
+
 ```mermaid
+%%{init: {"theme":"neutral","htmlLabels":false,"flowchart":{"htmlLabels":false},"themeVariables":{"background":"#ffffff","fontFamily":"Arial, sans-serif","primaryTextColor":"#111827","lineColor":"#475569"}}}%%
 flowchart TD
   A([Mở đánh giá]) --> B[Lấy trạng thái và cấp khả dụng]
   B --> C{Ngân hàng đáp ứng?}
@@ -449,9 +641,19 @@ flowchart TD
   M --> N
 ```
 
+</details>
+
 **Hình 4.4. Sequence diagram chấm và lưu luyện viết Kanji.** Chấm theo template hình học là phần chính; cảnh báo nhận dạng CNN là tùy chọn.
 
+![Hình 4.4. Sequence diagram chấm và lưu luyện viết Kanji](diagrams/hinh-4-4.svg)
+
+[SVG](diagrams/hinh-4-4.svg) · [PNG](diagrams/hinh-4-4.png) · [Mã Mermaid](diagrams/hinh-4-4.mmd)
+
+<details>
+<summary>Xem mã Mermaid của Hình 4.4</summary>
+
 ```mermaid
+%%{init: {"theme":"neutral","htmlLabels":false,"flowchart":{"htmlLabels":false},"themeVariables":{"background":"#ffffff","fontFamily":"Arial, sans-serif","primaryTextColor":"#111827","lineColor":"#475569"}}}%%
 sequenceDiagram
   actor U as Người học
   participant C as Canvas
@@ -480,9 +682,19 @@ sequenceDiagram
   end
 ```
 
+</details>
+
 **Hình 4.5. Sequence diagram hoàn thành bài hằng ngày và nhận thưởng.** Các ràng buộc unique/idempotency được dùng để hạn chế cấp điểm trùng.
 
+![Hình 4.5. Sequence diagram hoàn thành bài hằng ngày và nhận thưởng](diagrams/hinh-4-5.svg)
+
+[SVG](diagrams/hinh-4-5.svg) · [PNG](diagrams/hinh-4-5.png) · [Mã Mermaid](diagrams/hinh-4-5.mmd)
+
+<details>
+<summary>Xem mã Mermaid của Hình 4.5</summary>
+
 ```mermaid
+%%{init: {"theme":"neutral","htmlLabels":false,"flowchart":{"htmlLabels":false},"themeVariables":{"background":"#ffffff","fontFamily":"Arial, sans-serif","primaryTextColor":"#111827","lineColor":"#475569"}}}%%
 sequenceDiagram
   actor U as Người học
   participant C as Client
@@ -506,11 +718,21 @@ sequenceDiagram
   A-->>C: Kết quả và phần thưởng
 ```
 
+</details>
+
 ### 4.1. Biểu đồ trình tự bổ sung
 
 **Hình 4.6. Biểu đồ trình tự làm mới phiên đăng nhập.** Nguồn: `api/auth.py`, `services/auth_sessions.py`, `core/auth.py` trong `backend/app/`. Compare-and-swap so sánh hash refresh cũ rồi cập nhật hash mới; hai yêu cầu dùng cùng credential không đồng thời được chấp nhận. Sơ đồ không chứa giá trị credential.
 
+![Hình 4.6. Biểu đồ trình tự làm mới phiên đăng nhập](diagrams/hinh-4-6.svg)
+
+[SVG](diagrams/hinh-4-6.svg) · [PNG](diagrams/hinh-4-6.png) · [Mã Mermaid](diagrams/hinh-4-6.mmd)
+
+<details>
+<summary>Xem mã Mermaid của Hình 4.6</summary>
+
 ```mermaid
+%%{init: {"theme":"neutral","htmlLabels":false,"flowchart":{"htmlLabels":false},"themeVariables":{"background":"#ffffff","fontFamily":"Arial, sans-serif","primaryTextColor":"#111827","lineColor":"#475569"}}}%%
 sequenceDiagram
   participant C as Client web / Expo
   participant A as Auth API
@@ -545,9 +767,19 @@ sequenceDiagram
   end
 ```
 
+</details>
+
 **Hình 4.7. Biểu đồ trình tự đọc bài và lưu tiến độ học ngữ pháp.** Nguồn: `frontend/src/pages/GrammarLessons.tsx`, `backend/app/api/grammar_lessons.py`, ORM `GrammarLessonProgress`. Bỏ qua các yêu cầu hỗ trợ không ảnh hưởng nghiệp vụ như prefetch bài kế tiếp. Phía web cập nhật cache và đóng chi tiết sau khi lưu thành công; lỗi lưu giữ màn hình để người học xử lý.
 
+![Hình 4.7. Biểu đồ trình tự đọc bài và lưu tiến độ học ngữ pháp](diagrams/hinh-4-7.svg)
+
+[SVG](diagrams/hinh-4-7.svg) · [PNG](diagrams/hinh-4-7.png) · [Mã Mermaid](diagrams/hinh-4-7.mmd)
+
+<details>
+<summary>Xem mã Mermaid của Hình 4.7</summary>
+
 ```mermaid
+%%{init: {"theme":"neutral","htmlLabels":false,"flowchart":{"htmlLabels":false},"themeVariables":{"background":"#ffffff","fontFamily":"Arial, sans-serif","primaryTextColor":"#111827","lineColor":"#475569"}}}%%
 sequenceDiagram
   actor U as Người học
   participant C as GrammarLessons / React Query
@@ -585,11 +817,21 @@ sequenceDiagram
   end
 ```
 
+</details>
+
 ### 4.2. Biểu đồ hoạt động học ngữ pháp
 
 **Hình 4.8. Biểu đồ hoạt động xem bài và cập nhật trạng thái ngữ pháp.** Nguồn: `frontend/src/pages/GrammarLessons.tsx`, `backend/app/api/grammar_lessons.py`. Các vùng biểu diễn phần việc của người học, client và backend. Lỗi mạng hoặc validation không được xem là đã lưu tiến độ; tính năng nghe phụ thuộc giọng Nhật sẵn có.
 
+![Hình 4.8. Biểu đồ hoạt động xem bài và cập nhật trạng thái ngữ pháp](diagrams/hinh-4-8.svg)
+
+[SVG](diagrams/hinh-4-8.svg) · [PNG](diagrams/hinh-4-8.png) · [Mã Mermaid](diagrams/hinh-4-8.mmd)
+
+<details>
+<summary>Xem mã Mermaid của Hình 4.8</summary>
+
 ```mermaid
+%%{init: {"theme":"neutral","htmlLabels":false,"flowchart":{"htmlLabels":false},"themeVariables":{"background":"#ffffff","fontFamily":"Arial, sans-serif","primaryTextColor":"#111827","lineColor":"#475569"}}}%%
 flowchart TD
   subgraph Learner["Người học"]
     Start(["Mở Học ngữ pháp"])
@@ -645,11 +887,21 @@ flowchart TD
   Refresh --> List
 ```
 
+</details>
+
 ### 4.3. Biểu đồ trạng thái
 
 **Hình 4.9. Biểu đồ trạng thái tiến độ một bài ngữ pháp của một người học.** Nguồn: `api/grammar_lessons.py`, `GrammarLessonProgress` trong `models/database.py` của backend. `not_started` là trạng thái suy ra khi không có dòng progress; DB chỉ lưu `studied` hoặc `mastered`. Người học được chọn trực tiếp và đổi ngược trạng thái; không có luật bắt buộc phải đạt điểm kiểm tra mới được đánh dấu thuộc.
 
+![Hình 4.9. Biểu đồ trạng thái tiến độ một bài ngữ pháp của một người học](diagrams/hinh-4-9.svg)
+
+[SVG](diagrams/hinh-4-9.svg) · [PNG](diagrams/hinh-4-9.png) · [Mã Mermaid](diagrams/hinh-4-9.mmd)
+
+<details>
+<summary>Xem mã Mermaid của Hình 4.9</summary>
+
 ```mermaid
+%%{init: {"theme":"neutral","htmlLabels":false,"flowchart":{"htmlLabels":false},"themeVariables":{"background":"#ffffff","fontFamily":"Arial, sans-serif","primaryTextColor":"#111827","lineColor":"#475569"}}}%%
 stateDiagram-v2
   state "Chưa học: not_started" as NotStarted
   state "Đã học: studied" as Studied
@@ -666,9 +918,19 @@ stateDiagram-v2
   Mastered --> Mastered: PUT mastered / cập nhật thời điểm
 ```
 
+</details>
+
 **Hình 4.10. Biểu đồ trạng thái đánh giá đầu vào v2.** Nguồn: `api/placement.py`, `services/placement_assessment_service.py`. Trạng thái cột `status` gồm `in_progress`, `completed`, `abandoned`; hết hạn gọi `finalize` với lý do `expired` rồi chuyển sang `completed`, không có trạng thái DB `expired`. “Đã xác nhận” được suy ra từ `confirmed_at`, không phải giá trị thứ tư của `status`. Chỉ kết quả hoàn thành mới nhất được xác nhận; việc cập nhật cấp cần thỏa điều kiện trong handler confirm.
 
+![Hình 4.10. Biểu đồ trạng thái đánh giá đầu vào v2](diagrams/hinh-4-10.svg)
+
+[SVG](diagrams/hinh-4-10.svg) · [PNG](diagrams/hinh-4-10.png) · [Mã Mermaid](diagrams/hinh-4-10.mmd)
+
+<details>
+<summary>Xem mã Mermaid của Hình 4.10</summary>
+
 ```mermaid
+%%{init: {"theme":"neutral","htmlLabels":false,"flowchart":{"htmlLabels":false},"themeVariables":{"background":"#ffffff","fontFamily":"Arial, sans-serif","primaryTextColor":"#111827","lineColor":"#475569"}}}%%
 stateDiagram-v2
   state "Đang làm: in_progress" as InProgress
   state "Bỏ dở: abandoned" as Abandoned
@@ -692,9 +954,19 @@ stateDiagram-v2
   end note
 ```
 
+</details>
+
 **Hình 4.11. Biểu đồ trạng thái một phiên đánh giá flashcard.** Nguồn: `api/flashcards.py`, `services/flashcard_assessments.py`. DELETE assessment đang active đánh dấu `abandoned`, không xóa ngay dòng assessment. Submit lại cùng payload khi completed trả kết quả có sẵn; payload khác trả 409. Sơ đồ không thêm trạng thái “tạm dừng” hoặc “hết hạn” vì chưa có bằng chứng trong luồng này.
 
+![Hình 4.11. Biểu đồ trạng thái một phiên đánh giá flashcard](diagrams/hinh-4-11.svg)
+
+[SVG](diagrams/hinh-4-11.svg) · [PNG](diagrams/hinh-4-11.png) · [Mã Mermaid](diagrams/hinh-4-11.mmd)
+
+<details>
+<summary>Xem mã Mermaid của Hình 4.11</summary>
+
 ```mermaid
+%%{init: {"theme":"neutral","htmlLabels":false,"flowchart":{"htmlLabels":false},"themeVariables":{"background":"#ffffff","fontFamily":"Arial, sans-serif","primaryTextColor":"#111827","lineColor":"#475569"}}}%%
 stateDiagram-v2
   state "Đang làm: active" as Active
   state "Hoàn thành: completed" as Completed
@@ -703,8 +975,7 @@ stateDiagram-v2
   Active --> Completed: submit hợp lệ / chấm và ghi tiến độ
   Active --> Active: submit sai / từ chối, chưa hoàn thành
   Active --> Abandoned: DELETE assessment / đổi status
-  Completed --> Completed: submit cùng hash / trả kết quả cũ
-  Completed --> Completed: submit khác hash / trả 409
+  Completed --> Completed: submit lại / cùng hash trả cũ, khác hash trả 409
   Abandoned --> Abandoned: submit / trả 409 closedSession
   note right of Completed
     Lưu submission_hash và result.
@@ -712,11 +983,21 @@ stateDiagram-v2
   end note
 ```
 
+</details>
+
 ## 5. Kiến trúc hệ thống
 
-**Hình 5.1. Kiến trúc triển khai được tái dựng từ repo.** Redis là service khai báo tùy chọn; voice chưa nối vào API chính nên không thể coi là luồng hoạt động hoàn chỉnh.
+**Hình 5.1. Kiến trúc logic tổng quát được tái dựng từ repo.** Hình mô tả kết nối chức năng, không phải bố trí container. Biểu đồ thành phần ở Hình 5.2 phân rã phần mềm; biểu đồ triển khai ở Hình 5.3 đặt phần mềm lên môi trường thực thi. Redis là service khai báo tùy chọn; voice chưa nối vào API chính nên không thể coi là luồng hoạt động hoàn chỉnh.
+
+![Hình 5.1. Kiến trúc logic tổng quát được tái dựng từ repo](diagrams/hinh-5-1.svg)
+
+[SVG](diagrams/hinh-5-1.svg) · [PNG](diagrams/hinh-5-1.png) · [Mã Mermaid](diagrams/hinh-5-1.mmd)
+
+<details>
+<summary>Xem mã Mermaid của Hình 5.1</summary>
 
 ```mermaid
+%%{init: {"theme":"neutral","htmlLabels":false,"flowchart":{"htmlLabels":false},"themeVariables":{"background":"#ffffff","fontFamily":"Arial, sans-serif","primaryTextColor":"#111827","lineColor":"#475569"}}}%%
 flowchart TB
   Web[React / Vite web] --> API[FastAPI app.main:app]
   Mobile[Expo / React Native] --> API
@@ -736,6 +1017,8 @@ flowchart TB
   Mobile -. gọi nhưng chưa được mount .-> Voice[voice.py / faster-whisper]
 ```
 
+</details>
+
 Backend là ứng dụng module hóa trong một tiến trình ứng dụng, không có bằng chứng tách microservice cho từng nghiệp vụ. Router gọi service, service gọi repository hoặc trực tiếp SQLAlchemy. Web và mobile dùng chung hợp đồng API, có lớp chuyển tiếp/xử lý phiên riêng. `shared-games/` cung cấp logic trò chơi dùng chung.
 
 `backend/app/main.py` đăng ký phần lớn router cả dạng gốc và `/api`. Thư viện dùng hai router riêng `/library` và `/api/library`. Một số decorator Kanji đã chứa `/api` và còn được include với prefix `/api`, nên có alias `/api/api/...`; cần chuẩn hóa sau khi kiểm tra client. Không coi alias trùng là chức năng nghiệp vụ mới.
@@ -750,7 +1033,15 @@ Domain, TLS/reverse proxy, cấu hình đa worker, lưu trữ phân tán và quy
 
 **Hình 5.2. Biểu đồ thành phần phần mềm SenpaiAI.** Nguồn: `backend/app/main.py`, các thư mục `api/`, `services/`, `models/`, `repositories/`, `frontend/src/`, `mobile/src/`, `shared-games/`. Mỗi ô là một thành phần hoặc nhóm module; mũi tên là phụ thuộc/gọi dịch vụ, không biểu diễn máy chủ hay quan hệ kế thừa. Các module backend thuộc cùng ứng dụng FastAPI; không suy diễn thành microservice độc lập.
 
+![Hình 5.2. Biểu đồ thành phần phần mềm SenpaiAI](diagrams/hinh-5-2.svg)
+
+[SVG](diagrams/hinh-5-2.svg) · [PNG](diagrams/hinh-5-2.png) · [Mã Mermaid](diagrams/hinh-5-2.mmd)
+
+<details>
+<summary>Xem mã Mermaid của Hình 5.2</summary>
+
 ```mermaid
+%%{init: {"theme":"neutral","htmlLabels":false,"flowchart":{"htmlLabels":false},"themeVariables":{"background":"#ffffff","fontFamily":"Arial, sans-serif","primaryTextColor":"#111827","lineColor":"#475569"}}}%%
 flowchart TB
   subgraph Clients["Các thành phần client"]
     Web["Web React: pages / components / features"]
@@ -814,11 +1105,21 @@ flowchart TB
   MobileAPI -.->|"Client đã gọi, chưa có route được mount"| Voice
 ```
 
+</details>
+
 ### 5.2. Biểu đồ triển khai
 
 **Hình 5.3. Biểu đồ triển khai môi trường Docker Compose và client.** Nguồn: `docker-compose.yml`, Dockerfile hai ứng dụng, `frontend/vite.config.ts`, `mobile/app.config.ts`, `mobile/src/config/env.ts`. Ranh giới bên ngoài là các thiết bị/môi trường thực thi; ranh giới Docker host chứa container và volume. Đây là cấu hình phát triển trong repo, chưa phải hạ tầng production đã nghiệm thu. Không thể hiện mật khẩu, DSN có credential hoặc khóa dịch vụ.
 
+![Hình 5.3. Biểu đồ triển khai môi trường Docker Compose và client](diagrams/hinh-5-3.svg)
+
+[SVG](diagrams/hinh-5-3.svg) · [PNG](diagrams/hinh-5-3.png) · [Mã Mermaid](diagrams/hinh-5-3.mmd)
+
+<details>
+<summary>Xem mã Mermaid của Hình 5.3</summary>
+
 ```mermaid
+%%{init: {"theme":"neutral","htmlLabels":false,"flowchart":{"htmlLabels":false},"themeVariables":{"background":"#ffffff","fontFamily":"Arial, sans-serif","primaryTextColor":"#111827","lineColor":"#475569"}}}%%
 flowchart TB
   subgraph BrowserDevice["Thiết bị người dùng — trình duyệt"]
     Browser["Web React trong browser"]
@@ -859,10 +1160,10 @@ flowchart TB
     Backend --- Source
   end
   subgraph Optional["Ngoài Docker Compose / tùy chọn"]
-    Metro["Metro / Expo dev server khi phát triển mobile"]
     OpenAI["OpenAI API nếu chọn provider này"]
     Push["Dịch vụ Web Push"]
   end
+  Metro["Tiến trình Metro / Expo dev server ngoài Compose"]
   Browser -->|"HTTP host:3000 / tải web bundle"| Frontend
   Browser -->|"HTTP host:8000 / API theo cấu hình"| Backend
   App -->|"HTTP địa chỉ backend có thể truy cập / API"| Backend
@@ -870,6 +1171,8 @@ flowchart TB
   Backend -.->|"HTTPS khi dùng provider OpenAI"| OpenAI
   Backend -.->|"Gửi push khi đã cấu hình"| Push
 ```
+
+</details>
 
 Backend trong container dùng hostname service của Docker để truy cập PostgreSQL/Ollama/VOICEVOX. Trình duyệt gọi API từ máy người dùng; điện thoại cần địa chỉ LAN hoặc endpoint có thể truy cập, không dùng `localhost` của máy backend. Vite còn có proxy `/api` đến backend khi dùng cách gọi tương đối. Redis được vẽ theo cấu hình Compose nhưng không nối thành cache nghiệp vụ vì chưa thấy code sử dụng trong luồng chính. Port VOICEVOX trên host có thể override; Docker network vẫn dùng 50021. CDN, load balancer, reverse proxy/TLS, cluster và hạ tầng store mobile chưa có bằng chứng triển khai: xem **BS-05**.
 
@@ -881,7 +1184,15 @@ Nguồn chuẩn để mô tả cấu trúc là `backend/app/models/database.py`,
 
 **Hình 6.1. ERD rút gọn theo nhóm nghiệp vụ.** Đường liền thể hiện FK khai báo trong ORM; sơ đồ không thêm FK cho các ID chỉ liên kết bằng logic.
 
+![Hình 6.1. ERD rút gọn theo nhóm nghiệp vụ](diagrams/hinh-6-1.svg)
+
+[SVG](diagrams/hinh-6-1.svg) · [PNG](diagrams/hinh-6-1.png) · [Mã Mermaid](diagrams/hinh-6-1.mmd)
+
+<details>
+<summary>Xem mã Mermaid của Hình 6.1</summary>
+
 ```mermaid
+%%{init: {"theme":"neutral","htmlLabels":false,"flowchart":{"htmlLabels":false},"themeVariables":{"background":"#ffffff","fontFamily":"Arial, sans-serif","primaryTextColor":"#111827","lineColor":"#475569"}}}%%
 erDiagram
   users ||--o{ auth_sessions : user_id
   users ||--o{ chat_folders : user_id
@@ -923,6 +1234,8 @@ erDiagram
   users ||--o{ internship_sessions : user_id
 ```
 
+</details>
+
 `ChatHistory.conversation_id` là cột UUID có index nhưng không khai báo `ForeignKey` trong ORM; không vẽ như FK cưỡng chế. Tương tự, nhiều `source_id`, `attempt_key`, `question_ids` JSON và reference phần thưởng là liên kết logic. Bản thiết kế cần phân biệt với tính toàn vẹn do CSDL bảo đảm.
 
 ### 6.2. Dữ liệu ngoài CSDL quan hệ
@@ -942,43 +1255,28 @@ Danh mục toàn bộ bảng/trường và ràng buộc được đặt ở Ph�
 
 ## 7. Thiết kế lớp và module
 
-**Hình 7.1. Quan hệ phụ thuộc các lớp/module tiêu biểu.** Sơ đồ biểu diễn dependency thực tế ở mức module, không khẳng định mọi service đều có lớp hoặc repository riêng.
+**Hình 7.1. Quan hệ phụ thuộc các lớp/module tiêu biểu.** Nguồn: `backend/app/api/chat.py`, `backend/app/services/llm_service.py`, `backend/app/services/vector_db.py`, `backend/app/services/learning_history.py`. Hình dùng flowchart cho phụ thuộc module để không biến các module Python thành lớp giả. Ba biểu đồ lớp ORM riêng nằm ở Hình 7.2–7.4.
+
+![Hình 7.1. Quan hệ phụ thuộc các lớp/module tiêu biểu](diagrams/hinh-7-1.svg)
+
+[SVG](diagrams/hinh-7-1.svg) · [PNG](diagrams/hinh-7-1.png) · [Mã Mermaid](diagrams/hinh-7-1.mmd)
+
+<details>
+<summary>Xem mã Mermaid của Hình 7.1</summary>
 
 ```mermaid
-classDiagram
-  class ChatAPI {
-    send_message()
-    get_chat_history()
-  }
-  class JapaneseLearningService {
-    chat_response()
-    analyze_grammar()
-    voice_completion()
-  }
-  class OllamaJapaneseLearningService {
-    chat_response()
-    _call_ollama()
-  }
-  class ChromaDBService {
-    add_documents()
-    search_documents()
-    get_embedding()
-  }
-  class LearningSnapshot
-  class LearningProgressModule
-  class DocumentAccessModule {
-    visible_documents()
-    permissions()
-  }
-  class SQLAlchemyModels
-  ChatAPI --> JapaneseLearningService
-  ChatAPI --> ChromaDBService
-  JapaneseLearningService --> OllamaJapaneseLearningService
-  ChatAPI --> SQLAlchemyModels
-  LearningProgressModule --> LearningSnapshot
-  LearningSnapshot --> SQLAlchemyModels
-  DocumentAccessModule --> SQLAlchemyModels
+%%{init: {"theme":"neutral","htmlLabels":false,"flowchart":{"htmlLabels":false},"themeVariables":{"background":"#ffffff","fontFamily":"Arial, sans-serif","primaryTextColor":"#111827","lineColor":"#475569"}}}%%
+flowchart LR
+  Chat["Module api.chat"] -->|"chat_response"| Japanese["Lớp JapaneseLearningService"]
+  Japanese -->|"provider Ollama"| Ollama["Lớp OllamaJapaneseLearningService"]
+  Chat -->|"search_documents"| Vector["Lớp ChromaDBService"]
+  Chat -->|"truy vấn và lưu"| Models["Module models.database / SQLAlchemy"]
+  Learning["Module services.learning_progress"] -->|"tổng hợp bằng chứng"| Snapshot["Lớp LearningSnapshot"]
+  Snapshot -->|"đọc dữ liệu"| Models
+  Access["Module services.document_access"] -->|"lọc Document theo phạm vi"| Models
 ```
+
+</details>
 
 **Bảng 7.1. Phân chia trách nhiệm.** Đường dẫn đầy đủ của API và model nằm ở phụ lục.
 
@@ -996,11 +1294,30 @@ classDiagram
 | Mobile `app/src/screens/src/features/src/api` | Expo route, màn native, logic và adapter | AuthProvider, SecureStore, notification providers |
 | `shared-games/` | Hợp đồng và logic minigame dùng chung | Hai client và bộ test riêng |
 
+**Bảng 7.2. Quy ước đọc các biểu đồ lớp.** Ký pháp này giúp phân biệt cấu trúc ORM, hành vi service và ràng buộc logic; không suy từ một đường nối rằng hệ thống tự động xóa/cascade nếu ORM không khai báo.
+
+| Ký hiệu | Ý nghĩa trong báo cáo | Cách đối chiếu |
+|---|---|---|
+| Hộp có tên lớp và thuộc tính | Lớp ORM tồn tại, trình bày tập thuộc tính tiêu biểu | Đối chiếu tên/kiểu trường tại `models/database.py`; toàn bộ trường ở Phụ lục A |
+| Dấu `+` trước thuộc tính | Thuộc tính công khai ở mức ký pháp lớp | Không có nghĩa trường được trả công khai qua API; hash/credential không được xuất trong DTO người dùng |
+| `1`, `0..1`, `0..*` | Bội số liên kết dựa trên FK, nullable và unique trong ORM | Không suy thành lượng dữ liệu đang có |
+| Đường liền có tên FK | Liên kết được khai báo bằng ForeignKey | Xem thêm ondelete và ràng buộc ở Phụ lục A |
+| Đường phụ thuộc nét đứt, ghi logic | ID tham chiếu theo xử lý ứng dụng, chưa có FK trong ORM | Ví dụ `ChatHistory.conversation_id`; không đưa vào ERD như FK cưỡng chế |
+| Khóa ghép user/lesson hoặc user/card | Một tiến độ trên mỗi cặp tài khoản và nội dung | Đối chiếu các cột primary_key, tránh tạo lớp/bảng tiến độ khác không có trong mã |
+
 ### 7.1. Biểu đồ lớp miền tài khoản và hội thoại
 
 **Hình 7.2. Biểu đồ lớp tài khoản, phiên và hội thoại.** Nguồn: `backend/app/models/database.py`. Đây là các lớp ORM có thật, chỉ hiển thị thuộc tính tiêu biểu; không thêm phương thức nghiệp vụ giả vào entity. Đường liên kết có bội số phản ánh FK/unique trong ORM. Đường phụ thuộc nét đứt `ChatHistory` đến `ChatConversation` chỉ liên kết logic vì `conversation_id` chưa khai báo FK.
 
+![Hình 7.2. Biểu đồ lớp tài khoản, phiên và hội thoại](diagrams/hinh-7-2.svg)
+
+[SVG](diagrams/hinh-7-2.svg) · [PNG](diagrams/hinh-7-2.png) · [Mã Mermaid](diagrams/hinh-7-2.mmd)
+
+<details>
+<summary>Xem mã Mermaid của Hình 7.2</summary>
+
 ```mermaid
+%%{init: {"theme":"neutral","htmlLabels":false,"flowchart":{"htmlLabels":false},"themeVariables":{"background":"#ffffff","fontFamily":"Arial, sans-serif","primaryTextColor":"#111827","lineColor":"#475569"}}}%%
 classDiagram
   class User {
     +Integer id
@@ -1062,11 +1379,21 @@ classDiagram
   ChatHistory ..> ChatConversation : conversation_id logic
 ```
 
+</details>
+
 ### 7.2. Biểu đồ lớp miền học và luyện ngữ pháp
 
 **Hình 7.3. Biểu đồ lớp bài học, tiến độ và lượt luyện ngữ pháp.** Nguồn: `backend/app/models/database.py`, `backend/app/api/grammar_lessons.py`. `GrammarLesson.grammar_rule_id` là unique nên một rule có tối đa một lesson trong schema hiện tại. `GrammarLessonProgress` dùng khóa chính ghép user/lesson; không lưu dòng `not_started`. `GrammarPracticeAttempt` lưu đáp án và liên kết session, không đồng nhất với trạng thái tự đánh dấu bài học.
 
+![Hình 7.3. Biểu đồ lớp bài học, tiến độ và lượt luyện ngữ pháp](diagrams/hinh-7-3.svg)
+
+[SVG](diagrams/hinh-7-3.svg) · [PNG](diagrams/hinh-7-3.png) · [Mã Mermaid](diagrams/hinh-7-3.mmd)
+
+<details>
+<summary>Xem mã Mermaid của Hình 7.3</summary>
+
 ```mermaid
+%%{init: {"theme":"neutral","htmlLabels":false,"flowchart":{"htmlLabels":false},"themeVariables":{"background":"#ffffff","fontFamily":"Arial, sans-serif","primaryTextColor":"#111827","lineColor":"#475569"}}}%%
 classDiagram
   class User {
     +Integer id
@@ -1139,11 +1466,21 @@ classDiagram
   GrammarRule "0..1" -- "0..*" GrammarPracticeAttempt : grammar_rule_id
 ```
 
+</details>
+
 ### 7.3. Biểu đồ lớp miền flashcard
 
 **Hình 7.4. Biểu đồ lớp bộ thẻ và đánh giá flashcard.** Nguồn: `backend/app/models/database.py`, `backend/app/services/flashcard_assessments.py`. `FlashcardProgress` dùng khóa chính ghép user/card. Assessment lưu snapshot câu hỏi và kết quả dưới dạng JSON; không tạo một bảng câu hỏi assessment giả định. `FlashcardSession` có kết quả tổng hợp nhưng không có FK trực tiếp deck/assessment trong ORM, nên không vẽ quan hệ cưỡng chế này.
 
+![Hình 7.4. Biểu đồ lớp bộ thẻ và đánh giá flashcard](diagrams/hinh-7-4.svg)
+
+[SVG](diagrams/hinh-7-4.svg) · [PNG](diagrams/hinh-7-4.png) · [Mã Mermaid](diagrams/hinh-7-4.mmd)
+
+<details>
+<summary>Xem mã Mermaid của Hình 7.4</summary>
+
 ```mermaid
+%%{init: {"theme":"neutral","htmlLabels":false,"flowchart":{"htmlLabels":false},"themeVariables":{"background":"#ffffff","fontFamily":"Arial, sans-serif","primaryTextColor":"#111827","lineColor":"#475569"}}}%%
 classDiagram
   class User {
     +Integer id
@@ -1211,6 +1548,8 @@ classDiagram
   User "1" -- "0..*" FlashcardTransfer : user_id
   FlashcardDeck "0..1" -- "0..*" FlashcardTransfer : deck_id
 ```
+
+</details>
 
 ## 8. Thiết kế API
 
@@ -1281,7 +1620,15 @@ Không coi `/voice/*` là API hoạt động của `app.main:app` ở trạng th
 
 **Hình 9.1. Sơ đồ điều hướng chính.** Đây là sơ đồ nhóm màn hình; các chức năng mở dialog không được giả thành route riêng.
 
+![Hình 9.1. Sơ đồ điều hướng chính](diagrams/hinh-9-1.svg)
+
+[SVG](diagrams/hinh-9-1.svg) · [PNG](diagrams/hinh-9-1.png) · [Mã Mermaid](diagrams/hinh-9-1.mmd)
+
+<details>
+<summary>Xem mã Mermaid của Hình 9.1</summary>
+
 ```mermaid
+%%{init: {"theme":"neutral","htmlLabels":false,"flowchart":{"htmlLabels":false},"themeVariables":{"background":"#ffffff","fontFamily":"Arial, sans-serif","primaryTextColor":"#111827","lineColor":"#475569"}}}%%
 flowchart TD
   Start[Mở ứng dụng] --> Auth{Đã đăng nhập?}
   Auth -- Chưa --> Login[Đăng nhập / đăng ký]
@@ -1304,6 +1651,8 @@ flowchart TD
   Home --> Interview[Phỏng vấn: web]
   Chat -.-> Voice[Voice: mobile, thiếu router backend]
 ```
+
+</details>
 
 Web bảo vệ toàn bộ cây màn chính theo trạng thái `useAuth`, không đồng nghĩa mọi API đều được bảo vệ. Mobile dùng Expo Router và AuthProvider; video nguồn mở ngoài ứng dụng theo tài liệu parity. File `PlaceholderScreen.tsx` tồn tại nhưng sự tồn tại của component không chứng minh tất cả màn đang là placeholder; phải xem route/screen gọi thực tế. Thiết kế UI được phê duyệt, ảnh chụp chuẩn, đánh giá khả dụng và accessibility trên thiết bị: **[CẦN BỔ SUNG BS-08]**.
 
@@ -1334,7 +1683,15 @@ Phân tích ngữ pháp không chỉ là gửi văn bản thẳng tới LLM: `gr
 
 **Hình 10.1. Luồng phân tích ngữ pháp ở mức module.** Kết quả có thể một phần khi AI không đủ điều kiện hoặc không đạt kiểm tra.
 
+![Hình 10.1. Luồng phân tích ngữ pháp ở mức module](diagrams/hinh-10-1.svg)
+
+[SVG](diagrams/hinh-10-1.svg) · [PNG](diagrams/hinh-10-1.png) · [Mã Mermaid](diagrams/hinh-10-1.mmd)
+
+<details>
+<summary>Xem mã Mermaid của Hình 10.1</summary>
+
 ```mermaid
+%%{init: {"theme":"neutral","htmlLabels":false,"flowchart":{"htmlLabels":false},"themeVariables":{"background":"#ffffff","fontFamily":"Arial, sans-serif","primaryTextColor":"#111827","lineColor":"#475569"}}}%%
 flowchart LR
   Text[Văn bản + ngôn ngữ + stage] --> Validate[Validate request]
   Validate --> Pipeline[grammar_pipeline]
@@ -1346,6 +1703,8 @@ flowchart LR
   Check --> Result[Complete hoặc partial + evidence + timing]
   Result --> UI[Giao diện phân tích / báo dịch sai]
 ```
+
+</details>
 
 ### 10.3. Xử lý lỗi và câu trả lời sai
 
@@ -1410,7 +1769,25 @@ Repo có test Python tại `backend/tests/`, test Node web tại `frontend/tests
 | TC-14 | Endpoint ghi công khai bị kiểm soát theo quyền sẽ được quyết định | Kiểm thử bảo mật **đề xuất**, không khẳng định hiện đã chặn |
 | TC-15 | Tải đồng thời PostgreSQL, index nhiều worker, phục hồi backup, thiết bị thật | Kiểm thử phi chức năng **đề xuất**, chưa có chứng nhận hiện tại |
 
-Đợt lập tài liệu chỉ kiểm tra tĩnh: cú pháp AST, đăng ký router, số lượng/cấu trúc model, liên kết nguồn và nội dung hai tài liệu. Không khởi động ứng dụng, không migration/seed, không gọi dịch vụ AI và không chạy các test có thể ghi dữ liệu người học. Báo cáo test mới gắn commit, cấu hình, bộ dữ liệu, lệnh chạy và kết quả: **[CẦN BỔ SUNG BS-10]**.
+**Bảng 11.3. Ma trận truy vết yêu cầu, biểu đồ và kiểm thử.** Hình/UC và test phải được đọc cùng nhau để đánh giá đủ phạm vi. Validate/render biểu đồ chỉ kiểm chứng tài liệu có thể dựng ảnh, không chứng minh nghiệp vụ hay chất lượng AI đã đạt yêu cầu.
+
+| Nhóm yêu cầu | Use case và góc nhìn thiết kế | Test/chứng cứ kiểm tra tương ứng |
+|---|---|---|
+| FR-01, FR-02: tài khoản/phiên | UC-01; Hình 3.2, 4.6, 7.2 | TC-01, TC-12; kiểm tra AuthSession và DTO không lộ hash |
+| FR-03: đầu vào | UC-02; Hình 3.7, 4.3, 4.10 | TC-06; ngân hàng, revision, hết hạn và confirm |
+| FR-04, FR-05: chat | UC-03; Hình 3.3, 4.1, 4.2, 7.2 | TC-04; hội thoại đúng chủ, ngôn ngữ, căn cứ và fallback |
+| FR-06–FR-08: ngữ pháp | UC-10; Hình 3.4, 4.7–4.9, 7.3, 10.1 | TC-05; kiểm tra thêm progress do người học chọn và không có dòng not_started |
+| FR-09: thư viện | UC-04; Hình 3.5, 5.2, 6.1 | TC-02, TC-03; system/personal và trích xuất file/URL |
+| FR-10–FR-13: Kanji | UC-05, UC-11; Hình 3.8, 4.4, 6.1 | TC-07, TC-08; phân biệt nhận dạng CNN và chấm template |
+| FR-14: flashcard tài khoản | UC-06; Hình 3.6, 4.11, 7.4 | TC-09; assessment snapshot, chấm và idempotency |
+| FR-15: quiz/flashcard legacy | Hình 3.1, 5.2; phần hạn chế API game | TC-14 đề xuất; không coi dữ liệu toàn cục là dữ liệu riêng từng user |
+| FR-16, FR-19, FR-20: daily/game/thưởng | UC-07; Hình 3.6, 4.5 | TC-10; khóa/giao dịch, số dư và cap xu |
+| FR-17: nghe | UC-08; Hình 3.5, 5.2, 5.3 | TC-11; quyền audio, revision và video/phụ đề |
+| FR-18, FR-21, FR-24: tiến độ/nhắc/theme | Hình 3.1, 5.2, 5.3, 9.1 | Kiểm tra module và thiết bị; TC-15 là kiểm chứng cần bổ sung |
+| FR-22: phỏng vấn | UC-09; Hình 3.1, 5.1–5.3 | Có web/backend; chưa có màn mobile, cần chạy kiểm thử nghiệp vụ riêng |
+| FR-23: voice | Nét đứt Hình 3.1, 5.1, 5.2, 9.1 | TC-13 đề xuất; chưa mount router, không đưa vào luồng đã nghiệm thu |
+
+Khảo sát ứng dụng chỉ kiểm tra tĩnh: cú pháp AST, đăng ký router, số lượng/cấu trúc model và liên kết nguồn. Bổ sung kiểm chứng biên soạn gồm validate nghiêm ngặt, render và kiểm tra tệp sơ đồ qua UML-MCP; kết quả riêng được ghi tại `docs/diagrams/manifest.json` và hướng dẫn trong thư mục này. Không khởi động ứng dụng, không migration/seed, không gọi AI học tiếng Nhật và không chạy test có thể ghi dữ liệu người học. Báo cáo test ứng dụng mới gắn commit, cấu hình, bộ dữ liệu, lệnh chạy và kết quả: **[CẦN BỔ SUNG BS-10]**.
 
 ## 12. Kết luận, hạn chế và hướng phát triển
 

@@ -1,0 +1,36 @@
+%%{init: {"theme":"neutral","htmlLabels":false,"flowchart":{"htmlLabels":false},"themeVariables":{"background":"#ffffff","fontFamily":"Arial, sans-serif","primaryTextColor":"#111827","lineColor":"#475569"}}}%%
+sequenceDiagram
+  actor U as Người học
+  participant C as GrammarLessons / React Query
+  participant A as Grammar Lessons API
+  participant DB as PostgreSQL
+  U->>C: Mở Học ngữ pháp
+  loop Mỗi cấp trong grammarLevels
+    C->>A: GET /grammar-lessons?level=... và language
+    A->>DB: Outer join bài học với tiến độ của user
+    DB-->>A: Bài học và tiến độ nếu có
+    A-->>C: items đã bản địa hóa
+  end
+  C->>C: Lọc, tìm và phân trang danh mục
+  U->>C: Chọn bài học
+  C->>A: GET /grammar-lessons/{lesson_id}
+  A->>DB: Bài, tiến độ và câu luyện liên quan
+  A-->>C: Chi tiết và trạng thái
+  U->>C: Chọn trạng thái học
+  C->>A: PUT /grammar-lessons/{lesson_id}/progress
+  A->>A: Xác thực user và validate status
+  alt Bài học không tồn tại
+    A-->>C: 404 grammar_lesson_not_found
+    C-->>U: Hiển thị lỗi, giữ chi tiết
+  else Bài học tồn tại
+    A->>DB: Khóa user và đọc progress theo khóa ghép
+    alt status là not_started
+      A->>DB: Xóa progress nếu đang có
+    else status là studied hoặc mastered
+      A->>DB: Tạo hoặc cập nhật progress và updated_at
+    end
+    A->>DB: commit
+    A-->>C: lesson_id và status đã lưu
+    C->>C: Cập nhật / invalidate cache liên quan
+    C-->>U: Đóng chi tiết, cập nhật thẻ và tiến độ
+  end

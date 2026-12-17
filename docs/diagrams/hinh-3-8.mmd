@@ -1,0 +1,31 @@
+%%{init: {"theme":"neutral","htmlLabels":false,"flowchart":{"htmlLabels":false},"themeVariables":{"background":"#ffffff","fontFamily":"Arial, sans-serif","primaryTextColor":"#111827","lineColor":"#475569"}}}%%
+flowchart LR
+  Guest["Khách / người tra cứu"]
+  Learner["Người học đã đăng nhập"]
+  subgraph Kanji["SenpaiAI — Kanji"]
+    Lookup(["Tra cứu chữ, cách đọc, nghĩa và ví dụ"])
+    Strokes(["Xem nét chuẩn KanjiVG"])
+    Recognize(["Nhận dạng chữ viết tay chưa biết"])
+    CNN(["Xử lý ảnh và trả ứng viên CNN"])
+    Correction(["Gửi sửa kết quả nhận dạng"])
+    Notes(["Lưu ghi chú Kanji cá nhân"])
+    Progress(["Ghi nhận đã học chữ"])
+    Evaluate(["Chấm chữ mục tiêu ở chế độ preview"])
+    Geometry(["Đối chiếu hình học và thứ tự nét chuẩn"])
+    Final(["Nộp final và lưu lượt luyện viết"])
+    Report(["Báo chấm sai lượt đã lưu"])
+    Consent(["Xác nhận đồng ý gửi báo cáo và dữ liệu nét"])
+  end
+  Guest --- Lookup
+  Guest --- Strokes
+  Guest --- Recognize
+  Guest --- Correction
+  Learner --- Notes
+  Learner --- Progress
+  Learner --- Evaluate
+  Learner --- Final
+  Learner --- Report
+  Recognize -.->|include| CNN
+  Evaluate -.->|include| Geometry
+  Final -.->|include| Geometry
+  Report -.->|include| Consent

@@ -1,0 +1,31 @@
+%%{init: {"theme":"neutral","htmlLabels":false,"flowchart":{"htmlLabels":false},"themeVariables":{"background":"#ffffff","fontFamily":"Arial, sans-serif","primaryTextColor":"#111827","lineColor":"#475569"}}}%%
+flowchart LR
+  Learner["Người học"]
+  Speech["Giọng Nhật trên trình duyệt / thiết bị"]
+  subgraph Grammar["SenpaiAI — ngữ pháp"]
+    Catalog(["Xem danh mục bài theo cấp"])
+    Filter(["Tìm kiếm / lọc / phân trang"])
+    Read(["Đọc bài ngữ pháp"])
+    Detail(["Xem cấu trúc, nghĩa, cách dùng và ví dụ"])
+    Listen(["Nghe ví dụ tiếng Nhật"])
+    Progress(["Đánh dấu chưa học / đã học / đã thuộc"])
+    Quick(["Chuyển sang luyện tập theo mẫu"])
+    Practice(["Tạo phiên và làm bài ngữ pháp"])
+    Grade(["Chấm đáp án và lưu lượt luyện"])
+    Generate(["Sinh / lưu bộ luyện bằng AI hoặc từ thư viện"])
+    Analyze(["Phân tích câu tiếng Nhật"])
+    Report(["Báo bản dịch chưa đúng"])
+  end
+  Learner --- Catalog
+  Learner --- Read
+  Learner --- Progress
+  Learner --- Practice
+  Learner --- Generate
+  Learner --- Analyze
+  Learner --- Report
+  Filter -.->|extend: người học đổi bộ lọc| Catalog
+  Read -.->|include| Detail
+  Listen -.->|extend: có giọng Nhật và chọn nghe| Read
+  Quick -.->|extend: chọn luyện mẫu này| Read
+  Practice -.->|include| Grade
+  Speech --- Listen

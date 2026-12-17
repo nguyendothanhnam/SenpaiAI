@@ -1,0 +1,60 @@
+%%{init: {"theme":"neutral","htmlLabels":false,"flowchart":{"htmlLabels":false},"themeVariables":{"background":"#ffffff","fontFamily":"Arial, sans-serif","primaryTextColor":"#111827","lineColor":"#475569"}}}%%
+classDiagram
+  class User {
+    +Integer id
+    +String email
+    +String username
+    +String hashed_password
+    +Boolean is_active
+    +String current_jlpt_level
+    +String ui_language
+  }
+  class AuthSession {
+    +String id
+    +Integer user_id
+    +String refresh_hash
+    +DateTime expires_at
+    +Boolean revoked
+  }
+  class ChatFolder {
+    +Uuid id
+    +Integer user_id
+    +Text name
+    +Integer sort_order
+  }
+  class ChatConversation {
+    +Uuid id
+    +Integer user_id
+    +Uuid folder_id
+    +Text title
+    +Boolean title_is_auto
+    +Boolean is_pinned
+    +String mode
+    +DateTime last_activity_at
+  }
+  class ChatHistory {
+    +Integer id
+    +Integer user_id
+    +Uuid conversation_id
+    +Text question
+    +Text answer
+    +JSON sources
+    +DateTime created_at
+  }
+  class ChatAnswerFeedback {
+    +Integer id
+    +Integer user_id
+    +Uuid conversation_id
+    +Integer chat_history_id
+    +String rating
+    +String comment
+  }
+  User "1" -- "0..*" AuthSession : user_id
+  User "1" -- "0..*" ChatFolder : user_id
+  User "1" -- "0..*" ChatConversation : user_id
+  ChatFolder "0..1" -- "0..*" ChatConversation : folder_id
+  User "1" -- "0..*" ChatHistory : user_id
+  User "1" -- "0..*" ChatAnswerFeedback : user_id
+  ChatHistory "1" -- "0..*" ChatAnswerFeedback : chat_history_id
+  ChatConversation "0..1" -- "0..*" ChatAnswerFeedback : conversation_id
+  ChatHistory ..> ChatConversation : conversation_id logic

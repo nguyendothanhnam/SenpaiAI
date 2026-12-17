@@ -1,0 +1,22 @@
+%%{init: {"theme":"neutral","htmlLabels":false,"flowchart":{"htmlLabels":false},"themeVariables":{"background":"#ffffff","fontFamily":"Arial, sans-serif","primaryTextColor":"#111827","lineColor":"#475569"}}}%%
+flowchart TD
+  Start[Mở ứng dụng] --> Auth{Đã đăng nhập?}
+  Auth -- Chưa --> Login[Đăng nhập / đăng ký]
+  Login --> Gate[Kiểm tra thiết lập đầu vào]
+  Auth -- Có --> Gate
+  Gate --> Placement[Đánh giá / xác nhận cấp]
+  Gate --> Home[Layout web / tab mobile]
+  Placement --> Home
+  Home --> Chat[Chat / hội thoại / thư mục]
+  Home --> Practice[Luyện tập]
+  Home --> Library[Thư viện / chi tiết / chỉnh sửa]
+  Home --> Daily[Bài hằng ngày]
+  Home --> Personal[Hồ sơ / tiến độ / cài đặt]
+  Practice --> Grammar[Ngữ pháp / bài học / luyện]
+  Practice --> Kanji[Kanji / viết / quiz]
+  Practice --> Cards[Quiz / flashcard]
+  Practice --> Listening[Nghe / tạo bài]
+  Practice --> Games[Minigame]
+  Home --> Shop[Cửa hàng giao diện]
+  Home --> Interview[Phỏng vấn: web]
+  Chat -.-> Voice[Voice: mobile, thiếu router backend]

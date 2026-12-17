@@ -1,0 +1,33 @@
+%%{init: {"theme":"neutral","htmlLabels":false,"flowchart":{"htmlLabels":false},"themeVariables":{"background":"#ffffff","fontFamily":"Arial, sans-serif","primaryTextColor":"#111827","lineColor":"#475569"}}}%%
+flowchart LR
+  Learner["Người học"]
+  Source["Website / video nguồn"]
+  TTS["VOICEVOX"]
+  subgraph Library["SenpaiAI — học liệu và bài nghe"]
+    Browse(["Xem / tìm tài liệu được phép"])
+    Create(["Tạo tài liệu cá nhân"])
+    File(["Trích xuất nội dung file"])
+    URL(["Lấy nội dung URL công khai"])
+    Edit(["Sửa / xóa tài liệu cá nhân sở hữu"])
+    Draft(["Tạo bản nháp bài nghe từ tài liệu"])
+    Video(["Tạo bài nghe từ video và phụ đề"])
+    Review(["Duyệt / sửa đoạn lời thoại và lưu bài nghe"])
+    Play(["Mở bài nghe / phát audio"])
+    Audio(["Sinh audio cho bài nghe khi cần"])
+    Exercise(["Làm bài nghe và xem kết quả"])
+  end
+  Learner --- Browse
+  Learner --- Create
+  Learner --- Edit
+  Learner --- Draft
+  Learner --- Video
+  Learner --- Play
+  Learner --- Exercise
+  File -.->|extend: chọn nhập file| Create
+  URL -.->|extend: chọn lấy URL| Create
+  Source --- URL
+  Source --- Video
+  Draft -.->|include: khi lưu bản nháp đã duyệt| Review
+  Video -.->|include| Review
+  Audio -.->|extend: bài cần audio và chưa có file| Play
+  TTS --- Audio

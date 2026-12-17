@@ -1,0 +1,11 @@
+%%{init: {"theme":"neutral","htmlLabels":false,"flowchart":{"htmlLabels":false},"themeVariables":{"background":"#ffffff","fontFamily":"Arial, sans-serif","primaryTextColor":"#111827","lineColor":"#475569"}}}%%
+flowchart LR
+  Text[Văn bản + ngôn ngữ + stage] --> Validate[Validate request]
+  Validate --> Pipeline[grammar_pipeline]
+  Pipeline --> Rules[Lexicon / morphology / mẫu và cấp]
+  Pipeline --> Cache[Cache có thời hạn]
+  Pipeline --> AI[AI bổ trợ có timeout]
+  Rules --> Check[Kiểm tra căn cứ / bản dịch / ngôn ngữ]
+  AI --> Check
+  Check --> Result[Complete hoặc partial + evidence + timing]
+  Result --> UI[Giao diện phân tích / báo dịch sai]

@@ -1,0 +1,54 @@
+%%{init: {"theme":"neutral","htmlLabels":false,"flowchart":{"htmlLabels":false},"themeVariables":{"background":"#ffffff","fontFamily":"Arial, sans-serif","primaryTextColor":"#111827","lineColor":"#475569"}}}%%
+flowchart TD
+  subgraph Learner["Người học"]
+    Start(["Mở Học ngữ pháp"])
+    Choose["Chọn bài / bộ lọc"]
+    Read["Đọc cấu trúc, nghĩa và ví dụ"]
+    Decision{"Chọn thao tác?"}
+    Mark["Chọn chưa học / đã học / đã thuộc"]
+    Finish(["Kết thúc tương tác"])
+  end
+  subgraph Client["Web client"]
+    Load["Tải danh mục theo cấp và ngôn ngữ"]
+    List["Lọc / tìm kiếm / phân trang"]
+    Detail["Tải chi tiết bài"]
+    Speech{"Có giọng Nhật?"}
+    Speak["Đọc ví dụ bằng SpeechSynthesis"]
+    NoVoice["Thông báo không có giọng / vô hiệu nút nghe"]
+    Send["Gửi PUT cập nhật tiến độ"]
+    Error["Hiển thị lỗi và cho thử lại"]
+    Refresh["Cập nhật cache và đóng chi tiết"]
+  end
+  subgraph Server["Backend và CSDL"]
+    Check{"User, bài và status hợp lệ?"}
+    Reset["Xóa progress nếu chọn not_started"]
+    Upsert["Tạo / cập nhật studied hoặc mastered"]
+    Mode{"Trạng thái yêu cầu?"}
+    Commit["Commit và trả trạng thái"]
+  end
+  Start --> Load
+  Load --> List
+  List --> Choose
+  Choose --> Detail
+  Detail --> Read
+  Read --> Decision
+  Decision -- "Đóng" --> Finish
+  Decision -- "Đổi bài / bộ lọc" --> List
+  Decision -- "Nghe" --> Speech
+  Speech -- "Có" --> Speak
+  Speech -- "Không" --> NoVoice
+  Speak --> Decision
+  NoVoice --> Decision
+  Decision -- "Đánh dấu tiến độ" --> Mark
+  Mark --> Send
+  Send --> Check
+  Check -- "Không hoặc lỗi xử lý" --> Error
+  Send -- "Lỗi mạng" --> Error
+  Error --> Decision
+  Check -- "Có" --> Mode
+  Mode -- "not_started" --> Reset
+  Mode -- "studied / mastered" --> Upsert
+  Reset --> Commit
+  Upsert --> Commit
+  Commit --> Refresh
+  Refresh --> List

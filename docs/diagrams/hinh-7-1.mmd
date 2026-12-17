@@ -1,0 +1,9 @@
+%%{init: {"theme":"neutral","htmlLabels":false,"flowchart":{"htmlLabels":false},"themeVariables":{"background":"#ffffff","fontFamily":"Arial, sans-serif","primaryTextColor":"#111827","lineColor":"#475569"}}}%%
+flowchart LR
+  Chat["Module api.chat"] -->|"chat_response"| Japanese["Lớp JapaneseLearningService"]
+  Japanese -->|"provider Ollama"| Ollama["Lớp OllamaJapaneseLearningService"]
+  Chat -->|"search_documents"| Vector["Lớp ChromaDBService"]
+  Chat -->|"truy vấn và lưu"| Models["Module models.database / SQLAlchemy"]
+  Learning["Module services.learning_progress"] -->|"tổng hợp bằng chứng"| Snapshot["Lớp LearningSnapshot"]
+  Snapshot -->|"đọc dữ liệu"| Models
+  Access["Module services.document_access"] -->|"lọc Document theo phạm vi"| Models

@@ -1,0 +1,15 @@
+%%{init: {"theme":"neutral","htmlLabels":false,"flowchart":{"htmlLabels":false},"themeVariables":{"background":"#ffffff","fontFamily":"Arial, sans-serif","primaryTextColor":"#111827","lineColor":"#475569"}}}%%
+stateDiagram-v2
+  state "Đang làm: active" as Active
+  state "Hoàn thành: completed" as Completed
+  state "Bỏ dở: abandoned" as Abandoned
+  [*] --> Active: create hợp lệ / snapshot câu hỏi
+  Active --> Completed: submit hợp lệ / chấm và ghi tiến độ
+  Active --> Active: submit sai / từ chối, chưa hoàn thành
+  Active --> Abandoned: DELETE assessment / đổi status
+  Completed --> Completed: submit lại / cùng hash trả cũ, khác hash trả 409
+  Abandoned --> Abandoned: submit / trả 409 closedSession
+  note right of Completed
+    Lưu submission_hash và result.
+    Gửi lại không chấm và ghi kết quả lần nữa.
+  end note

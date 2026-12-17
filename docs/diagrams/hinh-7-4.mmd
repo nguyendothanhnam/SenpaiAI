@@ -1,0 +1,67 @@
+%%{init: {"theme":"neutral","htmlLabels":false,"flowchart":{"htmlLabels":false},"themeVariables":{"background":"#ffffff","fontFamily":"Arial, sans-serif","primaryTextColor":"#111827","lineColor":"#475569"}}}%%
+classDiagram
+  class User {
+    +Integer id
+  }
+  class FlashcardDeck {
+    +Integer id
+    +Integer user_id
+    +String title
+    +String description
+    +String jlpt_level
+    +Boolean is_private
+  }
+  class FlashcardCard {
+    +Integer id
+    +Integer deck_id
+    +Integer position
+    +String front
+    +String back
+    +String reading
+    +String fingerprint
+  }
+  class FlashcardProgress {
+    +Integer user_id
+    +Integer card_id
+    +String state
+    +Integer stage
+    +DateTime due_at
+    +Integer correct
+    +Integer wrong
+    +Boolean starred
+  }
+  class FlashcardAssessment {
+    +String id
+    +Integer user_id
+    +Integer deck_id
+    +String request_key
+    +String payload_hash
+    +String mode
+    +String status
+    +JSON questions
+    +JSON result
+    +String submission_hash
+  }
+  class FlashcardSession {
+    +Integer id
+    +Integer user_id
+    +String request_key
+    +String mode
+    +Integer card_count
+    +JSON results
+  }
+  class FlashcardTransfer {
+    +Integer id
+    +Integer user_id
+    +String source_key
+    +Integer deck_id
+  }
+  User "1" -- "0..*" FlashcardDeck : user_id
+  FlashcardDeck "1" -- "0..*" FlashcardCard : deck_id
+  User "1" -- "0..*" FlashcardProgress : user_id trong PK
+  FlashcardCard "1" -- "0..*" FlashcardProgress : card_id trong PK
+  User "1" -- "0..*" FlashcardAssessment : user_id
+  FlashcardDeck "1" -- "0..*" FlashcardAssessment : deck_id
+  User "1" -- "0..*" FlashcardSession : user_id
+  User "1" -- "0..*" FlashcardTransfer : user_id
+  FlashcardDeck "0..1" -- "0..*" FlashcardTransfer : deck_id

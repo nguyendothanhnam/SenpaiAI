@@ -1,0 +1,3 @@
+# Preserve the exact bytes recorded in manifest.json across Git checkouts.
+*.mmd -text
+*.svg -text

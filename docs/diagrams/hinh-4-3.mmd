@@ -1,0 +1,18 @@
+%%{init: {"theme":"neutral","htmlLabels":false,"flowchart":{"htmlLabels":false},"themeVariables":{"background":"#ffffff","fontFamily":"Arial, sans-serif","primaryTextColor":"#111827","lineColor":"#475569"}}}%%
+flowchart TD
+  A([Mở đánh giá]) --> B[Lấy trạng thái và cấp khả dụng]
+  B --> C{Ngân hàng đáp ứng?}
+  C -- Không --> D[Thông báo thiếu dữ liệu]
+  C -- Có --> E[Tạo hoặc tiếp tục attempt]
+  E --> F[Hiển thị câu hỏi]
+  F --> G[Gửi đáp án và revision]
+  G --> H{Hết hạn hoặc xung đột?}
+  H -- Có --> I[Tải lại trạng thái / xử lý hết hạn]
+  H -- Không --> J{Đủ điều kiện nộp?}
+  J -- Chưa --> F
+  J -- Đủ --> K[Nộp và tính kết quả]
+  K --> L[Người học xem và xác nhận]
+  L --> M[Cập nhật hồ sơ cấp học]
+  D --> N([Kết thúc])
+  I --> N
+  M --> N
