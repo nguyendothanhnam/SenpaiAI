@@ -14,17 +14,21 @@ import SidebarNav from './layout/SidebarNav'
 import UserMenu from './layout/UserMenu'
 import { useQuery } from 'react-query'
 import { placementAPI } from '../services/placement'
+import { usePetLevelNotice } from '../features/pets/usePet'
 
 interface LayoutProps { children: ReactNode; placementRequired?: boolean }
 
 export default function Layout({ children, placementRequired = false }: LayoutProps) {
   const { t } = useTranslation('nav')
+  const { t: common } = useTranslation('common')
   const wideContent=useLocation().pathname==='/listening'
   const [sidebarOpen, setSidebarOpen] = useState(false)
   const { user, logout } = useAuth()
+  usePetLevelNotice(placementRequired ? undefined : user?.id)
   const { data: placementStatus } = useQuery(['placement', 'status', user?.id], () => placementAPI.status().then(res => res.data), { enabled: Boolean(user) && !placementRequired, staleTime: 30000, retry: 1 })
   const level = placementRequired || (placementStatus?.has_estimated_level === false && !placementStatus.has_manual_level) ? t('placement:unassessed') : user?.current_jlpt_level
   const { data: rewards } = useRewardsMe(user?.id)
+  const goldBalance = rewards ? common('currency.amount', { amount: rewards.points_balance }) : t('rewardPoints')
   const { mode, resolvedMode, setMode, themeId, backgroundId } = useTheme()
   const theme = themes[themeId] || themes['classic']
   const isDark = resolvedMode === 'dark'
@@ -62,14 +66,14 @@ export default function Layout({ children, placementRequired = false }: LayoutPr
       </aside>
 
       <div className="lg:pl-64">
-        <div className="theme-topbar sticky top-0 z-40 flex h-16 shrink-0 items-center gap-x-4 border-b border-[color:var(--border)] px-4 shadow-sm backdrop-blur sm:gap-x-6 sm:px-6 lg:px-8">
+        <div className="theme-topbar sticky top-0 z-40 flex h-16 shrink-0 items-center gap-x-1 border-b border-[color:var(--border)] px-3 shadow-sm backdrop-blur sm:gap-x-6 sm:px-6 lg:px-8">
           <button type="button" aria-label={t('openMenu')} className="-m-2.5 rounded-lg p-2.5 text-[color:var(--primary)] transition-colors hover:opacity-75 lg:hidden" onClick={() => setSidebarOpen(true)}><Menu className="h-6 w-6" /></button>
-          <div className="flex flex-1 gap-x-4 self-stretch lg:gap-x-6"><div className="flex flex-1" /><div className="flex items-center gap-x-2 sm:gap-x-3 lg:gap-x-6">
+          <div className="flex min-w-0 flex-1 self-stretch sm:gap-x-4 lg:gap-x-6"><div className="flex flex-1" /><div className="flex items-center gap-x-1 sm:gap-x-3 lg:gap-x-6">
             <div className="hidden lg:block lg:h-6 lg:w-px lg:bg-[color:var(--border)]" />
-            <Link to="/shop" title={t('rewardPoints')} className="inline-flex items-center gap-1 rounded-pill bg-[color:var(--accent)] px-2.5 py-1.5 text-xs font-semibold text-[color:var(--primary)] sm:px-3 sm:text-sm"><Coins className="h-4 w-4" /><span>{rewards?.points_balance ?? 0}</span></Link>
-            <Link to="/daily" title={t('dailyStreak')} className="inline-flex items-center gap-1 rounded-pill bg-[color:var(--accent)] px-2.5 py-1.5 text-xs font-semibold text-[color:var(--primary)] sm:px-3 sm:text-sm"><Flame className="h-4 w-4" /><span>{rewards?.current_streak ?? 0}</span></Link>
+            <Link to="/shop" title={goldBalance} aria-label={goldBalance} className="inline-flex items-center gap-1 rounded-pill bg-[color:var(--accent)] px-1.5 py-1.5 text-xs font-semibold text-[color:var(--primary)] sm:px-3 sm:text-sm"><Coins aria-hidden="true" className="h-4 w-4 shrink-0" /><span className="max-w-[2.5rem] truncate sm:max-w-none">{rewards?.points_balance ?? '—'}</span></Link>
+            <Link to="/daily" title={t('dailyStreak')} className="inline-flex items-center gap-1 rounded-pill bg-[color:var(--accent)] px-1.5 py-1.5 text-xs font-semibold text-[color:var(--primary)] sm:px-3 sm:text-sm"><Flame className="h-4 w-4 shrink-0" /><span>{rewards?.current_streak ?? 0}</span></Link>
             <span className="hidden text-sm text-[color:var(--text-muted)] md:inline">{t('jlptLevel')}</span>
-            <span className="rounded-pill bg-[color:var(--accent)] px-2 py-1 text-xs font-semibold text-[color:var(--primary)] sm:px-3 sm:text-sm">{level}</span>
+            <span className="hidden rounded-pill bg-[color:var(--accent)] px-2 py-1 text-xs font-semibold text-[color:var(--primary)] min-[360px]:inline sm:px-3 sm:text-sm">{level}</span>
             <LanguageSwitcher compact />
             <NotificationBell />
             <button type="button" onClick={toggleMode} aria-label={isDark ? t('switchLight') : t('switchDark')} title={t('mode', { mode })} className="rounded-full p-2 text-[color:var(--text-muted)] transition-colors hover:bg-[color:var(--accent)] hover:text-[color:var(--primary)]">{isDark ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}</button>

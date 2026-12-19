@@ -1,0 +1,99 @@
+{
+  "common": {
+    "currency": {
+      "unit": "Gold",
+      "amount": "{{amount, number}} Gold",
+      "balance": "Gold balance",
+      "received": "+{{amount, number}} Gold",
+      "internshipReward": "+{{exp, number}} EXP and {{gold}}"
+    },
+    "daily": {
+      "basePoints": "Base Gold",
+      "correctPoints": "Gold for correct answers",
+      "pointsUnit": "Gold",
+      "finalizing": "Confirming Gold rewards…",
+      "pointsAwarded_one": "+{{count, number}} Gold",
+      "pointsAwarded_other": "+{{count, number}} Gold"
+    },
+    "themeShop": {
+      "subtitle": "Spend Gold to unlock themes and your favorite scenes.",
+      "confirmPurchase": "Buy {{name}} {{noun}} for {{price, number}} Gold?",
+      "points_one": "{{count, number}} Gold",
+      "points_other": "{{count, number}} Gold",
+      "missingPoints_one": "{{count, number}} Gold short",
+      "missingPoints_other": "{{count, number}} Gold short",
+      "price_one": "Buy · {{count, number}} Gold",
+      "price_other": "Buy · {{count, number}} Gold"
+    },
+    "arcade": {
+      "heroReward": "Earn Gold after playing",
+      "reward": "Earn Gold after playing",
+      "rewardNotice": "The server confirms and awards Gold after eligible minigame rounds. Quiz and flashcards here are study shortcuts."
+    },
+    "minigames": {
+      "localNotice": "Game records stay on this device. Earned Gold is stored in your account wallet."
+    },
+    "learning": {
+      "dataNote": "Only your own data from up to 365 days is aggregated. Gold and streaks do not count toward skill estimates."
+    },
+    "arcadeLearning": {
+      "separateXp": "XP, badges and game cosmetics stay on this device. The server confirms Gold separately in your account wallet."
+    },
+    "minigames2": {
+      "ninjaScoring": "A correct slash earns 50–150 points and moves you toward the goal. A wrong slash or missed target costs one life. Game points track your record. The server confirms Gold separately."
+    },
+    "minigameCoins": {
+      "title": "Minigame Gold rewards",
+      "cardReward": "Earn Gold after playing",
+      "rules": "Connect when starting to register a reward round. Finish with at least one correct answer to earn Gold. The server calculates the reward from correct answers, the no-mistake bonus, and the daily limit.",
+      "received": "+{{count, number}} Gold",
+      "balance": "Your wallet · {{count, number}} Gold",
+      "today": "Earned today · {{earned, number}} / {{cap, number}} Gold",
+      "limit": "Up to {{count, number}} Gold per round · {{remaining, number}} Gold left today. Resets at midnight ({{timezone}}).",
+      "dailyProgress": "Today’s minigame Gold progress",
+      "wallet": "Spend Gold in the shop",
+      "unavailable": "Reward limits are unavailable. You can still play. The server confirms Gold when connected.",
+      "pending": "Gold is awaiting confirmation. Keep your app data, then reconnect and retry. You can still play practice rounds.",
+      "offline": "This practice round was unable to register for rewards. Your game score is still saved.",
+      "status": {
+        "awarded": "Gold went into the same wallet as daily challenge rewards.",
+        "capped": "The remaining Gold within today’s limit was added.",
+        "daily_cap": "You’ve reached today’s minigame Gold limit. Come back tomorrow.",
+        "quit": "The round ended early, so it earned no Gold.",
+        "insufficient": "This round had no correct answers to earn Gold."
+      }
+    }
+  },
+  "nav": {
+    "rewardPoints": "Gold",
+    "pointsUnit": "Gold"
+  },
+  "profile": {
+    "rewards": "Gold and learning streak",
+    "pointsBalance": "Gold balance",
+    "pointsExplanation": "Spend Gold from your wallet on themes, backgrounds, and companion meals.",
+    "calendarDayWithPoints": "{{date}} · {{points, number}} Gold",
+    "personalExport": {
+      "tables": {
+        "user_game_profiles": "Gold wallet and streak",
+        "point_transactions": "Gold transactions"
+      }
+    }
+  },
+  "settings": {
+    "locked": "Locked · {{points, number}} Gold",
+    "lockedMessage": "This item is locked. Open the shop to see the price and buy it with Gold."
+  },
+  "pets": {
+    "error": {
+      "insufficient_points": "You don’t have enough Gold to feed your companion.",
+      "pet_account_changed": "The account changed. Reopen the companion page.",
+      "pet_is_full": "Your companion is full and happy."
+    }
+  },
+  "errors": {
+    "details": {
+      "insufficient_points": "You don’t have enough Gold."
+    }
+  }
+}

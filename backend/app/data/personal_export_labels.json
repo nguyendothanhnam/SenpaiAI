@@ -13,6 +13,10 @@
     "study_item_stats": "Thống kê mục học",
     "user_game_profiles": "Ví điểm và chuỗi ngày",
     "point_transactions": "Sổ điểm",
+    "user_pets": "Linh thú học tập",
+    "pet_events": "Nhật ký EXP và Vàng của linh thú",
+    "pet_inventory": "Túi đồ linh thú",
+    "pet_equipment": "Trang bị linh thú",
     "user_unlocked_items": "Giao diện đã mua",
     "grammar_practice_attempts": "Luyện ngữ pháp",
     "listening_attempts": "Luyện nghe",
@@ -43,6 +47,25 @@
     "minigame_reward_rounds": "Lượt chơi và thưởng xu minigame"
   },
   "columns": {
+    "quantity": "Số lượng trong túi",
+    "slot": "Ô trang bị",
+    "food_exp_day": "Ngày hiệu lực EXP từ thức ăn",
+    "food_exp_bonus": "EXP từ thức ăn đang chờ",
+    "pet_context": "Thiết lập buff và thời hạn của biên lai",
+    "species": "Loài linh thú",
+    "exp": "EXP tích lũy",
+    "satiety_value": "Độ no tại lần cập nhật gần nhất",
+    "happiness": "Hạnh phúc tại lần cập nhật gần nhất",
+    "adopted_at": "Thời điểm nhận nuôi",
+    "state_updated_at": "Thời điểm ghi chỉ số gần nhất",
+    "last_interaction_at": "Thời điểm tương tác cuối",
+    "enabled_since": "Thời điểm bật gần nhất",
+    "last_fed_date": "Ngày cho ăn gần nhất",
+    "last_study_date": "Ngày nhận EXP nhiệm vụ gần nhất",
+    "app_day": "Ngày theo múi giờ ứng dụng",
+    "base_exp": "EXP cơ bản đã nhận",
+    "bonus_exp": "EXP cộng thêm đã nhận",
+    "gold_delta": "Biến động Vàng trong ví",
     "id": "Mã bản ghi",
     "user_id": "Mã chủ sở hữu",
     "created_at": "Thời điểm tạo (ISO 8601)",
@@ -289,6 +312,18 @@
     "limitations": "Server data only. No standardized speaking/pronunciation score; offline study is not aggregated. Listening and writing show average skill scores; flashcard progress uses self-assessment. Mistakes use study_item_stats; recent activity shows up to 5 entries across study and chat histories. Unowned documents and original uploads are excluded. Use browser Print to print or save as PDF.",
     "writing_score": "Average kanji writing score (0–100)"
   },
+  "table_columns": {
+    "user_pets": {
+      "enabled": "Đã bật tính năng linh thú",
+      "level": "Cấp linh thú"
+    },
+    "pet_events": {
+      "source": "Loại sự kiện linh thú",
+      "source_id": "Mã nhiệm vụ, biên lai hoặc ngày cho ăn"
+    },
+      "level": "Cấp độ JLPT"
+    }
+  },
   "en_tables": {
     "users": "Users",
     "weekly_learning_goals": "Weekly learning goals",
@@ -303,6 +338,10 @@
     "study_item_stats": "Study item stats",
     "user_game_profiles": "User game profiles",
     "point_transactions": "Point transactions",
+    "user_pets": "Study companion",
+    "pet_events": "Companion XP and Gold events",
+    "pet_inventory": "Companion inventory",
+    "pet_equipment": "Companion equipment",
     "user_unlocked_items": "User unlocked items",
     "grammar_practice_attempts": "Grammar practice attempts",
     "listening_attempts": "Listening attempts",

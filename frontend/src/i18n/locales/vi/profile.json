@@ -66,6 +66,34 @@
   "calendarLoading": "Đang tải lịch hoạt động…",
   "calendarError": "Chưa tải được lịch hoạt động. Hãy thử lại.",
   "calendarRetry": "Tải lại lịch",
+  "redesign": {
+    "tabs": {
+      "overview": "Tổng quan",
+      "account": "Tài khoản & Cài đặt",
+      "history": "Lịch sử kiểm tra"
+    },
+    "memberFrom": "Thành viên từ {{date}}",
+    "streakDays_one": "{{count, number}} ngày",
+    "streakDays_other": "{{count, number}} ngày",
+    "fullness": "No",
+    "energy": "Năng lượng",
+    "petLevel": "Lv. {{level}}",
+    "petUnavailable": "Hiện không thể kết nối với dịch vụ linh thú. Hãy làm mới và thử lại.",
+    "petRetrying": "Đang thử lại…",
+    "retry": "Thử lại",
+    "removeNamedGoal": "Xóa mục tiêu {{goal}}",
+    "localCompletion": "Dấu hoàn thành được lưu trên trình duyệt này.",
+    "completionStorageError": "Trình duyệt chưa lưu được dấu hoàn thành.",
+    "saveChanges": "Lưu thay đổi",
+    "assessmentDetail": "Chi tiết kỹ năng và tiến bộ",
+    "unconfirmed": "Chưa xác nhận",
+    "processing": "Đang xử lý…",
+    "resetDone": "Đã đặt lại tiến độ học tập.",
+    "confirm": {
+      "reset": "Thao tác này xóa lịch sử trò chuyện và một số tiến độ luyện tập đã lưu trên máy chủ. Vàng, chuỗi ngày học và linh thú được giữ lại. Dữ liệu đã xóa không thể khôi phục.",
+      "delete": "Tài khoản và dữ liệu liên quan sẽ bị xóa vĩnh viễn. Bạn sẽ được đưa về trang đăng nhập."
+    }
+  },
   "personalExport": {
     "confirm": "Bản xuất chứa dữ liệu cá nhân. Chỉ lưu và chia sẻ ở nơi bạn tin cậy. Chọn dạng và xác nhận tải tệp.",
     "format": "Dạng xuất",

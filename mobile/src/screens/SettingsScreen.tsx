@@ -10,10 +10,11 @@ import { queryClient } from '../api/services'
 import { LanguageSwitcher } from '../components/LanguageSwitcher'
 import { AppText, Button, Card, ErrorNotice, Muted, Screen, Title, styles } from '../components/ui'
 import { DangerDialog } from '../components/DangerDialog'
+import { PetCard } from '../components/PetCard'
 import { getErrorMessage } from '../utils/getErrorMessage'
 export function SettingsScreen() {
   const { t, i18n } = useTranslation('settings'); const { t: common } = useTranslation('common'); const { t: mobile } = useTranslation('mobile')
-  const { mode, setMode, error } = useTheme(); const { logout } = useAuth()
+  const { mode, setMode, error } = useTheme(); const { logout, user } = useAuth()
   const [action, setAction] = useState<'reset' | 'delete' | null>(null); const [busy, setBusy] = useState(false); const [failure, setFailure] = useState<unknown>(); const [notice, setNotice] = useState(false); const lock = useRef(false)
   async function confirm() {
     if (lock.current || !action) return
@@ -25,6 +26,7 @@ export function SettingsScreen() {
     } catch (e) { setAction(null); setFailure(e) } finally { lock.current = false; setBusy(false) }
   }
   return <Screen><Title>{i18n.t('settings', { ns: 'nav' })}</Title><Card><LanguageSwitcher /></Card><Card><AppText>{t('displayMode')}</AppText><View style={styles.row}>{(['light', 'dark', 'system'] as const).map(value => <Button key={value} title={common(value)} selected={mode === value} secondary={mode !== value} onPress={() => void setMode(value)} />)}</View>{error && <ErrorNotice message={mobile('preferenceError')} retry={() => void setMode(mode)} />}<Button secondary title={t('themeShop')} onPress={() => router.push('/theme-shop')} /></Card>
+    {user && <PetCard key={user.id} account={user.id} />}
     <Card><Button secondary title={mobile('reminders.title')} onPress={() => router.push('/reminder-settings')} /></Card>
     <Card><Title>{mobile('phase3.about')}</Title><AppText>{mobile('phase3.appVersion', { version: Constants.expoConfig?.version || mobile('phase3.unknown') })}</AppText><Muted>{mobile('phase3.description')}</Muted><AppText selectable>{mobile('phase3.attribution')}</AppText>{[{ name: 'KanjiVG', url: 'https://kanjivg.tagaini.net' }, { name: 'KANJIDIC · EDRDG', url: 'https://www.edrdg.org/wiki/index.php/KANJIDIC_Project' }, { name: 'Jonathan Waller · JLPT', url: 'https://www.tanos.co.uk/jlpt/' }].map(source => <Button secondary key={source.name} title={source.name} onPress={() => void Linking.openURL(source.url).catch(setFailure)} />)}</Card>
     <Card><Title>{common('dictionaryData.creditsTitle')}</Title><AppText>{common('dictionaryData.credits')}</AppText><Muted>{common('dictionaryData.communityLevels')}</Muted><Muted>{common('dictionaryData.englishFallback')}</Muted><Muted>{common('dictionaryData.automaticMeaning')}</Muted><Button secondary title={common('dictionaryData.sourceLink')} onPress={() => void Linking.openURL('https://github.com/evanclan/OpenJLPT').catch(setFailure)} /><Button secondary title={common('dictionaryData.licenseLink')} onPress={() => void Linking.openURL('https://creativecommons.org/licenses/by-sa/4.0/').catch(setFailure)} /></Card>

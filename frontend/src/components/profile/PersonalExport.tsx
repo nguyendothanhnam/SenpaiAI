@@ -1,6 +1,9 @@
-import { useRef, useState } from 'react'
+import { useCallback, useRef, useState } from 'react'
+import { createPortal } from 'react-dom'
+import { Download } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { authAPI } from '../../services/api'
+import { useDialogFocus } from '../../hooks/useDialogFocus'
 
 export default function PersonalExport() {
   const { t, i18n } = useTranslation('profile')
@@ -9,8 +12,9 @@ export default function PersonalExport() {
   const [busy, setBusy] = useState(false)
   const [notice, setNotice] = useState('')
   const lock = useRef(false)
-  const trigger = useRef<HTMLButtonElement>(null)
-  function close() { setOpen(false); trigger.current?.focus() }
+  const dialog = useRef<HTMLDivElement>(null)
+  const close = useCallback(() => { if (!lock.current) setOpen(false) }, [])
+  useDialogFocus(dialog, open, close)
   async function download() {
     if (lock.current) return
     lock.current = true; setBusy(true); setNotice('')
@@ -28,23 +32,14 @@ export default function PersonalExport() {
     finally { lock.current = false; setBusy(false) }
   }
   return <>
-    <button ref={trigger} type="button" className="w-full btn btn-outline btn-sm" onClick={() => setOpen(true)}>{t('export')}</button>
-    {open && <div role="dialog" aria-modal="true" aria-labelledby="personal-export-title" className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4" onKeyDown={e => {
-      if (e.key === 'Escape' && !busy) close()
-      if (e.key === 'Tab') {
-        const controls = e.currentTarget.querySelectorAll<HTMLElement>('button:not(:disabled),select:not(:disabled)')
-        const first = controls[0], last = controls[controls.length - 1]
-        if (!first) { e.preventDefault(); return }
-        if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last.focus() }
-        if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus() }
-      }
-    }}>
-      <div className="theme-card w-full max-w-lg max-h-[90dvh] overflow-auto rounded-2xl p-5 space-y-4 text-[color:var(--text)]">
+    <button type="button" className="btn btn-outline min-h-11 justify-start gap-2.5 rounded-xl px-3 text-left" onClick={() => setOpen(true)}><Download size={17} className="shrink-0 text-[color:var(--primary)]" aria-hidden="true" />{t('export')}</button>
+    {open && createPortal(<div className="fixed inset-0 z-[150] flex items-center justify-center bg-black/50 p-4">
+      <div ref={dialog} tabIndex={-1} role="dialog" aria-modal="true" aria-labelledby="personal-export-title" className="w-full max-w-lg max-h-[90dvh] overflow-auto rounded-2xl border border-[color:var(--border)] bg-[color:var(--card)] p-5 space-y-4 text-[color:var(--text)] shadow-[var(--shadow-card)]">
         <h2 id="personal-export-title" className="font-semibold">{t('export')}</h2><p>{t('personalExport.confirm')}</p>
-        <label className="block">{t('personalExport.format')}<select autoFocus disabled={busy} value={format} onChange={e => setFormat(e.target.value as typeof format)} className="block w-full mt-2 p-3 rounded-lg bg-[color:var(--card)] border border-[color:var(--border)]">{(['json', 'zip', 'html'] as const).map(kind => <option key={kind} value={kind}>{t(`personalExport.${kind}`)}</option>)}</select></label>
+        <label className="block">{t('personalExport.format')}<select data-autofocus disabled={busy} value={format} onChange={e => setFormat(e.target.value as typeof format)} className="block w-full mt-2 p-3 rounded-lg bg-[color:var(--card)] border border-[color:var(--border)]">{(['json', 'zip', 'html'] as const).map(kind => <option key={kind} value={kind}>{t(`personalExport.${kind}`)}</option>)}</select></label>
         <p>{t('personalExport.limits')}</p><p role="status" aria-live="polite">{busy ? t('personalExport.preparing') : notice}</p>
         <div className="flex flex-wrap gap-3"><button type="button" className="btn btn-primary" disabled={busy} onClick={() => void download()}>{t('personalExport.download')}</button><button type="button" className="btn btn-outline" disabled={busy} onClick={close}>{t('personalExport.close')}</button></div>
       </div>
-    </div>}
+    </div>, document.body)}
   </>
 }

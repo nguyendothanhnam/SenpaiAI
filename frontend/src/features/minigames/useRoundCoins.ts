@@ -1,8 +1,10 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useQueryClient } from 'react-query'
 import { api } from '../../services/api'
-import { CoinClient, coinStorageKey, type CoinTicket, type CoinResult } from '../../../../shared-games/reward-client'
+import { CoinClient, coinStorageKey, type CoinTicket, type CoinResult, type CoinStartOptions } from '../../../../shared-games/reward-client'
 import type { Session } from '../../../../shared-games'
+import { petKey } from '../pets/usePet'
+import { petShopKey } from '../pets/shop'
 
 const clients = new Map<number, CoinClient>()
 function clientFor(account: number) {
@@ -17,7 +19,12 @@ export function useRoundCoins(account: number) {
   const ticket = useRef<CoinTicket | null>(null), claimed = useRef(''), alive = useRef(true)
   const [state, setState] = useState<'idle' | 'starting' | 'offline' | 'saving' | 'pending' | 'claimed'>('idle')
   const [result, setResult] = useState<CoinResult>()
-  const refresh = useCallback(() => { void query.invalidateQueries(['rewards']); void query.invalidateQueries(['minigame-coins', account]); }, [query, account])
+  const refresh = useCallback(() => {
+    void query.invalidateQueries(['rewards'])
+    void query.invalidateQueries(['minigame-coins', account])
+    void query.invalidateQueries(petKey(account))
+    void query.invalidateQueries(petShopKey(account))
+  }, [query, account])
   const retry = useCallback(async () => {
     try {
       const results = await client.retry()
@@ -35,14 +42,16 @@ export function useRoundCoins(account: number) {
     window.addEventListener('online', retry)
     return () => { alive.current = false; window.removeEventListener('online', retry) }
   }, [retry])
-  const begin = async (session: Session) => {
+  const begin = async (session: Session, options?: CoinStartOptions) => {
     ticket.current = null; claimed.current = ''; setResult(undefined); setState('starting')
     try {
       const previous = await client.retry()
       if (previous.length) refresh()
-      ticket.current = await client.start(session)
+      ticket.current = await client.start(session, options)
       if (alive.current) setState('idle')
+      return ticket.current
     } catch { if (alive.current) setState('offline') }
+    finally { if (options?.mode) void query.invalidateQueries(petShopKey(account)) }
   }
   const complete = useCallback(async (session: Session) => {
     if (!ticket.current || claimed.current === session.id) return

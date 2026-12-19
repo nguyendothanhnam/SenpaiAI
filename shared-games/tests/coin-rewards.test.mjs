@@ -38,6 +38,38 @@ test('lost finish reply survives remount and reuses the server receipt', async (
   assert.deepEqual(JSON.parse(ctx.data()), [])
 })
 
+test('opt-in retains the server deadline and retries the bound receipt across remounts', async () => {
+  const ctx = setup()
+  const practice = { ...session, game: 'falling' }
+  const bound = { ...ticket, client_id: practice.id, mode: 'timed_practice', deadline_at: '2026-12-19T08:00:00Z', duration_bonus_seconds: 3 }
+  ctx.api.start = async body => {
+    assert.deepEqual(body, { user_id: 7, client_id: practice.id, game: 'falling', level: 'N5', use_pet_buffs: true, mode: 'timed_practice' })
+    return bound
+  }
+  assert.equal(await ctx.client.start(practice, { use_pet_buffs: true, mode: 'timed_practice' }), bound)
+  ctx.fail(true)
+  await assert.rejects(ctx.client.complete(bound, practice), /network/)
+  const payload = JSON.parse(ctx.data())[0].body
+  assert.deepEqual(payload, { client_id: practice.id, correct: 5, mistakes: 0, elapsed_ms: 9999, reason: 'completed' })
+  const confirmed = { ...result, status: 'practice', coins: 0, mode: bound.mode }
+  ctx.api.finish = async (receipt, body) => {
+    assert.equal(receipt, bound.id)
+    assert.deepEqual(body, payload)
+    return confirmed
+  }
+  assert.deepEqual(await new CoinClient(7, ctx.api, ctx.storage).retry(), [confirmed])
+})
+
+test('a charm receipt cannot be used for a different session', async () => {
+  const ctx = setup()
+  const bound = { ...ticket, client_id: session.id, pet_gold_bonus_max: 2 }
+  ctx.api.start = async () => bound
+  assert.equal(await ctx.client.start(session, { use_pet_buffs: true }), bound)
+  await assert.rejects(ctx.client.start({ ...session, id: 'another' }, { use_pet_buffs: true }), /coin_round_conflict/)
+  await assert.rejects(ctx.client.complete(bound, { ...session, id: 'another' }), /coin_round_conflict/)
+  assert.equal(ctx.calls.length, 0)
+})
+
 test('offline queue is scoped to each account', async () => {
   assert.notEqual(coinStorageKey(1), coinStorageKey(2))
   const ctx = setup(), other = setup()

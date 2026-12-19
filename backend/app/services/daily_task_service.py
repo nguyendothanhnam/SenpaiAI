@@ -32,6 +32,7 @@ from ..models.database import (
 )
 from .grammar_practice_service import grade_answer, public_question
 from .kanji_dictionary_service import kanji_dictionary_service
+from .pet_service import record_learning
 from .rewards_service import award_points, get_or_create_profile, update_streak_on_completion
 from .exercise_content import grammar_content
 from .exercise_selection import Candidate, Selection, record_served, select_for_user
@@ -457,6 +458,7 @@ def complete_daily_task(db: Session, task: DailyTask, user_id: int, task_date: d
     task.points_awarded = breakdown["total_points"]
     task.streak_after = profile.current_streak
     task.completed_at = datetime.now(timezone.utc)
+    record_learning(db, user_id, "daily", str(task.id), task_date, task.completed_at)
     db.flush()
     return {"points_awarded": task.points_awarded, "breakdown": breakdown,
             "streak": task.streak_after, "balance": profile.points_balance}

@@ -11,6 +11,7 @@ from .core.config import settings
 from .core.database import engine, Base, SessionLocal
 from .api import auth, chat, chat_conversations, analysis, library, game, kanji, grammar_practice, grammar_lessons, rewards, daily, reminders, notifications, push, listening, internship
 from .api import placement, learning, kanji_writing, chat_feedback, kanji_notes, minigame_learning, minigame_rewards, flashcards, kanji_study
+from .api import pets
 from .services.kanji_dictionary_service import kanji_dictionary_service
 from .services.reminder_scheduler import start_reminder_scheduler, stop_reminder_scheduler
 from .api import dictionary
@@ -138,6 +139,8 @@ app.include_router(grammar_lessons.router)
 app.include_router(grammar_lessons.router, prefix="/api")
 app.include_router(rewards.router)
 app.include_router(rewards.router, prefix="/api")
+app.include_router(pets.router)
+app.include_router(pets.router, prefix="/api")
 app.include_router(daily.router)
 app.include_router(daily.router, prefix="/api")
 app.include_router(reminders.router)

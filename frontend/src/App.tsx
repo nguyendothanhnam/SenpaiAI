@@ -9,10 +9,12 @@ import Chat from './pages/Chat'
 import Grammar from './pages/Grammar'
 import Library from './pages/Library'
 import Profile from './pages/Profile'
+import Pets from './pages/Pets'
 import LoadingSpinner from './components/LoadingSpinner'
 import SessionNotice from './components/SessionNotice'
 import GameHub from './pages/GameHub'
 const MiniGame = lazy(() => import('./pages/MiniGame'))
+const PetShop = lazy(() => import('./pages/PetShop'))
 import Quiz from './pages/Quiz.jsx'
 import Kanji from './pages/Kanji.jsx'
 import QuizManual from './pages/QuizManual.jsx'
@@ -82,6 +84,8 @@ function App() {
         <Route path="/flashcard/:deckId" element={<FlashcardPage view="detail" />} />
         <Route path="/kanji" element={<Kanji />} />
         <Route path="/profile" element={<Profile />} />
+        <Route path="/pets" element={<Pets />} />
+        <Route path="/pets/shop" element={<Suspense fallback={<LoadingSpinner />}><PetShop /></Suspense>} />
         <Route path="/analytics" element={<Analytics />} />
         <Route path="/settings" element={<Settings />} />
         <Route path="/shop" element={<ThemeShop />} />

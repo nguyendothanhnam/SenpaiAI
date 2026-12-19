@@ -7,15 +7,20 @@ from sqlalchemy.orm import sessionmaker
 from sqlalchemy.pool import StaticPool
 
 from app.core.database import Base
+from app.core import pet_config
 from app.models.database import (
     DailyTask,
     DailyTaskItem,
     ExerciseHistory,
     ExerciseDelivery,
+    PetEvent,
+    PetEquipment,
+    PetInventory,
     PointTransaction,
     StudyItemStat,
     User,
     UserGameProfile,
+    UserPet,
 )
 from app.services.daily_task_service import (
     calculate_reward_breakdown,
@@ -30,6 +35,7 @@ from app.services.daily_task_service import (
     weighted_sample,
 )
 from app.services.rewards_service import update_streak_on_completion
+from app.services import pet_service
 
 
 @pytest.fixture
@@ -46,6 +52,7 @@ def db():
         User.__table__, UserGameProfile.__table__, PointTransaction.__table__, DailyTask.__table__,
         DailyTaskItem.__table__, StudyItemStat.__table__,
         ExerciseHistory.__table__, ExerciseDelivery.__table__,
+        UserPet.__table__, PetEvent.__table__, PetInventory.__table__, PetEquipment.__table__,
         Base.metadata.tables['minigame_learning_events'],Base.metadata.tables['listening_lessons'],
     ]
     Base.metadata.create_all(engine, tables=tables)
@@ -160,7 +167,9 @@ def test_streak_transition_for_consecutive_completion(db):
 
 def test_completing_same_task_twice_does_not_award_twice(db):
     session, user_id = db
-    task = DailyTask(user_id=user_id, task_date=date(2026, 6, 3), status="in_progress", total_items=2, correct_count=1)
+    today = pet_service.app_day(datetime.now(timezone.utc))
+    pet_service.adopt(session, user_id, "cat", "Hana")
+    task = DailyTask(user_id=user_id, task_date=today, status="in_progress", total_items=2, correct_count=1)
     session.add(task)
     session.flush()
     answered_at = datetime.now(timezone.utc)
@@ -174,13 +183,20 @@ def test_completing_same_task_twice_does_not_award_twice(db):
     ])
     session.flush()
 
-    first = complete_daily_task(session, task, user_id, date(2026, 6, 3))
+    first = complete_daily_task(session, task, user_id, today)
     balance_after_first = first["balance"]
-    second = complete_daily_task(session, task, user_id, date(2026, 6, 3))
+    second = complete_daily_task(session, task, user_id, today)
     assert task.status == "completed"
     assert second == first
     assert second["balance"] == balance_after_first
     assert session.query(PointTransaction).filter(PointTransaction.user_id == user_id).count() == 2
+    assert first["balance"] == 34
+    event = session.query(PetEvent).filter_by(user_id=user_id).one()
+    assert (event.source, event.base_exp, event.bonus_exp, event.gold_delta) == ("daily", pet_config.DAILY_EXP, 1, 0)
+    assert pet_service.claim_study(session, user_id, today)["pet"]["exp"] == 19
+    assert session.query(PetEvent).count() == 1
+    session.rollback()
+    assert session.query(PointTransaction).count() == session.query(PetEvent).count() == 0
 
 
 def test_get_or_create_returns_existing_task_for_same_date(db):

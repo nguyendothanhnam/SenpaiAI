@@ -1,0 +1,262 @@
+{
+  "title": "Linh thú học tập",
+  "intro": "Nhận nuôi mèo hoặc cún miễn phí và giúp linh thú lớn lên bằng cách hoàn thành nhiệm vụ hằng ngày.",
+  "adoptHelp": "Mỗi tài khoản nhận nuôi một linh thú. Hãy chọn bạn đồng hành của bạn.",
+  "species": {
+    "cat": "Mèo",
+    "dog": "Cún"
+  },
+  "adoptCat": "Nhận nuôi mèo",
+  "adoptDog": "Nhận nuôi cún",
+  "level": "Cấp {{level}}",
+  "exp": "{{exp}} / {{max}} EXP",
+  "satiety": "Độ no {{satiety}} / {{max}}",
+  "points": "Số dư ví · {{balance}} điểm",
+  "foodHelp": "Mỗi bữa hồi tối đa {{amount}} độ no. Giới hạn một bữa mỗi ngày.",
+  "feed": "Cho ăn · {{price}} điểm",
+  "fed": "Đã cho ăn hôm nay",
+  "buffActive": "Đủ no · Nhận thêm {{bonus}} EXP khi nhận thưởng",
+  "buffHelp": "Đạt {{threshold}} độ no để nhận thêm {{bonus}} EXP khi nhận thưởng.",
+  "claim": "Nhận EXP học tập",
+  "studyHelp": "Hoàn thành nhiệm vụ hôm nay khi linh thú đang hoạt động để nhận tối đa {{amount}} EXP cơ bản.",
+  "studyDone": "Đã nhận EXP học tập hôm nay.",
+  "maxLevel": "Linh thú đã đạt cấp cao nhất.",
+  "pause": "Tạm dừng linh thú",
+  "resume": "Tiếp tục nuôi linh thú",
+  "paused": "Linh thú đang tạm dừng. Tiến độ và độ no được giữ lại. Linh thú có thể nhận EXP trở lại khi bạn bật lại và hoàn thành nhiệm vụ hằng ngày.",
+  "loading": "Đang tải linh thú…",
+  "saving": "Đang lưu…",
+  "refresh": "Làm mới",
+  "error": {
+    "fallback": "Hiện không thể kết nối với dịch vụ linh thú. Hãy làm mới và thử lại.",
+    "insufficient_points": "Ví không đủ điểm để mua một bữa ăn.",
+    "pet_already_adopted": "Tài khoản này đã nhận nuôi một linh thú.",
+    "pet_account_changed": "Tài khoản đăng nhập đã thay đổi. Hãy mở lại Cài đặt.",
+    "pet_not_adopted": "Hãy nhận nuôi một linh thú trước.",
+    "pet_paused": "Linh thú đang tạm dừng.",
+    "pet_is_full": "Linh thú đã no.",
+    "pet_day_changed": "Đã sang ngày mới. Hãy làm mới trước khi thử lại.",
+    "pet_study_unavailable": "Hiện chưa có EXP học tập để nhận.",
+    "pet_invalid_name": "Tên linh thú cần có chữ hoặc số, tối đa 24 ký tự và dùng ký tự hợp lệ.",
+    "notEnoughGold": "Bạn chưa có đủ Vàng để cho linh thú ăn."
+  },
+  "pageTitle": "Linh thú",
+  "open": "Mở trang linh thú",
+  "backToProfile": "Về hồ sơ",
+  "chooseCompanion": "Chọn linh thú",
+  "manage": "Quản lý linh thú",
+  "manageHelp": "Xem trạng thái, chăm sóc hoặc tạm dừng linh thú.",
+  "dogPlaceholder": "Hình cún tạm",
+  "speciesLabel": "Loài linh thú",
+  "optionalName": "Tên linh thú (không bắt buộc)",
+  "name": "Tên linh thú",
+  "nameHelp": "Tối đa 24 ký tự. Dùng chữ, số, khoảng trắng, dấu gạch nối hoặc dấu nháy.",
+  "rename": "Đổi tên",
+  "saveName": "Lưu tên",
+  "cancel": "Hủy",
+  "happiness": "Hạnh phúc {{happiness}} / {{max}}",
+  "wallet": "Số dư · {{gold}}",
+  "meal": "Cháo gạo",
+  "mealHelp": "Hồi tối đa {{satiety}} độ no và {{happiness}} hạnh phúc. Mỗi ngày một bữa.",
+  "feedGold": "Cho ăn · {{gold}}",
+  "full": "Linh thú đã no và vui",
+  "learnTitle": "EXP từ việc học",
+  "learnHelp": "Linh thú tự nhận EXP khi bạn hoàn thành nhiệm vụ hằng ngày hoặc kết thúc lượt minigame hợp lệ.",
+  "dailyLink": "Nhiệm vụ hằng ngày",
+  "gamesLink": "Minigame",
+  "careTitle": "Chế độ chăm sóc",
+  "careHelp": "Bạn có thể tạm dừng bất cứ lúc nào. Tiến độ, độ no và hạnh phúc sẽ được lưu.",
+  "pausedLabel": "Đang tạm dừng",
+  "pausedDetail": "Chỉ số đang được giữ nguyên. Tiếp tục nuôi để linh thú nhận EXP và được chăm sóc trở lại.",
+  "sleepingHelp": "Linh thú đang ngủ. Một bữa ăn hoặc hoạt động học đủ điều kiện sẽ đánh thức linh thú.",
+  "levelUp": "{{name}} đã lên cấp {{level}}!",
+  "mood": {
+    "normal": "Bình thường",
+    "happy": "Đang vui",
+    "hungry": "Đang đói",
+    "sleeping": "Đang ngủ"
+  },
+  "stage": {
+    "species": {
+      "cat": "Mèo",
+      "dog": "Cún Shiba Inu"
+    },
+    "previewSpecies": "Xem thử loài",
+    "meters": { "exp": "EXP", "satiety": "Độ no", "happiness": "Hạnh phúc" },
+    "scene": "Bối cảnh",
+    "scenes": {
+      "tatami": "Phòng Tatami",
+      "bamboo": "Vườn Tre",
+      "sakura": "Đêm Hoa Anh Đào"
+    },
+    "pet": "Xoa đầu",
+    "feed": "Cho ăn",
+    "sleep": "Ngủ nghỉ",
+    "wake": "Đánh thức",
+    "sleepSound": "Zzz",
+    "greeting": "うれしい！",
+    "greetingMeaning": "Mình vui quá!",
+    "buffsUnavailable": "Chưa tải được hiệu ứng của linh thú.",
+    "duration": {
+      "equipped": "Khi trang bị",
+      "today": "Hôm nay",
+      "round": "Lượt đủ điều kiện"
+    }
+  },
+  "shop": {
+    "categories": "Lọc vật phẩm",
+    "filters": {
+      "all": "Tất cả",
+      "food": "Thức ăn",
+      "outfit": "Trang phục",
+      "buff": "Bùa & Hiệu ứng"
+    },
+    "rarity": {
+      "common": "Thường",
+      "rare": "Hiếm",
+      "epic": "Sử thi"
+    },
+    "inventoryCount": "Túi đồ · {{amount}} loại vật phẩm",
+    "trying": "Đang thử",
+    "wearing": "Đang mặc",
+    "noOutfit": "Chưa mặc trang phục.",
+    "emptyCategory": "Danh mục này chưa có vật phẩm.",
+    "useFood": "Dùng",
+    "wear": "Mặc",
+    "arm": "Kích hoạt",
+    "armed": "Sẵn sàng cho lượt phù hợp",
+    "armItem": "Kích hoạt {{name}}",
+    "armDone": "Đã kích hoạt cho lượt đủ điều kiện.",
+    "disarm": "Hủy kích hoạt",
+    "disarmDone": "Đã hủy kích hoạt.",
+    "title": "Cửa hàng linh thú",
+    "back": "Về trang linh thú",
+    "catalog": "Cửa hàng",
+    "inventory": "Túi đồ",
+    "previewTitle": "Xem trước trang phục",
+    "preview": "Xem trước",
+    "previewItem": "Xem trước {{name}}",
+    "clearPreview": "Bỏ xem trước",
+    "buffs": "Hiệu ứng đang kích hoạt",
+    "noBuff": "Chưa có hiệu ứng đang kích hoạt.",
+    "empty": "Túi đồ của bạn đang trống.",
+    "disabled": "Sắp có",
+    "requiresLevel": "Cần linh thú cấp {{level}}",
+    "requiresDays": "Cần hoàn thành {{count}} ngày học",
+    "missing": "Bạn còn thiếu {{gold}}.",
+    "stockFull": "Đã đạt giới hạn số lượng trong túi.",
+    "orderLimit": "Đã hết lượt mua hôm nay.",
+    "buy": "Mua · {{gold}}",
+    "buyItem": "Mua {{name}} với {{gold}}",
+    "confirmTitle": "Xác nhận mua",
+    "confirmText": "Mua {{name}} với {{gold}}?",
+    "confirmButton": "Xác nhận mua",
+    "pending": "Chưa xác nhận được kết quả cho {{name}}. Hãy gửi lại cùng yêu cầu để kiểm tra.",
+    "retry": "Thử lại yêu cầu",
+    "purchased": "Đã xác nhận giao dịch mua.",
+    "owned": "Đã sở hữu",
+    "quantity": "Trong túi: {{amount}}",
+    "equipped": "Đang trang bị",
+    "removed": "Đã tháo trang bị",
+    "equip": "Trang bị",
+    "remove": "Tháo",
+    "equipItem": "Trang bị {{name}}",
+    "removeItem": "Tháo {{name}}",
+    "feed": "Cho ăn",
+    "feedItem": "Cho ăn {{name}}",
+    "sharedOutfits": "Mỗi trang phục chỉ cần mua một lần và dùng được cho cả mèo lẫn cún.",
+    "kinds": {
+      "food": "Thức ăn",
+      "outfit": "Trang phục",
+      "buff": "Vật phẩm hiệu ứng tiêu hao"
+    },
+    "slots": {
+      "hat": "Mũ",
+      "shirt": "Áo",
+      "glasses": "Kính"
+    },
+    "effects": {
+      "satiety": "+{{amount}} độ no",
+      "happiness": "+{{amount}} hạnh phúc",
+      "next_study_exp": "+{{amount}} EXP linh thú ở hoạt động học hợp lệ tiếp theo trong ngày",
+      "pet_exp_percent": "+{{amount}}% EXP linh thú",
+      "minigame_gold": "Tối đa +{{amount}} Vàng ở lượt minigame đủ điều kiện",
+      "minigame_seconds": "+{{amount}} giây ở lượt luyện có giờ"
+    },
+    "descriptions": {
+      "food": "Dùng trong túi đồ để cho linh thú ăn.",
+      "outfit": "Xem thử trên linh thú và trang bị từ túi đồ.",
+      "buff": "Trang bị từ túi đồ để dùng trong minigame hỗ trợ."
+    },
+    "items": {
+      "rice_porridge": {
+        "name": "Cháo gạo",
+        "description": "Một bữa đơn giản cho linh thú."
+      },
+      "pumpkin_bites": {
+        "name": "Bánh bí đỏ",
+        "description": "Món ăn nhẹ có thể tăng EXP linh thú từ việc học."
+      },
+      "ribbon_hat": {
+        "name": "Mũ nơ",
+        "description": "Mũ thắt nơ cho linh thú."
+      },
+      "study_vest": {
+        "name": "Áo gile học tập",
+        "description": "Áo gile cho buổi học."
+      },
+      "round_glasses": {
+        "name": "Kính tròn",
+        "description": "Gọng kính tròn cho linh thú."
+      },
+      "lucky_charm": {
+        "name": "Bùa may mắn nhỏ",
+        "description": "Trang bị để có thể nhận thêm Vàng trong giới hạn thưởng của lượt và ngày."
+      },
+      "time_ticket": {
+        "name": "Vé thêm giờ",
+        "description": "Trang bị để có thêm thời gian khi luyện có giờ trong Rơi chữ."
+      }
+    },
+    "errors": {
+      "network": "Chưa xác nhận được yêu cầu. Hãy kiểm tra kết nối và thử lại.",
+      "rejected": "Yêu cầu bị từ chối. Hãy làm mới và thử lại.",
+      "insufficient_points": "Ví chưa đủ Vàng để mua món này.",
+      "pet_item_locked": "Bạn chưa đủ điều kiện mở khóa món này.",
+      "pet_already_owned": "Bạn đã sở hữu trang phục này.",
+      "pet_price_changed": "Giá đã đổi. Hãy xem giá mới trước khi mua.",
+      "pet_day_changed": "Đã sang ngày mới. Hãy kiểm tra cửa hàng trước khi thử lại.",
+      "pet_item_disabled": "Món này đang tạm ngưng.",
+      "pet_item_not_found": "Món này đã rời cửa hàng.",
+      "pet_not_adopted": "Hãy nhận nuôi linh thú trước.",
+      "pet_wrong_slot": "Không thể trang bị món này vào ô đó.",
+      "pet_item_not_owned": "Bạn chưa sở hữu món này.",
+      "pet_stock_full": "Đã đạt giới hạn số lượng cho món này.",
+      "pet_order_limit": "Bạn đã hết lượt mua hôm nay.",
+      "pet_already_fed": "Linh thú đã ăn hôm nay.",
+      "pet_request_conflict": "Thông tin yêu cầu đã thay đổi. Hãy kiểm tra túi đồ trước khi thử lại.",
+      "pet_paused": "Hãy bật lại linh thú để thực hiện thao tác.",
+      "pet_is_full": "Linh thú đã no và vui."
+    }
+  },
+  "minigameBuff": {
+    "goldOption": "Dùng bùa đã trang bị cho lượt này",
+    "timedOption": "Luyện có giờ với vé đã trang bị",
+    "timedHelp": "Đồng hồ tiếp tục khi tạm dừng. Chế độ này không tính Vàng hay tiến độ.",
+    "timedError": "Chưa xác nhận được lượt luyện có giờ. Hãy kiểm tra kết nối và thử lại.",
+    "timedCountdown": "Còn {{seconds}} giây",
+    "noTimeBonus": "Lượt này không có thêm thời gian.",
+    "noGoldBonus": "Lượt này không nhận thêm Vàng từ bùa.",
+    "goldAward": "Vàng cộng từ bùa: +{{amount}}",
+    "practice": "Lượt luyện có giờ không tính Vàng hay tiến độ.",
+    "practiceExpired": "Lượt luyện đã hết giờ."
+  },
+  "notice": {
+    "adopted": "Đã nhận nuôi linh thú.",
+    "renamed": "Đã lưu tên mới.",
+    "fed": "Đã cho linh thú ăn hôm nay.",
+    "claimed": "Đã nhận EXP học tập.",
+    "paused": "Đã tạm dừng linh thú.",
+    "resumed": "Linh thú đã hoạt động trở lại."
+  }
+}

@@ -245,9 +245,11 @@ async def export_user_data(
         reminder_settings = db.query(ReminderSettings).filter(ReminderSettings.user_id == current_user.id).first()
 
         from ..services.flashcards import export_data as export_flashcards
+        from ..services.personal_export import legacy_pet_data
         # Format data for export
         export_data = {
             "flashcards": export_flashcards(db, current_user.id),
+            "pet_companion": legacy_pet_data(db, current_user.id),
             "learning_progress": export_progress(LearningSnapshot(db, current_user)),
             "minigame_learning_events": [{"event_id":row.event_key,"game":row.game,"source_type":row.source_type,"source_id":row.source_id,"action":row.action,"answer":row.answer,"level":row.jlpt_level,"created_at":row.created_at.isoformat()}
                 for row in db.query(MinigameLearningEvent).filter_by(user_id=current_user.id).order_by(MinigameLearningEvent.id).all()],
@@ -428,7 +430,7 @@ async def reset_user_progress(
             "message": "Progress reset successfully",
             "reset_items": ["chat_history", "chat_conversations", "voice_conversations", "learning_sessions", "grammar_practice_attempts", "exercise_history", "kanji_writing_attempts", "kanji_writing_reports", "chat_answer_feedback", "minigame_learning_events", "flashcard_progress", "flashcard_sessions", "flashcard_assessments"],
             "preserved_chat_items": ["chat_folders"],
-            "preserved_items": ["rewards", "daily_tasks", "study_item_stats", "reminder_settings", "push_subscriptions", "flashcard_decks", "flashcard_cards", "flashcard_transfers"],
+            "preserved_items": ["rewards", "daily_tasks", "study_item_stats", "reminder_settings", "push_subscriptions", "flashcard_decks", "flashcard_cards", "flashcard_transfers", "user_pets", "pet_events", "pet_inventory", "pet_equipment"],
             "preserved_reason": "Giữ điểm, nhiệm vụ và thống kê học để tránh làm lại nhằm nhận điểm lần nữa.",
         }
 
@@ -452,7 +454,8 @@ async def delete_current_user(
         from ..services.flashcards import clear_data
         clear_data(db, current_user.id, decks=True)
         from ..models.database import (ChatConversation, ChatFolder, ChatHistory, LearningSession, GrammarPracticeAttempt, PointTransaction, VoiceConversation, ListeningAttempt,
-                                       UserGameProfile, UserUnlockedItem, DailyTask, DailyTaskItem, StudyItemStat,
+                                       UserGameProfile, UserUnlockedItem, DailyTask, DailyTaskItem, StudyItemStat, PetEvent,
+                                       UserPet, PetInventory, PetEquipment,
                                        ReminderSettings, Notification, PushSubscription, PlacementAttempt, PlacementAttemptItem, WeeklyLearningGoal, KanjiWritingAttempt, KanjiWritingReport, ChatAnswerFeedback, UserKanjiNote, MinigameLearningEvent)
 
         # Delete related data first
@@ -480,6 +483,11 @@ async def delete_current_user(
         task_ids = db.query(DailyTask.id).filter(DailyTask.user_id == current_user.id)
         db.query(DailyTaskItem).filter(DailyTaskItem.daily_task_id.in_(task_ids)).delete(synchronize_session=False)
         db.query(DailyTask).filter(DailyTask.user_id == current_user.id).delete(synchronize_session=False)
+        db.query(UserPet.user_id).filter_by(user_id=current_user.id).with_for_update().first()
+        db.query(PetEquipment).filter_by(user_id=current_user.id).delete(synchronize_session=False)
+        db.query(PetInventory).filter_by(user_id=current_user.id).delete(synchronize_session=False)
+        db.query(PetEvent).filter_by(user_id=current_user.id).delete(synchronize_session=False)
+        db.query(UserPet).filter_by(user_id=current_user.id).delete(synchronize_session=False)
         db.query(StudyItemStat).filter(StudyItemStat.user_id == current_user.id).delete(synchronize_session=False)
         db.query(Notification).filter(Notification.user_id == current_user.id).delete(synchronize_session=False)
         db.query(PushSubscription).filter(PushSubscription.user_id == current_user.id).delete(synchronize_session=False)

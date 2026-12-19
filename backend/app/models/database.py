@@ -4,7 +4,9 @@ from sqlalchemy import (
     DateTime,
     Date,
     Float,
+    Numeric,
     ForeignKey,
+    ForeignKeyConstraint,
     Index,
     Integer,
     BigInteger,
@@ -17,7 +19,7 @@ from sqlalchemy import (
 )
 from sqlalchemy.orm import relationship
 from sqlalchemy import event
-from sqlalchemy.sql import func
+from sqlalchemy.sql import false, func
 import uuid
 from ..core.database import Base
 
@@ -317,6 +319,81 @@ class UserUnlockedItem(Base):
     unlocked_at = Column(DateTime(timezone=True), nullable=False, server_default=func.now())
 
 
+class UserPet(Base):
+    __tablename__ = "user_pets"
+    __table_args__ = (
+        CheckConstraint("species IN ('cat', 'dog')", name="ck_user_pets_species"),
+        CheckConstraint("exp >= 0 AND satiety >= 0", name="ck_user_pets_progress"),
+    )
+
+    user_id = Column(Integer, ForeignKey("users.id", ondelete="CASCADE"), primary_key=True)
+    species = Column(String(3), nullable=False)
+    enabled = Column(Boolean, nullable=False, server_default=false())
+    enabled_since = Column(DateTime(timezone=True), nullable=True)
+    exp = Column(Integer, nullable=False, server_default="0")
+    satiety = Column(Integer, nullable=False, server_default="0")
+    satiety_date = Column(Date, nullable=True)
+    last_fed_date = Column(Date, nullable=True)
+    last_study_date = Column(Date, nullable=True)
+    name = Column(String(24), nullable=True)
+    level = Column(Integer, nullable=False, server_default="1")
+    satiety_value = Column(Numeric(9, 6), nullable=True)
+    happiness = Column(Numeric(9, 6), nullable=False, server_default="65")
+    adopted_at = Column(DateTime(timezone=True), nullable=True)
+    state_updated_at = Column(DateTime(timezone=True), nullable=True)
+    last_interaction_at = Column(DateTime(timezone=True), nullable=True)
+    food_exp_day = Column(Date, nullable=True)
+    food_exp_bonus = Column(Integer, nullable=False, server_default="0")
+
+
+class PetInventory(Base):
+    __tablename__ = "pet_inventory"
+    __table_args__ = (CheckConstraint("quantity >= 0", name="ck_pet_inventory_quantity"),)
+
+    user_id = Column(Integer, ForeignKey("user_pets.user_id", ondelete="CASCADE"), primary_key=True)
+    item_id = Column(String(40), primary_key=True)
+    quantity = Column(Integer, nullable=False)
+
+
+class PetEquipment(Base):
+    __tablename__ = "pet_equipment"
+    __table_args__ = (
+        ForeignKeyConstraint(
+            ["user_id", "item_id"], ["pet_inventory.user_id", "pet_inventory.item_id"],
+            name="fk_pet_equipment_owned_item", ondelete="CASCADE",
+        ),
+        CheckConstraint("slot IN ('hat', 'shirt', 'glasses', 'charm', 'timer')", name="ck_pet_equipment_slot"),
+    )
+
+    user_id = Column(Integer, primary_key=True)
+    slot = Column(String(8), primary_key=True)
+    item_id = Column(String(40), nullable=False)
+
+
+class PetEvent(Base):
+    __tablename__ = "pet_events"
+    __table_args__ = (
+        UniqueConstraint("idempotency_key", name="uq_pet_events_idempotency_key"),
+        Index("ix_pet_events_user_day", "user_id", "app_day"),
+        CheckConstraint(
+            "base_exp >= 0 AND bonus_exp >= 0 AND eligible_base_exp BETWEEN 0 AND base_exp AND gold_delta <= 0",
+            name="ck_pet_events_amounts",
+        ),
+    )
+
+    id = Column(Integer, primary_key=True)
+    user_id = Column(Integer, ForeignKey("user_pets.user_id", ondelete="CASCADE"), nullable=False)
+    source = Column(String(16), nullable=False)
+    source_id = Column(String(64), nullable=False)
+    app_day = Column(Date, nullable=False)
+    base_exp = Column(Integer, nullable=False)
+    bonus_exp = Column(Integer, nullable=False)
+    eligible_base_exp = Column(Integer, nullable=False)
+    gold_delta = Column(Integer, nullable=False)
+    idempotency_key = Column(String(128), nullable=False)
+    created_at = Column(DateTime(timezone=True), nullable=False)
+
+
 class DailyTask(Base):
     __tablename__ = "daily_tasks"
     __table_args__ = (
@@ -492,6 +569,7 @@ class MinigameRewardRound(Base):
     finished_at = Column(DateTime(timezone=True), nullable=True)
     coins = Column(Integer, nullable=False, default=0, server_default='0')
     result = Column(JSON, nullable=True)
+    pet_context = Column(JSON, nullable=True)
     __table_args__ = (UniqueConstraint('user_id', 'client_id', name='uq_minigame_reward_client'),
                      CheckConstraint('coins >= 0', name='ck_minigame_reward_coins'),
                      Index('ix_minigame_reward_user_time', 'user_id', 'finished_at'))

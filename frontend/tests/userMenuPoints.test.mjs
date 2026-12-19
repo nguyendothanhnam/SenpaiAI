@@ -8,7 +8,8 @@ import {renderToStaticMarkup} from 'react-dom/server'
 import ts from 'typescript'
 
 function render(language, level='N3', points=4026, layout=false) {
-  const locale=JSON.parse(readFileSync(new URL(`../src/i18n/locales/${language}/nav.json`,import.meta.url),'utf8'))
+  const locale={...JSON.parse(readFileSync(new URL(`../src/i18n/locales/${language}/nav.json`,import.meta.url),'utf8')),
+    ...JSON.parse(readFileSync(new URL(`../src/i18n/locales/${language}/web-wallet.json`,import.meta.url),'utf8')).nav}
   const source=readFileSync(new URL('../src/components/layout/UserMenu.tsx',import.meta.url),'utf8')
   const compiled=ts.transpileModule(source,{compilerOptions:{module:ts.ModuleKind.CommonJS,jsx:ts.JsxEmit.ReactJSX,target:ts.ScriptTarget.ES2020}}).outputText
   const exports={}
@@ -29,11 +30,12 @@ function render(language, level='N3', points=4026, layout=false) {
     if(name==='react/jsx-runtime')return jsxRuntime
     if(name==='lucide-react')return new Proxy({},{get:()=>()=>null})
     if(name==='react-i18next')return {useTranslation:()=>({t:key=>locale[key] || key})}
-    if(name==='react-router-dom')return {Link:({to,children,...props})=>React.createElement('a',{href:to,...props},children)}
+    if(name==='react-router-dom')return {useLocation:()=>({pathname:'/chat'}),Link:({to,children,...props})=>React.createElement('a',{href:to,...props},children)}
     if(name==='react-query')return {useQuery:()=>({data:{has_estimated_level:true}})}
     if(name==='../services/auth')return {useAuth:()=>({user:{id:1,username:'Hine',current_jlpt_level:level,exercise_points:600},logout(){}})}
     if(name==='../services/rewards')return {useRewardsMe:()=>({data:{points_balance:points,current_streak:0}})}
     if(name==='../services/placement')return {placementAPI:{}}
+    if(name==='../features/pets/usePet')return {usePetLevelNotice(){}}
     if(name==='../themes/ThemeProvider')return {useTheme:()=>({mode:'light',resolvedMode:'light',themeId:'classic',backgroundId:null,setMode(){}})}
     if(name==='../themes/themes')return {themes:{classic:{palettes:{light:{}}}},themeBackgrounds:[]}
     if(name==='../img/cat-logo.webp')return {default:'cat.webp',__esModule:true}
@@ -48,7 +50,7 @@ for(const language of ['vi','en'])test(`account card shows name, JLPT and reward
   assert.match(html,/Hine/)
   assert.match(html,/N3/)
   assert.match(html,/4026/)
-  assert.match(html,language==='vi'?/Điểm thưởng/:/Reward points/)
+  assert.match(html,language==='vi'?/Vàng/:/Gold/)
   assert.doesNotMatch(html,/600|exercise points|điểm bài tập/)
   assert.match(html,/aria-haspopup="menu"/)
 })
@@ -57,7 +59,7 @@ test('unassessed account label remains visible without the old counter',()=>{
 })
 
 test('zero rewards remain visible and missing balance is not replaced by exercise points',()=>{
-  assert.match(render('vi','N3',0),/0.*Điểm thưởng/)
+  assert.match(render('vi','N3',0),/0.*Vàng/)
   assert.doesNotMatch(render('vi','N3',null),/4026|600/)
 })
 

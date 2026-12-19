@@ -66,6 +66,34 @@
   "calendarLoading": "Loading activity calendar…",
   "calendarError": "The activity calendar could not be loaded. Please try again.",
   "calendarRetry": "Retry calendar",
+  "redesign": {
+    "tabs": {
+      "overview": "Overview",
+      "account": "Account & settings",
+      "history": "Assessment history"
+    },
+    "memberFrom": "Member since {{date}}",
+    "streakDays_one": "{{count, number}} day",
+    "streakDays_other": "{{count, number}} days",
+    "fullness": "Fullness",
+    "energy": "Energy",
+    "petLevel": "Lv. {{level}}",
+    "petUnavailable": "The companion service is unavailable. Refresh and try again.",
+    "petRetrying": "Retrying…",
+    "retry": "Try again",
+    "removeNamedGoal": "Remove goal {{goal}}",
+    "localCompletion": "Completion marks are saved in this browser.",
+    "completionStorageError": "This browser could not save the completion mark.",
+    "saveChanges": "Save changes",
+    "assessmentDetail": "Skill breakdown and progress",
+    "unconfirmed": "Unconfirmed",
+    "processing": "Processing…",
+    "resetDone": "Learning progress was reset.",
+    "confirm": {
+      "reset": "This deletes chat history and some practice progress stored on the server. Your Gold, learning streak and companion are kept. Deleted data cannot be recovered.",
+      "delete": "Your account and associated data will be permanently deleted. You will be taken to the sign-in page."
+    }
+  },
   "personalExport": {
     "confirm": "This export contains personal information. Store and share it only where you trust. Choose a format and confirm the download.",
     "format": "Export format",

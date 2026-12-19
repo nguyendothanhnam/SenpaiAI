@@ -9,10 +9,12 @@ from uuid import uuid4
 from zoneinfo import ZoneInfo
 
 from fastapi import HTTPException
-from sqlalchemy import func
+from sqlalchemy import func, update
 
 from ..core.config import settings
+from ..core import pet_shop_config
 from ..models.database import MinigameRewardRound, User
+from . import pet_buffs, pet_service
 from .rewards_service import award_points, get_or_create_profile
 
 BASE = 5
@@ -32,6 +34,9 @@ def aware(value):
 
 
 def lock_user(db, user_id):
+    if db.get_bind().dialect.name == 'sqlite':
+        db.execute(update(User).where(User.id == user_id).values(is_active=User.is_active, updated_at=User.updated_at)
+                   .execution_options(synchronize_session=False))
     db.query(User.id).filter_by(id=user_id).with_for_update().one()
 
 
@@ -62,6 +67,37 @@ def overview(db, user_id, now=None):
                 timezone=settings.app_timezone)
 
 
+def _new_round_context(db, user_id, row, body, now):
+    if not (body.use_pet_buffs or body.mode):
+        return None
+    pet = pet_service.lock_pet(db, user_id) if body.use_pet_buffs else None
+    buffs = pet_buffs.effective(db, pet)
+    context = dict(mode=body.mode, use_pet_buffs=body.use_pet_buffs)
+    if body.mode == 'timed_practice':
+        seconds = buffs.seconds if buffs.seconds and pet_buffs.consume_round_buff(
+            db, pet, buffs.timer_id, 'timer', row.id, pet_service.app_day(now), now,
+        ) else 0
+        context.update(
+            duration_bonus_seconds=seconds,
+            deadline_at=(now + timedelta(seconds=pet_shop_config.TIMED_PRACTICE_SECONDS + seconds)).isoformat(),
+        )
+    else:
+        # The single unfinished receipt is the charm reservation. Consuming it
+        # is deferred until a positive bonus can actually be awarded.
+        context.update(charm_id=buffs.charm_id, gold_bonus=buffs.gold)
+    return context
+
+
+def _public_context(row):
+    context = row.pet_context
+    if not context:
+        return {}
+    if context["mode"] == 'timed_practice':
+        return dict(client_id=row.client_id, mode=context['mode'], deadline_at=context['deadline_at'],
+                    duration_bonus_seconds=context['duration_bonus_seconds'])
+    return dict(client_id=row.client_id, pet_gold_bonus_max=context['gold_bonus'])
+
+
 def start_round(db, user_id, body, now=None):
     now = now or now_utc()
     if body.user_id != user_id:
@@ -72,9 +108,13 @@ def start_round(db, user_id, body, now=None):
     maximum_level = levels.index(learner_level) if learner_level in levels else 0
     if levels.index(body.level) > maximum_level:
         raise HTTPException(422, 'minigame_level_not_allowed')
+    if body.mode and body.game not in pet_shop_config.TIMED_PRACTICE_GAMES:
+        raise HTTPException(422, 'minigame_timed_practice_unavailable')
     row = db.query(MinigameRewardRound).filter_by(user_id=user_id, client_id=body.client_id).first()
     if row:
-        if row.game != body.game or row.level != body.level:
+        context = row.pet_context or {}
+        if (row.game != body.game or row.level != body.level or context.get('mode') != body.mode
+                or context.get('use_pet_buffs', False) != body.use_pet_buffs):
             raise HTTPException(409, 'minigame_round_conflict')
     else:
         # Starting another round closes previous receipts, without granting coins.
@@ -83,9 +123,26 @@ def start_round(db, user_id, body, now=None):
             active.result = dict(status='superseded', coins=0, breakdown={})
         row = MinigameRewardRound(id=str(uuid4()), user_id=user_id, client_id=body.client_id,
                                   game=body.game, level=body.level, started_at=now)
+        row.pet_context = _new_round_context(db, user_id, row, body, now)
         db.add(row)
         db.flush()
-    return dict(id=row.id, **overview(db, user_id, now))
+    return dict(id=row.id, **_public_context(row), **overview(db, user_id, now))
+
+
+def _apply_gold_buff(db, row, total, remaining, now):
+    context = row.pet_context or {}
+    offered = min(context.get('gold_bonus', 0), pet_shop_config.MAX_MINIGAME_GOLD)
+    bonus = min(total + offered, MAXIMUM, remaining) - min(total, remaining)
+    if bonus <= 0 or total == 0:
+        return 0
+    pet = pet_service.lock_pet(db, row.user_id)
+    if pet and pet.enabled_since and aware(pet.enabled_since) > aware(row.started_at):
+        return 0
+    if pet_buffs.consume_round_buff(
+        db, pet, context.get('charm_id'), 'charm', row.id, pet_service.app_day(now), now,
+    ):
+        return bonus
+    return 0
 
 
 def finish_round(db, user_id, receipt, body, now=None):
@@ -94,13 +151,23 @@ def finish_round(db, user_id, receipt, body, now=None):
     row = db.query(MinigameRewardRound).filter_by(user_id=user_id, id=receipt).first()
     if row is None:
         raise HTTPException(404, 'minigame_round_not_found')
+    if (row.pet_context or body.client_id is not None) and body.client_id != row.client_id:
+        raise HTTPException(409, 'minigame_round_conflict')
     profile = get_or_create_profile(db, user_id, for_update=True)
     if row.finished_at is not None:
         # Reply with the current wallet, even after purchases or another reward.
-        return dict(row.result, receipt=row.id, balance=profile.points_balance, **overview(db, user_id, now))
+        return dict(row.result, receipt=row.id, balance=profile.points_balance, **_public_context(row), **overview(db, user_id, now))
     elapsed = (now-aware(row.started_at)).total_seconds()
     if body.elapsed_ms > (max(0, elapsed)+2)*1000:
         raise HTTPException(422, 'minigame_invalid_duration')
+    if (row.pet_context or {}).get('mode') == 'timed_practice':
+        # This dedicated mode has a server deadline and no assessed outcome or payout.
+        deadline = datetime.fromisoformat(row.pet_context['deadline_at'])
+        status = 'expired' if now > deadline else 'quit' if body.reason == 'quit' else 'practice'
+        row.finished_at = now
+        row.result = dict(status=status, coins=0, transaction_id=None, breakdown={})
+        db.flush()
+        return dict(row.result, receipt=row.id, balance=profile.points_balance, **_public_context(row), **overview(db, user_id, now))
     status = 'awarded'
     if elapsed > MAX_AGE_SECONDS:
         status = 'expired'
@@ -113,10 +180,12 @@ def finish_round(db, user_id, receipt, body, now=None):
     perfect = PERFECT if base and body.correct >= COUNTED_CORRECT and body.mistakes == 0 else 0
     total = base+correct+perfect
     remaining = max(0, settings.minigame_daily_coin_cap-daily_earned(db, user_id, now))
-    coins = min(total, remaining)
-    if total and not coins:
+    normal = min(total, remaining)
+    bonus = _apply_gold_buff(db, row, total, remaining, now)
+    coins = normal + bonus
+    if total and not normal:
         status = 'daily_cap'
-    elif coins < total:
+    elif normal < total:
         status = 'capped'
     transaction = None
     if coins:
@@ -125,7 +194,11 @@ def finish_round(db, user_id, receipt, body, now=None):
     row.finished_at = now
     row.coins = coins
     row.result = dict(status=status, coins=coins, transaction_id=transaction.id if transaction else None,
-                      breakdown=dict(base=base, correct=correct, perfect=perfect, capped=total-coins),
+                      breakdown=dict(base=base, correct=correct, perfect=perfect, capped=total-normal),
                       correct=body.correct, mistakes=body.mistakes, reason=body.reason)
+    if (row.pet_context or {}).get('use_pet_buffs'):
+        row.result['pet_gold_bonus'] = bonus
+    if total:
+        pet_service.record_learning(db, user_id, "minigame", row.id, pet_service.app_day(now), now)
     db.flush()
-    return dict(row.result, receipt=row.id, balance=profile.points_balance, **overview(db, user_id, now))
+    return dict(row.result, receipt=row.id, balance=profile.points_balance, **_public_context(row), **overview(db, user_id, now))

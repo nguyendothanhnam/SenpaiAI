@@ -1,0 +1,262 @@
+{
+  "title": "Study companion",
+  "intro": "Adopt a cat or dog for free and help it grow by finishing your daily challenge.",
+  "adoptHelp": "Each account can adopt one companion. Choose which one to bring home.",
+  "species": {
+    "cat": "Cat",
+    "dog": "Dog"
+  },
+  "adoptCat": "Adopt a cat",
+  "adoptDog": "Adopt a dog",
+  "level": "Level {{level}}",
+  "exp": "{{exp}} / {{max}} EXP",
+  "satiety": "Fullness {{satiety}} / {{max}}",
+  "points": "Wallet balance · {{balance}} points",
+  "foodHelp": "A meal restores up to {{amount}} fullness. One meal per day.",
+  "feed": "Feed · {{price}} points",
+  "fed": "Fed today",
+  "buffActive": "Well fed · +{{bonus}} bonus EXP at claim time",
+  "buffHelp": "Reach {{threshold}} fullness to earn {{bonus}} bonus EXP when you claim.",
+  "claim": "Claim study EXP",
+  "studyHelp": "Complete today's daily challenge while your companion is active to claim up to {{amount}} base EXP.",
+  "studyDone": "Today's study EXP is claimed.",
+  "maxLevel": "Your companion reached the highest level.",
+  "pause": "Pause companion",
+  "resume": "Resume companion",
+  "paused": "Your companion is paused. Its progress and fullness are saved. It can earn EXP again after you resume and finish a daily challenge.",
+  "loading": "Loading your companion…",
+  "saving": "Saving…",
+  "refresh": "Refresh",
+  "error": {
+    "fallback": "The companion service is unavailable. Refresh and try again.",
+    "insufficient_points": "Your wallet has too few points for a meal.",
+    "pet_already_adopted": "This account has already adopted a companion.",
+    "pet_account_changed": "The signed-in account has changed. Reopen Settings.",
+    "pet_not_adopted": "Adopt a companion first.",
+    "pet_paused": "Your companion is paused.",
+    "pet_is_full": "Your companion is already full.",
+    "pet_day_changed": "A new day has started. Refresh before trying again.",
+    "pet_study_unavailable": "There is no study EXP available to claim right now.",
+    "pet_invalid_name": "Enter a name with at least one letter or number and up to 24 allowed characters.",
+    "notEnoughGold": "You don’t have enough Gold to feed your companion."
+  },
+  "pageTitle": "Companion",
+  "open": "Open companion page",
+  "backToProfile": "Back to profile",
+  "chooseCompanion": "Choose a companion",
+  "manage": "Manage companion",
+  "manageHelp": "Check your companion’s status, care for it, or pause it.",
+  "dogPlaceholder": "Dog placeholder",
+  "speciesLabel": "Species",
+  "optionalName": "Companion name (optional)",
+  "name": "Companion name",
+  "nameHelp": "Up to 24 characters. Use letters, numbers, spaces, hyphens or apostrophes.",
+  "rename": "Rename",
+  "saveName": "Save name",
+  "cancel": "Cancel",
+  "happiness": "Happiness {{happiness}} / {{max}}",
+  "wallet": "Balance · {{gold}}",
+  "meal": "Rice porridge",
+  "mealHelp": "Restores up to {{satiety}} fullness and {{happiness}} happiness. One meal per day.",
+  "feedGold": "Feed · {{gold}}",
+  "full": "Your companion is full and happy",
+  "learnTitle": "Study EXP",
+  "learnHelp": "Your companion automatically earns EXP when you complete the daily challenge or finish an eligible minigame round.",
+  "dailyLink": "Daily challenge",
+  "gamesLink": "Minigames",
+  "careTitle": "Companion care",
+  "careHelp": "Pause whenever you need to. Progress, fullness and happiness are saved.",
+  "pausedLabel": "Paused",
+  "pausedDetail": "Your companion’s stats are saved. Resume to earn EXP and care for your companion again.",
+  "sleepingHelp": "Your companion is asleep. A meal or an eligible study activity will wake it up.",
+  "levelUp": "{{name}} reached level {{level}}!",
+  "mood": {
+    "normal": "Content",
+    "happy": "Happy",
+    "hungry": "Hungry",
+    "sleeping": "Asleep"
+  },
+  "stage": {
+    "species": {
+      "cat": "Cat",
+      "dog": "Shiba Inu"
+    },
+    "previewSpecies": "Preview species",
+    "meters": { "exp": "EXP", "satiety": "Fullness", "happiness": "Happiness" },
+    "scene": "Backdrop",
+    "scenes": {
+      "tatami": "Tatami Room",
+      "bamboo": "Bamboo Garden",
+      "sakura": "Sakura Night"
+    },
+    "pet": "Pet on the head",
+    "feed": "Feed",
+    "sleep": "Rest",
+    "wake": "Wake up",
+    "sleepSound": "Zzz",
+    "greeting": "うれしい！",
+    "greetingMeaning": "I’m so happy!",
+    "buffsUnavailable": "Couldn’t load your companion’s bonuses.",
+    "duration": {
+      "equipped": "While equipped",
+      "today": "Today",
+      "round": "Eligible round"
+    }
+  },
+  "shop": {
+    "categories": "Filter items",
+    "filters": {
+      "all": "All",
+      "food": "Food",
+      "outfit": "Outfits",
+      "buff": "Charms & bonuses"
+    },
+    "rarity": {
+      "common": "Common",
+      "rare": "Rare",
+      "epic": "Epic"
+    },
+    "inventoryCount": "Inventory · {{amount}} item types",
+    "trying": "Trying on",
+    "wearing": "Wearing",
+    "noOutfit": "No outfit equipped.",
+    "emptyCategory": "This category has no items.",
+    "useFood": "Use",
+    "wear": "Wear",
+    "arm": "Activate",
+    "armed": "Ready for an eligible round",
+    "armItem": "Activate {{name}}",
+    "armDone": "Activated for an eligible round.",
+    "disarm": "Deactivate",
+    "disarmDone": "Deactivated.",
+    "title": "Companion shop",
+    "back": "Back to companion",
+    "catalog": "Shop",
+    "inventory": "Inventory",
+    "previewTitle": "Outfit preview",
+    "preview": "Preview",
+    "previewItem": "Preview {{name}}",
+    "clearPreview": "Clear preview",
+    "buffs": "Active bonuses",
+    "noBuff": "No active bonuses.",
+    "empty": "Your inventory is empty.",
+    "disabled": "Coming soon",
+    "requiresLevel": "Requires companion level {{level}}",
+    "requiresDays": "Requires {{count}} completed study days",
+    "missing": "You need {{gold}} more.",
+    "stockFull": "Stock limit reached.",
+    "orderLimit": "Purchase limit reached for today.",
+    "buy": "Buy · {{gold}}",
+    "buyItem": "Buy {{name}} for {{gold}}",
+    "confirmTitle": "Confirm purchase",
+    "confirmText": "Buy {{name}} for {{gold}}?",
+    "confirmButton": "Confirm purchase",
+    "pending": "The result for {{name}} is unknown. Retry the same request to check it.",
+    "retry": "Retry request",
+    "purchased": "Purchase confirmed.",
+    "owned": "Owned",
+    "quantity": "In stock: {{amount}}",
+    "equipped": "Equipped",
+    "removed": "Unequipped",
+    "equip": "Equip",
+    "remove": "Unequip",
+    "equipItem": "Equip {{name}}",
+    "removeItem": "Unequip {{name}}",
+    "feed": "Feed",
+    "feedItem": "Feed {{name}}",
+    "sharedOutfits": "Buy an outfit once. Cats and dogs use the same outfits.",
+    "kinds": {
+      "food": "Food",
+      "outfit": "Outfit",
+      "buff": "Consumable bonus"
+    },
+    "slots": {
+      "hat": "Hat",
+      "shirt": "Shirt",
+      "glasses": "Glasses"
+    },
+    "effects": {
+      "satiety": "+{{amount}} fullness",
+      "happiness": "+{{amount}} happiness",
+      "next_study_exp": "+{{amount}} companion EXP next eligible study activity today",
+      "pet_exp_percent": "+{{amount}}% companion EXP",
+      "minigame_gold": "Up to +{{amount}} Gold in an eligible minigame round",
+      "minigame_seconds": "+{{amount}} seconds in timed practice"
+    },
+    "descriptions": {
+      "food": "Feed it to your companion from your inventory.",
+      "outfit": "Preview it on your companion and equip it from your inventory.",
+      "buff": "Equip it from your inventory to use it in a supported minigame."
+    },
+    "items": {
+      "rice_porridge": {
+        "name": "Rice porridge",
+        "description": "A simple meal for your companion."
+      },
+      "pumpkin_bites": {
+        "name": "Pumpkin bites",
+        "description": "A snack that can boost companion EXP from studying."
+      },
+      "ribbon_hat": {
+        "name": "Ribbon hat",
+        "description": "A hat with a ribbon for your companion."
+      },
+      "study_vest": {
+        "name": "Study vest",
+        "description": "A vest for study sessions."
+      },
+      "round_glasses": {
+        "name": "Round glasses",
+        "description": "Round frames for your companion."
+      },
+      "lucky_charm": {
+        "name": "Small lucky charm",
+        "description": "Equip it to earn extra Gold in eligible rounds, within the round and daily reward limits."
+      },
+      "time_ticket": {
+        "name": "Extra-time ticket",
+        "description": "Equip it to get extra time in Falling Words timed practice."
+      }
+    },
+    "errors": {
+      "network": "The request could not be confirmed. Check your connection and try again.",
+      "rejected": "The request was rejected. Refresh and try again.",
+      "insufficient_points": "Your wallet has too little Gold for this item.",
+      "pet_item_locked": "You haven’t met this item’s unlock requirements.",
+      "pet_already_owned": "You already own this outfit.",
+      "pet_price_changed": "The price changed. Review the new price before buying.",
+      "pet_day_changed": "A new day has started. Check the updated shop before trying again.",
+      "pet_item_disabled": "This item is unavailable.",
+      "pet_item_not_found": "This item is no longer in the shop.",
+      "pet_not_adopted": "Adopt a companion first.",
+      "pet_wrong_slot": "This item cannot be equipped in that slot.",
+      "pet_item_not_owned": "You don’t own this item.",
+      "pet_stock_full": "Your inventory is full for this item.",
+      "pet_order_limit": "You’ve reached today’s purchase limit.",
+      "pet_already_fed": "Your companion has already eaten today.",
+      "pet_request_conflict": "The request details changed. Check your inventory before trying again.",
+      "pet_paused": "Resume your companion before taking this action.",
+      "pet_is_full": "Your companion is already full and happy."
+    }
+  },
+  "minigameBuff": {
+    "goldOption": "Use the equipped charm for this round",
+    "timedOption": "Timed practice with the equipped ticket",
+    "timedHelp": "The timer runs while paused. This mode gives no Gold or progress.",
+    "timedError": "Couldn’t confirm the timed practice round. Check the connection and try again.",
+    "timedCountdown": "Time left: {{seconds}} s",
+    "noTimeBonus": "No extra seconds were available for this round.",
+    "noGoldBonus": "No charm bonus was granted for this round.",
+    "goldAward": "Charm bonus: +{{amount}} Gold",
+    "practice": "Timed practice gives no Gold or progress.",
+    "practiceExpired": "The time for this practice round has ended."
+  },
+  "notice": {
+    "adopted": "Companion adopted.",
+    "renamed": "New name saved.",
+    "fed": "Your companion has been fed today.",
+    "claimed": "Study EXP claimed.",
+    "paused": "Companion paused.",
+    "resumed": "Companion is active again."
+  }
+}

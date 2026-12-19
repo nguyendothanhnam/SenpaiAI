@@ -29,6 +29,7 @@ MODELS = [m.User, m.WeeklyLearningGoal, m.ChatFolder, m.ChatConversation,
           m.ChatHistory, m.VoiceConversation, m.ChatAnswerFeedback, m.GrammarTranslationReport, m.MinigameRewardRound,
           m.LearningSession, m.DailyTask, m.DailyTaskItem, m.StudyItemStat,
           m.UserGameProfile, m.PointTransaction, m.UserUnlockedItem,
+          m.UserPet, m.PetEvent, m.PetInventory, m.PetEquipment,
           m.GrammarPracticeAttempt, m.ListeningAttempt, m.PlacementAttempt,
           m.PlacementAttemptItem, m.ExerciseHistory, m.ExerciseDelivery,
           m.FlashcardDeck, m.FlashcardCard, m.FlashcardProgress,
@@ -38,8 +39,14 @@ MODELS = [m.User, m.WeeklyLearningGoal, m.ChatFolder, m.ChatConversation,
           m.InternshipProfile, m.InternshipSession, m.ListeningLesson, m.GrammarQuestion, m.Document, m.GrammarLessonProgress, m.GrammarGeneratedSet]
 
 # Frozen public field lists are populated below, never from row.__dict__.
-FIELDS = {'minigame_reward_rounds':['id','user_id','client_id','game','level','started_at','finished_at','coins','result'], 'grammar_translation_reports':['id','user_id','text','translation','comment','created_at'], 'grammar_generated_sets': ['id','user_id','title','jlpt_level','question_ids','question_types','report','last_session_id','created_at'], 'grammar_lesson_progress': ['user_id', 'lesson_id', 'status', 'updated_at'],
+FIELDS = {'minigame_reward_rounds':['id','user_id','client_id','game','level','started_at','finished_at','coins','result','pet_context'], 'grammar_translation_reports':['id','user_id','text','translation','comment','created_at'], 'grammar_generated_sets': ['id','user_id','title','jlpt_level','question_ids','question_types','report','last_session_id','created_at'], 'grammar_lesson_progress': ['user_id', 'lesson_id', 'status', 'updated_at'],
  'documents': ['id', 'user_id', 'title', 'content', 'document_type', 'jlpt_level', 'tags', 'source_url', 'created_at', 'updated_at'],
+ 'user_pets': ['user_id', 'species', 'name', 'enabled', 'level', 'exp', 'satiety_value', 'happiness',
+               'adopted_at', 'state_updated_at', 'last_interaction_at', 'enabled_since', 'last_fed_date', 'last_study_date',
+               'food_exp_day', 'food_exp_bonus'],
+ 'pet_inventory': ['user_id', 'item_id', 'quantity'],
+ 'pet_equipment': ['user_id', 'slot', 'item_id'],
+ 'pet_events': ['id', 'user_id', 'source', 'source_id', 'app_day', 'base_exp', 'bonus_exp', 'gold_delta', 'created_at'],
  'users': ['id',
            'email',
            'username',
@@ -399,6 +406,30 @@ def encode(value):
     return json.dumps(value, ensure_ascii=False, default=str, separators=(',', ':'))
 
 
+def legacy_pet_data(db, user_id):
+    limit = 100
+    tables = inspect(db.connection())
+    result = {"pet": None, "recent_events": [], "events_truncated": False, "inventory": [], "equipment": []}
+    if tables.has_table("user_pets"):
+        fields = FIELDS["user_pets"]
+        row = db.execute(select(*(getattr(m.UserPet, field) for field in fields)).where(m.UserPet.user_id == user_id)).first()
+        if row:
+            result["pet"] = dict(zip(fields, row))
+    if tables.has_table("pet_events"):
+        fields = FIELDS["pet_events"]
+        query = select(*(getattr(m.PetEvent, field) for field in fields)).where(m.PetEvent.user_id == user_id)
+        rows = db.execute(query.order_by(m.PetEvent.id.desc()).limit(limit + 1)).all()
+        result["recent_events"] = [dict(zip(fields, row)) for row in rows[:limit]]
+        result["events_truncated"] = len(rows) > limit
+    for key, model in (("inventory", m.PetInventory), ("equipment", m.PetEquipment)):
+        if tables.has_table(model.__tablename__):
+            fields = FIELDS[model.__tablename__]
+            statement = select(*(getattr(model, field) for field in fields)).where(model.user_id == user_id)
+            rows = db.execute(statement.order_by(*model.__table__.primary_key.columns)).all()
+            result[key] = [dict(zip(fields, row)) for row in rows]
+    return result
+
+
 def spreadsheet(value):
     text = encode(value) if isinstance(value, (dict, list)) else '' if value is None else str(value)
     # Formula neutralization also covers leading whitespace, CR, TAB and LF.
@@ -471,7 +502,8 @@ def build_archive(db, user, kind):
             for model in MODELS:
                 name = model.__tablename__
                 guide.append(f'{name}.csv — {TABLE_LABELS[name]}; {counts[name]} bản ghi.')
-                guide.extend(f'  {field}: {COLUMN_LABELS.get(field, field.replace("_", " "))}' for field in FIELDS[name])
+                column_labels = COLUMN_LABELS | _LABELS["table_columns"].get(name, {})
+                guide.extend(f'  {field}: {column_labels.get(field, field.replace("_", " "))}' for field in FIELDS[name])
             (root / 'HUONG_DAN.txt').write_text('\n'.join(guide), encoding='utf-8-sig')
             path = root / 'archive.zip'
             with zipfile.ZipFile(path, 'w', compression=zipfile.ZIP_DEFLATED) as archive:
@@ -517,6 +549,11 @@ def report_html(db, user, language):
     for model in [m.LearningSession, m.GrammarPracticeAttempt, m.ListeningAttempt, m.FlashcardSession, m.KanjiWritingAttempt]:
         count = db.query(func.count()).select_from(model).filter(scoped(model, user.id)).scalar()
         sections.append(f'<li>{safe(labels[model.__tablename__])}: {count}</li>')
+    database = inspect(db.connection())
+    for model in (m.UserPet, m.PetEvent, m.PetInventory, m.PetEquipment):
+        if database.has_table(model.__tablename__):
+            count = db.query(func.count()).select_from(model).filter(scoped(model, user.id)).scalar()
+            sections.append(f'<li>{safe(labels[model.__tablename__])}: {count}</li>')
     sections.append(f'</ul><h2>{safe(labels["mistakes"])}</h2><ul>')
     mistakes = db.query(m.StudyItemStat).filter(m.StudyItemStat.user_id == user.id, m.StudyItemStat.wrong_count > 0).order_by(m.StudyItemStat.wrong_count.desc(), m.StudyItemStat.id).limit(5).all()
     sections.extend(f'<li>{safe(r.item_type)} / {safe(r.item_id)}: {r.wrong_count}/{r.attempts}</li>' for r in mistakes)

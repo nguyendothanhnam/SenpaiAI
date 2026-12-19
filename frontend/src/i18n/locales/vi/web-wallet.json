@@ -1,0 +1,99 @@
+{
+  "common": {
+    "currency": {
+      "unit": "Vàng",
+      "amount": "{{amount, number}} Vàng",
+      "balance": "Số dư Vàng",
+      "received": "+{{amount, number}} Vàng",
+      "internshipReward": "+{{exp, number}} EXP và {{gold}}"
+    },
+    "daily": {
+      "basePoints": "Vàng cơ bản",
+      "correctPoints": "Vàng từ câu trả lời đúng",
+      "pointsUnit": "Vàng",
+      "finalizing": "Đang xác nhận Vàng thưởng…",
+      "pointsAwarded_one": "+{{count, number}} Vàng",
+      "pointsAwarded_other": "+{{count, number}} Vàng"
+    },
+    "themeShop": {
+      "subtitle": "Dùng Vàng để mở khóa giao diện và khung cảnh yêu thích.",
+      "confirmPurchase": "Mua {{noun}} “{{name}}” với {{price, number}} Vàng?",
+      "points_one": "{{count, number}} Vàng",
+      "points_other": "{{count, number}} Vàng",
+      "missingPoints_one": "Thiếu {{count, number}} Vàng",
+      "missingPoints_other": "Thiếu {{count, number}} Vàng",
+      "price_one": "Mua · {{count, number}} Vàng",
+      "price_other": "Mua · {{count, number}} Vàng"
+    },
+    "arcade": {
+      "heroReward": "Nhận Vàng sau ván chơi",
+      "reward": "Nhận Vàng sau ván chơi",
+      "rewardNotice": "Máy chủ xác nhận và cộng Vàng khi ván minigame kết thúc hợp lệ. Quiz và thẻ nhớ trên trang này là lối tắt ôn tập."
+    },
+    "minigames": {
+      "localNotice": "Kỷ lục trò chơi lưu trên thiết bị theo tài khoản. Vàng thưởng lưu trong ví trên máy chủ."
+    },
+    "learning": {
+      "dataNote": "Chỉ tổng hợp dữ liệu của bạn trong tối đa 365 ngày. Vàng và chuỗi ngày không được quy đổi thành năng lực."
+    },
+    "arcadeLearning": {
+      "separateXp": "XP, huy hiệu và vật trang trí lưu trên thiết bị. Máy chủ xác nhận riêng Vàng thưởng trong ví tài khoản."
+    },
+    "minigames2": {
+      "ninjaScoring": "Chém đúng nhận 50–150 điểm và tiến gần mục tiêu. Chém nhầm hoặc bỏ lỡ từ đúng làm mất 1 mạng. Điểm của ván dùng cho kỷ lục, còn Vàng được máy chủ xác nhận riêng."
+    },
+    "minigameCoins": {
+      "title": "Vàng thưởng minigame",
+      "cardReward": "Nhận Vàng sau ván chơi",
+      "rules": "Kết nối khi bắt đầu ván để đăng ký thưởng. Kết thúc ván và có ít nhất một lượt đúng để nhận Vàng. Máy chủ tính mức thưởng theo lượt đúng, thưởng ván không sai và giới hạn trong ngày.",
+      "received": "+{{count, number}} Vàng",
+      "balance": "Ví của bạn · {{count, number}} Vàng",
+      "today": "Đã nhận hôm nay · {{earned, number}} / {{cap, number}} Vàng",
+      "limit": "Tối đa {{count, number}} Vàng/ván · Hôm nay còn nhận được {{remaining, number}} Vàng. Đặt lại lúc 00:00 ({{timezone}}).",
+      "dailyProgress": "Tiến độ nhận Vàng minigame hôm nay",
+      "wallet": "Dùng Vàng trong cửa hàng",
+      "unavailable": "Chưa tải được giới hạn thưởng. Bạn vẫn có thể chơi. Máy chủ xác nhận Vàng khi có kết nối.",
+      "pending": "Chưa xác nhận được Vàng. Kết quả đang chờ gửi lại. Hãy giữ dữ liệu ứng dụng, kết nối lại và thử nhận thưởng. Bạn vẫn có thể chơi ôn tập trong lúc chờ.",
+      "offline": "Ván ôn tập này chưa đăng ký thưởng với máy chủ. Điểm trò chơi vẫn được lưu.",
+      "status": {
+        "awarded": "Vàng đã được cộng vào cùng ví với nhiệm vụ hằng ngày.",
+        "capped": "Đã cộng phần Vàng còn lại trong giới hạn hôm nay.",
+        "daily_cap": "Bạn đã nhận đủ Vàng minigame hôm nay. Hãy quay lại ngày mai.",
+        "quit": "Ván đã thoát giữa chừng nên không có Vàng thưởng.",
+        "insufficient": "Ván này chưa có lượt đúng để nhận Vàng."
+      }
+    }
+  },
+  "nav": {
+    "rewardPoints": "Vàng",
+    "pointsUnit": "Vàng"
+  },
+  "profile": {
+    "rewards": "Vàng và chuỗi ngày học",
+    "pointsBalance": "Số dư Vàng",
+    "pointsExplanation": "Dùng Vàng trong ví để mua giao diện, hình nền và cho linh thú ăn.",
+    "calendarDayWithPoints": "{{date}} · {{points, number}} Vàng",
+    "personalExport": {
+      "tables": {
+        "user_game_profiles": "Ví Vàng và chuỗi ngày",
+        "point_transactions": "Sổ giao dịch Vàng"
+      }
+    }
+  },
+  "settings": {
+    "locked": "Đang khóa · {{points, number}} Vàng",
+    "lockedMessage": "Mục này đang khóa. Mở cửa hàng để xem giá và mua bằng Vàng."
+  },
+  "pets": {
+    "error": {
+      "insufficient_points": "Bạn chưa có đủ Vàng để cho linh thú ăn.",
+      "pet_account_changed": "Tài khoản đã thay đổi. Hãy mở lại trang linh thú.",
+      "pet_is_full": "Linh thú đã no và vui."
+    }
+  },
+  "errors": {
+    "details": {
+      "insufficient_points": "Bạn chưa có đủ Vàng."
+    }
+  }
+}

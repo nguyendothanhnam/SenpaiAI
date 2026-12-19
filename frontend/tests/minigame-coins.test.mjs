@@ -22,6 +22,18 @@ try {
       assert.ok(html.includes(i18n.t('minigameCoins.balance', { count: 55 })))
       assert.ok(!html.includes('minigameCoins.'))
     }
+    const normal = { status: 'awarded', coins: 12, balance: 55, breakdown: { base: 5, correct: 5 }, policy: { daily_cap: 100 }, earned_today: 20 }
+    for (const bonus of [0, 2]) {
+      const result = { ...normal, pet_gold_bonus_max: 3, pet_gold_bonus: bonus }
+      const html = renderToStaticMarkup(React.createElement(CoinReward, { state: 'claimed', result, retry: () => undefined }))
+      const key = bonus ? 'goldAward' : 'noGoldBonus'
+      assert.ok(html.includes(i18n.t(`pets:minigameBuff.${key}`, { amount: bonus })))
+      assert.ok(!html.includes(i18n.t('pets:minigameBuff.goldAward', { amount: result.pet_gold_bonus_max })))
+    }
+    const result = { ...normal, status: 'practice', coins: 0, mode: 'timed_practice' }
+    const practice = renderToStaticMarkup(React.createElement(CoinReward, { state: 'claimed', result, retry: () => undefined }))
+    assert.ok(practice.includes(i18n.t('pets:minigameBuff.practice')))
+    assert.ok(!practice.includes(i18n.t('minigameCoins.balance', { count: 55 })))
   }
-  console.log('Coin result UI: vi/en, all 7 server outcomes, pending/offline states and no optimistic minting passed.')
+  console.log('Coin result UI: vi/en, seven legacy outcomes, pending/offline, confirmed charm bonus and timed practice passed.')
 } finally { await server.close() }

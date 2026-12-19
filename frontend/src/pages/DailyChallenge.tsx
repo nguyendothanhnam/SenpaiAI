@@ -6,6 +6,7 @@ import { ArrowLeft, ArrowRight, CalendarDays, HelpCircle, Flame, Loader2, Rotate
 import { dailyAPI, DailyAnswerResult, DailyCompletionResult, DailyHistoryEntry, DailyTask, rewardsAPI } from '../services/api'
 import { rewardsMeKey, useRewardsMe } from '../services/rewards'
 import { useAuth } from '../services/auth'
+import { petKey } from '../features/pets/usePet'
 import DailyQuestion from '../components/daily/DailyQuestion'
 import { getErrorMessage } from '../utils/getErrorMessage'
 import { useTranslation } from 'react-i18next'
@@ -101,6 +102,7 @@ export default function DailyChallenge() {
   })
   const completeMutation = useMutation(() => dailyAPI.complete().then((response) => response.data), {
     onSuccess: async (result: DailyCompletionResult) => {
+      void queryClient.invalidateQueries(petKey(uid))
       setScreen('complete')
       await Promise.all([
         queryClient.invalidateQueries(todayKey(uid)),

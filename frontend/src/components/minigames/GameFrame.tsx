@@ -21,14 +21,33 @@ import MissingStrokeGame from './MissingStrokeGame'
 import './minigames.css'
 import { useRoundCoins } from '../../features/minigames/useRoundCoins'
 import CoinReward from './CoinReward'
+import type { CoinTicket } from '../../../../shared-games/reward-client'
+import { usePet } from '../../features/pets/usePet'
+import { usePetShop } from '../../features/pets/shop'
 
 const gameComponents = { falling: FallingGame, shiritori: ShiritoriGame, cipher: CipherGame, memory: MemoryGame, battle: BattleGame, workshop: WorkshopGame, wordsearch: WordSearchGame, ninja: NinjaGame, missing: MissingStrokeGame }
 const recipePool = LEVELS.flatMap(compoundsFor)
 const variant = (round: Round) => ['falling', 'ninja'].includes(round.session.game) ? round.mode : ['cipher', 'memory', 'wordsearch'].includes(round.session.game) ? round.alphabet : ''
 const roundKey = (round: Round) => statsKey(round.session.game, round.session.level, round.session.difficulty, variant(round))
+const expirePractice = (run: LearningRun): LearningRun => run.round.session.status === 'finished' ? run
+  : { ...run, round: { ...run.round, session: finish(run.round.session, 'exhausted') } }
+
 export default function GameFrame({ game, account, preferredLevel, onLearningSynced }: { game: Game; account: number; preferredLevel?: Level; onLearningSynced?: (count:number)=>void }) {
   const { t } = useTranslation('common')
+  const { t: petText } = useTranslation('pets')
   const coins = useRoundCoins(account)
+  const companion = usePet(account)
+  const { data: shop } = usePetShop(account, Boolean(companion.data?.pet?.enabled))
+  const [useCharm, setUseCharm] = useState(false)
+  const [useTicket, setUseTicket] = useState(false)
+  const [receipt, setReceipt] = useState<CoinTicket>()
+  const [timedError, setTimedError] = useState(false)
+  const [secondsLeft, setSecondsLeft] = useState(0)
+  const timedAttempt = useRef<LearningRun>()
+  const practiceEnds = useRef<number>()
+  const timed = receipt?.mode === 'timed_practice'
+  const isTimed = useRef(timed)
+  isTimed.current = timed
   const completeCoins = coins.complete
   const startEpoch = useRef(0), preparing = useRef(false)
   useEffect(() => () => { startEpoch.current++ }, [])
@@ -40,6 +59,9 @@ export default function GameFrame({ game, account, preferredLevel, onLearningSyn
   const round=run?.round||null, runtime=useRef(run);runtime.current=run
   const [arcade,setArcade]=useState(()=>loadArcade(account)),[syncError,setSyncError]=useState(false)
   const [playMode,setPlayMode]=useState<'free'|'campaign'|'daily'>(()=>searchParams.has('challenge')?'daily':'campaign'),[stageId,setStageId]=useState('')
+  const timerAvailable = playMode === 'free' && game === 'falling' && !!shop?.buffs.duration_bonus_seconds && !!companion.data?.pet?.enabled
+  const charmAvailable = !!shop?.buffs.minigame_gold && !!companion.data?.pet?.enabled
+  const wantsTimed = timerAvailable && useTicket
   const stages=campaign(game,level),selectedStage=stages.find(s=>s.id===stageId)||stages[0]
   const today=appGameDay(Date.now()),daily=dailyChallenge(today,preferredLevel||level)
   const mission=playMode==='campaign'?selectedStage:playMode==='daily'&&daily?.game===game?daily:undefined
@@ -54,11 +76,18 @@ export default function GameFrame({ game, account, preferredLevel, onLearningSyn
   const exitText = useRef(t('minigames.confirmExit'))
   exitText.current = t('minigames.confirmExit')
   current.current = round
-  const dispatch = useCallback((action: Action) => {if(action.type==='resume')setLookupActive(false);setRun(previous => previous ? advanceLearningRun(previous, action) : previous)}, [])
+  const dispatch = useCallback((action: Action) => {
+    if (action.type === 'resume') setLookupActive(false)
+    setRun(previous => {
+      if (!previous) return previous
+      if (practiceEnds.current !== undefined && performance.now() >= practiceEnds.current) return expirePractice(previous)
+      return advanceLearningRun(previous, action)
+    })
+  }, [])
   const synchronize=useCallback(()=>{void syncArcade(account).then(count=>{setSyncError(false);setArcade(loadArcade(account));if(count)onLearningSynced?.(count)}).catch(()=>{setSyncError(true);setArcade(loadArcade(account))})},[account,onLearningSynced])
   useEffect(()=>{if(!loadArcade(account).store.progress.tutorials.includes(game))setGuide(true);synchronize();window.addEventListener('online',synchronize);return()=>window.removeEventListener('online',synchronize)},[account,game,synchronize])
   const events=run?.events
-  useEffect(()=>{if(events?.length){const ok=queueLearning(account,events);setStorageError(!ok);if(ok)synchronize()}},[account,events,synchronize])
+  useEffect(()=>{if(!timed&&events?.length){const ok=queueLearning(account,events);setStorageError(!ok);if(ok)synchronize()}},[account,events,synchronize,timed])
   const persistRecipes = useCallback((added: string[]) => {
     const ok = saveRecipes(account, added)
     setRecipeError(!ok)
@@ -75,8 +104,21 @@ export default function GameFrame({ game, account, preferredLevel, onLearningSyn
     setStorageError(!ok)
     if (ok) { const stats = loadStats(account).store.entries[roundKey(snapshot)] || EMPTY_STATS; saved.current = snapshot.session.id; setHighScore(stats.highScore); setPlayed(stats.played) }
   }, [account])
-  useEffect(() => { if (round?.session.status === 'finished') persist(round) }, [round, persist])
+  useEffect(() => { if (!timed && round?.session.status === 'finished') persist(round) }, [round, persist, timed])
   useEffect(() => { if (round?.session.status === 'finished') void completeCoins(round.session) }, [round, completeCoins])
+  useEffect(() => {
+    const deadline = practiceEnds.current
+    if (!timed || deadline === undefined || status === 'finished') return
+    const check = () => {
+      const remaining = Math.max(0, Math.ceil((deadline - performance.now()) / 1000))
+      setSecondsLeft(remaining)
+      if (remaining === 0) setRun(previous => previous ? expirePractice(previous) : previous)
+    }
+    check()
+    const timer = window.setInterval(check, 200)
+    document.addEventListener('visibilitychange', check)
+    return () => { window.clearInterval(timer); document.removeEventListener('visibilitychange', check) }
+  }, [status, timed])
   useEffect(() => {
     if (status !== 'playing') return
     let previous = performance.now()
@@ -108,6 +150,7 @@ export default function GameFrame({ game, account, preferredLevel, onLearningSyn
     const active = () => current.current && current.current.session.status !== 'finished'
     const beforeUnload = (event: BeforeUnloadEvent) => { if (active()) { event.preventDefault(); event.returnValue = '' } }
     const saveExit = () => {
+      if (isTimed.current) return
       const snapshot = current.current
       if (snapshot?.workshop?.discovered.length) saveRecipes(account, snapshot.workshop.discovered)
       if (snapshot && saved.current !== snapshot.session.id) {
@@ -137,17 +180,41 @@ export default function GameFrame({ game, account, preferredLevel, onLearningSyn
   const allowed = useMemo(()=>allowedLevels(preferredLevel),[preferredLevel])
   const start = async () => {
     if (preparing.current || coins.busy) return
-    if (!allowed.includes(mission?.level||level)) return
-    if (!availability(game, mission?.level||level, playDifficulty, playAnswerMode, playAlphabet).enabled || arcade.error&&playMode!=='free' || playMode==='campaign'&&(!mission||!unlocked(arcade.store.progress,mission)) || playMode==='daily'&&!mission) return
+    if (!timedAttempt.current) {
+      if (!allowed.includes(mission?.level||level)) return
+      if (!availability(game, mission?.level||level, playDifficulty, playAnswerMode, playAlphabet).enabled || arcade.error&&playMode!=='free' || playMode==='campaign'&&(!mission||!unlocked(arcade.store.progress,mission)) || playMode==='daily'&&!mission) return
+    }
     preparing.current = true
     const epoch = startEpoch.current
     setGenerationError(false)
+    setTimedError(false)
     try {
       const seed = mission?.kind==='daily' ? parseInt(today.replace(/-/g,''),10) : Date.now() >>> 0
-      const nextRun=createLearningRun(game,mission?.level||level,playDifficulty,seed,playAnswerMode,playAlphabet,`${account}:${Date.now()}:${Math.random()}`,today,mission)
+      const timedStart = Boolean(timedAttempt.current || wantsTimed)
+      const nextRun = timedAttempt.current || createLearningRun(game,mission?.level||level,playDifficulty,seed,playAnswerMode,playAlphabet,`${account}:${Date.now()}:${Math.random()}`,today,mission)
       const next=nextRun.round
-      await coins.begin(next.session)
+      if (timedStart) timedAttempt.current = nextRun
+      const serverNow = Date.parse(companion.data?.server_now || '')
+      const clockOffset = Number.isFinite(serverNow) ? serverNow - companion.dataUpdatedAt : 0
+      const ticket = await coins.begin(next.session, timedStart ? { use_pet_buffs: true, mode: 'timed_practice' }
+        : charmAvailable && useCharm ? { use_pet_buffs: true } : undefined)
       if (startEpoch.current !== epoch) return
+      const deadline = Date.parse(ticket?.deadline_at || '')
+      if (timedStart && (ticket?.mode !== 'timed_practice' || !Number.isFinite(deadline))) {
+        setTimedError(true)
+        return
+      }
+      timedAttempt.current = undefined
+      setReceipt(ticket)
+      if (timedStart) {
+        const remaining = Math.max(0, deadline - (Date.now() + clockOffset))
+        practiceEnds.current = performance.now() + remaining
+        setUseTicket(false)
+        setSecondsLeft(Math.ceil(remaining / 1000))
+        setStorageError(false); setRun(nextRun)
+        return
+      }
+      practiceEnds.current = undefined
       const stored = loadStats(account)
       const stats = stored.store.entries[roundKey(next)] || EMPTY_STATS
       saved.current = ''; setStorageError(stored.error); setHighScore(stats.highScore); setPlayed(stats.played); setRun(nextRun)
@@ -177,19 +244,32 @@ export default function GameFrame({ game, account, preferredLevel, onLearningSyn
         <div className="mg-alert"><p>{t('minigames.dataReport', { count: ready.count, minimum: ready.minimum })}</p><p>{t('minigames.suggestLevels', { levels: supported.join(', ') || t('minigames.noLevels') })}</p><p>{t('kanjiSearch.gameLevels')}</p>{!ready.enabled && <p role="alert">{t('minigames.insufficientData')} {t('kanjiSearch.addData')}</p>}</div>
         {game === 'falling' && mode === 'meaning' && <p className="mg-muted">{t('minigames.meaningNotice')}</p>}
         <p className="mg-muted">{t('minigameCoins.rules')}</p>{coins.state === 'pending' && <CoinReward state={coins.state} retry={() => void coins.retry()} />}
-        <button type="button" className="mg-btn mg-btn-primary" onClick={start} disabled={coins.busy||!ready.enabled||arcade.error&&playMode!=='free'||playMode==='daily'&&!mission}><Play size={18} aria-hidden="true" />{t(coins.busy?'minigameCoins.starting':'minigames.start')}</button>
+        {(timerAvailable || charmAvailable) && <fieldset className="my-3 space-y-2" disabled={coins.busy || timedError}>
+          <legend className="font-semibold">{petText('shop.buffs')}</legend>
+          {timerAvailable && <>
+            <label className="flex min-h-[44px] items-center gap-2"><input type="checkbox" checked={useTicket} onChange={event => setUseTicket(event.target.checked)} />{petText('minigameBuff.timedOption')} · {petText('shop.effects.minigame_seconds', { amount: shop?.buffs.duration_bonus_seconds })}</label>
+            <p className="mg-muted">{petText('minigameBuff.timedHelp')}</p>
+          </>}
+          {charmAvailable && !wantsTimed && <label className="flex min-h-[44px] items-center gap-2"><input type="checkbox" checked={useCharm} onChange={event => setUseCharm(event.target.checked)} />{petText('minigameBuff.goldOption')} · {petText('shop.effects.minigame_gold', { amount: shop?.buffs.minigame_gold })}</label>}
+        </fieldset>}
+        <button type="button" className="mg-btn mg-btn-primary" onClick={start} disabled={timedError||coins.busy||!ready.enabled||arcade.error&&playMode!=='free'||playMode==='daily'&&!mission}><Play size={18} aria-hidden="true" />{t(coins.busy?'minigameCoins.starting':'minigames.start')}</button>
       </> : <>
-        <div className="mg-hud"><div className="mg-hud-numbers"><span>{t('minigames.score')}<strong>{session!.score}</strong></span><span>{t('minigames.lives')}<strong><Heart size={17} style={{ display: 'inline' }} aria-hidden="true" /> {session!.lives}</strong></span><span>{t('minigames.best')}<strong>{Math.max(highScore, session!.score)}</strong></span></div><span className="mg-pill">{session!.level} · {t(`minigames.difficulties.${session!.difficulty}`)}</span><span className={`arcade-avatar arcade-avatar-${arcade.store.progress.cosmetic}`} aria-label={t(`arcadeLearning.cosmetics.${arcade.store.progress.cosmetic}`)}>✧</span></div>
+        <div className="mg-hud"><div className="mg-hud-numbers"><span>{t('minigames.score')}<strong>{session!.score}</strong></span><span>{t('minigames.lives')}<strong><Heart size={17} style={{ display: 'inline' }} aria-hidden="true" /> {session!.lives}</strong></span>{!timed && <span>{t('minigames.best')}<strong>{Math.max(highScore, session!.score)}</strong></span>}</div><span className="mg-pill">{session!.level} · {t(`minigames.difficulties.${session!.difficulty}`)}</span><span className={`arcade-avatar arcade-avatar-${arcade.store.progress.cosmetic}`} aria-label={t(`arcadeLearning.cosmetics.${arcade.store.progress.cosmetic}`)}>✧</span></div>
         <div className="my-3"><p role="status">{t('arcadeLearning.questionProgress',{done:Math.min(session!.correct,run!.goal),total:run!.goal,remaining:Math.max(0,run!.goal-session!.correct)})}</p><progress className="mt-2 h-3 w-full accent-[color:var(--primary)]" value={Math.min(session!.correct,run!.goal)} max={run!.goal} aria-label={t('arcadeLearning.progressLabel')} />{run!.mission?.boss&&game==='battle'&&<p>{t('arcadeLearning.defeatBoss')}</p>}</div><p className="mg-muted">{t('arcadeLearning.adaptive',{difficulty:t(`minigames.difficulties.${run!.adaptive.difficulty}`)})}{run!.mission&&` · ${t('arcadeLearning.remaining',{seconds:Math.max(0,Math.ceil((run!.mission.limitMs-session!.elapsedMs)/1000))})}`}</p>{session!.chain>=3&&<p key={session!.chain} className="arcade-combo font-bold text-[color:var(--primary)]" role="status">{t('arcadeLearning.combo',{count:session!.chain})}</p>}
         {session!.status === 'finished' ? <section aria-live="polite">
-          <CoinReward state={coins.state} result={coins.result} retry={() => void coins.retry()} />
+          <CoinReward state={coins.state} result={coins.result} timed={timed} retry={() => void coins.retry()} />
           <Trophy size={36} color="var(--primary)" aria-hidden="true" /><h2 style={{ fontSize: 24, fontWeight: 800, marginTop: 12 }}>{t('minigames.finished')}</h2><p className="mg-muted">{t(run!.mission&&session!.reason==='exhausted'&&session!.elapsedMs>=run!.mission.limitMs?'arcadeLearning.timeExpired':`minigames.endReasons.${session!.reason}`)}</p>
-          <div className="mg-summary"><div>{t('minigames.score')}<strong>{session!.score}</strong></div><div>{t('minigames.best')}<strong>{highScore}</strong></div><div>{t('minigames.longestChain')}<strong>{session!.longestChain}</strong></div><div>{t('minigames.correct')}<strong>{session!.correct}</strong></div></div>
-          <p className="mg-muted">{t('minigames.played', { count: played })}</p>
+          <div className="mg-summary"><div>{t('minigames.score')}<strong>{session!.score}</strong></div>{!timed && <div>{t('minigames.best')}<strong>{highScore}</strong></div>}<div>{t('minigames.longestChain')}<strong>{session!.longestChain}</strong></div><div>{t('minigames.correct')}<strong>{session!.correct}</strong></div></div>
+          {!timed && <p className="mg-muted">{t('minigames.played', { count: played })}</p>}
           {run!.mission&&<p className="text-2xl font-bold text-[color:var(--primary)]">{t('arcadeLearning.stars',{count:missionStars(session!,run!.mission)})}</p>}
-          <div className="mg-actions"><button type="button" className="mg-btn mg-btn-primary" disabled={coins.busy} onClick={start}><RotateCcw size={18} aria-hidden="true" />{t('minigames.replay')}</button><button type="button" className="mg-btn" disabled={coins.busy} onClick={() => setRun(null)}>{t('minigames.changeLevel')}</button><Link className="mg-btn" to="/games?review=1">{t('arcadeLearning.review')}</Link></div>
+          <div className="mg-actions">{!timed && <button type="button" className="mg-btn mg-btn-primary" disabled={coins.busy} onClick={start}><RotateCcw size={18} aria-hidden="true" />{t('minigames.replay')}</button>}<button type="button" className="mg-btn" disabled={coins.busy} onClick={() => { setRun(null); setReceipt(undefined) }}>{t('minigames.changeLevel')}</button><Link className="mg-btn" to="/games?review=1">{t('arcadeLearning.review')}</Link></div>
         </section> : <>
           {coins.state === 'offline' && <p role="status" className="mg-alert">{t('minigameCoins.offline')}</p>}
+          {timed && <div className="mg-alert">
+            <p>{petText(receipt?.duration_bonus_seconds ? 'shop.effects.minigame_seconds' : 'minigameBuff.noTimeBonus', { amount: receipt?.duration_bonus_seconds })}</p>
+            <p role="timer">{petText('minigameBuff.timedCountdown', { seconds: secondsLeft })}</p>
+          </div>}
+          {!!receipt?.pet_gold_bonus_max && <p className="mg-muted">{petText('shop.effects.minigame_gold', { amount: receipt.pet_gold_bonus_max })}</p>}
           <div className="mg-actions" style={{ marginBottom: 16 }}><button type="button" className="mg-btn" onClick={() => dispatch({ type: session!.status === 'paused' ? 'resume' : 'pause' })}><Pause size={18} aria-hidden="true" />{t(session!.status === 'paused' ? 'minigames.resume' : 'minigames.pause')}</button><button type="button" className="mg-btn" onClick={() => { dispatch({ type: 'pause' }); void confirmDialog(t('minigames.confirmExit'), { title: t('minigames.quit'), confirmLabel: t('minigames.quit'), cancelLabel: t('dialogs.stay'), tone: 'warning' }).then(confirmed => { if (confirmed) dispatch({ type: 'quit' }) }) }}>{t('minigames.quit')}</button></div>
           {session!.status === 'paused' && <div className="mg-paused" role="status"><h2>{t('minigames.paused')}</h2><p className="mg-muted">{t('minigames.pausedHelp')}</p><button type="button" className="mg-btn mg-btn-primary" onClick={() => dispatch({ type: 'resume' })}>{t('minigames.resume')}</button></div>}
           <div className="mg-stage" hidden={session!.status === 'paused'&&!lookupActive}><GameComponent key={session!.id} round={round} onAction={dispatch} /></div>
@@ -197,7 +277,11 @@ export default function GameFrame({ game, account, preferredLevel, onLearningSyn
         </>}
       </>}
       {generationError && <div className="mg-alert" role="alert">{t('minigames2.generationError')}</div>}
-      {(storageError || recipeError) && <div className="mg-alert" role="alert">{t('minigames.storageError')}{round?.session.status === 'finished' && <button type="button" className="mg-btn" onClick={() => { persist(round); if (round.workshop) persistRecipes(round.workshop.discovered) }}>{t('minigames.retrySave')}</button>}</div>}
+      {timedError && <div className="mg-alert" role="alert">{petText('minigameBuff.timedError')}
+        <button type="button" className="mg-btn" onClick={start}>{petText('shop.retry')}</button>
+        <button type="button" className="mg-btn" onClick={() => { timedAttempt.current = undefined; setUseTicket(false); setTimedError(false) }}>{t('dialogs.cancel')}</button>
+      </div>}
+      {(storageError || recipeError) && <div className="mg-alert" role="alert">{t('minigames.storageError')}{!timed && round?.session.status === 'finished' && <button type="button" className="mg-btn" onClick={() => { persist(round); if (round.workshop) persistRecipes(round.workshop.discovered) }}>{t('minigames.retrySave')}</button>}</div>}
     </div>
     {(game === 'battle' || game === 'workshop' || (game === 'ninja' && mode === 'meaning')) && <p className="mg-muted" style={{ marginTop: 16 }}>{t('minigames2.meaningData')}</p>}
     {game === 'workshop' && <RecipeCollection ids={recipes} />}

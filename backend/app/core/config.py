@@ -9,6 +9,8 @@ class Settings(BaseSettings):
     database_url: str = "postgresql://senpai:123456@localhost:5432/senpai_db"
     seed_bundled_grammar: bool = True
     minigame_daily_coin_cap: int = Field(default=100, ge=0, le=10000)
+    pet_gold_charm_enabled: bool = False
+    pet_time_ticket_enabled: bool = False
     
     # Security
     secret_key: str = "your-secret-key-change-in-production"

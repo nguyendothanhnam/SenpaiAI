@@ -15,8 +15,11 @@ from sqlalchemy.pool import StaticPool
 from app.api.minigame_rewards import router, StartRound, FinishRound
 from app.core.auth import get_current_active_user
 from app.core.database import Base, get_db
-from app.models.database import User, UserGameProfile, PointTransaction, MinigameRewardRound
+from app.models.database import (
+    DailyTask, MinigameRewardRound, PetEquipment, PetEvent, PetInventory, PointTransaction, User, UserGameProfile, UserPet,
+)
 from app.services import minigame_rewards as rewards
+from app.services import pet_service
 from app.services.rewards_service import award_points
 
 NOW = datetime(2026, 12, 5, 5, tzinfo=timezone.utc)
@@ -28,7 +31,10 @@ def db(monkeypatch):
     @event.listens_for(engine, 'connect')
     def foreign_keys(connection, _):
         connection.execute('PRAGMA foreign_keys=ON')
-    Base.metadata.create_all(engine, tables=[User.__table__, UserGameProfile.__table__, PointTransaction.__table__, MinigameRewardRound.__table__])
+    Base.metadata.create_all(engine, tables=[
+        User.__table__, UserGameProfile.__table__, PointTransaction.__table__, MinigameRewardRound.__table__,
+        UserPet.__table__, PetEvent.__table__, DailyTask.__table__, PetInventory.__table__, PetEquipment.__table__,
+    ])
     session = sessionmaker(bind=engine, expire_on_commit=False)()
     session.add_all([User(id=i, email=f'coins{i}@example.test', username=f'coins{i}', hashed_password='test', current_jlpt_level='N3') for i in [1, 2]])
     session.commit()
@@ -54,6 +60,7 @@ def test_all_games_share_daily_wallet_and_ledger(db, game):
     assert result['coins'] == 20 and result['balance'] == 40
     assert result['breakdown'] == dict(base=5, correct=10, perfect=5, capped=0)
     assert db.query(PointTransaction).filter_by(user_id=1).count() == 2
+    assert db.get(User, 1).updated_at is None
     profile = db.query(UserGameProfile).filter_by(user_id=1).one()
     assert profile.current_streak == 0, 'Minigames must not complete daily tasks or advance their streak.'
 
@@ -129,6 +136,25 @@ def test_expiration_and_single_active_round(db):
     start(db, 'three')
     assert finish(db, second)['status'] == 'superseded'
     assert db.query(MinigameRewardRound).filter_by(finished_at=None).count() == 1
+
+
+def test_pet_exp_uses_valid_receipts_even_when_gold_is_capped(db, monkeypatch):
+    monkeypatch.setattr(rewards.settings, 'minigame_daily_coin_cap', 0)
+    monkeypatch.setattr(pet_service, '_clock', lambda: (NOW, pet_service.app_day(NOW)))
+    pet_service.adopt(db, 1, 'cat')
+    pet_service.adopt(db, 2, 'dog')
+    assert finish(db, start(db, 'quit'), reason='quit')['status'] == 'quit'
+    assert finish(db, start(db, 'empty'), correct=0)['status'] == 'insufficient'
+    for serial in ('a', 'b', 'c'):
+        ticket = start(db, serial)
+        result = finish(db, ticket)
+        assert finish(db, ticket) == result
+        assert (result['status'], result['coins']) == ('daily_cap', 0)
+    assert finish(db, start(db, 'other', user=2), user=2)['coins'] == 0
+    assert db.get(UserPet, 1).exp == 6
+    assert db.get(UserPet, 2).exp == 3
+    assert db.query(PetEvent).filter_by(user_id=1, source='minigame').count() == 2
+    assert db.query(PointTransaction).count() == 0
 
 
 @pytest.mark.parametrize('data', [dict(correct=-1), dict(correct=501), dict(mistakes=-1), dict(correct=True), dict(elapsed_ms=7200001), dict(coins=10000), dict(reason='playing')])

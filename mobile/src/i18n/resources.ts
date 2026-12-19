@@ -24,8 +24,10 @@ import mobileVi from './locales/vi.json'
 import mobileEn from './locales/en.json'
 import placementVi from '../../../frontend/src/i18n/locales/vi/placement.json'
 import placementEn from '../../../frontend/src/i18n/locales/en/placement.json'
+import petsVi from '../../../frontend/src/i18n/locales/vi/pets.json'
+import petsEn from '../../../frontend/src/i18n/locales/en/pets.json'
 
 export const resources = {
-  vi: { placement: placementVi, common: commonVi, nav: navVi, auth: authVi, profile: profileVi, settings: settingsVi, errors: errorsVi, grammar: grammarVi, dailyStatus: dailyStatusVi, grammarStatus: grammarStatusVi, kanjiStatus: kanjiStatusVi, kanjiUi: kanjiUiVi, mobile: mobileVi },
-  en: { placement: placementEn, common: commonEn, nav: navEn, auth: authEn, profile: profileEn, settings: settingsEn, errors: errorsEn, grammar: grammarEn, dailyStatus: dailyStatusEn, grammarStatus: grammarStatusEn, kanjiStatus: kanjiStatusEn, kanjiUi: kanjiUiEn, mobile: mobileEn },
+  vi: { pets: petsVi, placement: placementVi, common: commonVi, nav: navVi, auth: authVi, profile: profileVi, settings: settingsVi, errors: errorsVi, grammar: grammarVi, dailyStatus: dailyStatusVi, grammarStatus: grammarStatusVi, kanjiStatus: kanjiStatusVi, kanjiUi: kanjiUiVi, mobile: mobileVi },
+  en: { pets: petsEn, placement: placementEn, common: commonEn, nav: navEn, auth: authEn, profile: profileEn, settings: settingsEn, errors: errorsEn, grammar: grammarEn, dailyStatus: dailyStatusEn, grammarStatus: grammarStatusEn, kanjiStatus: kanjiStatusEn, kanjiUi: kanjiUiEn, mobile: mobileEn },
 }
