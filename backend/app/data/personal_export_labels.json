@@ -320,8 +320,6 @@
     "pet_events": {
       "source": "Loại sự kiện linh thú",
       "source_id": "Mã nhiệm vụ, biên lai hoặc ngày cho ăn"
-    },
-      "level": "Cấp độ JLPT"
     }
   },
   "en_tables": {
