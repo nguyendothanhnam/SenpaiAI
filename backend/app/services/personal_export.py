@@ -34,7 +34,7 @@ MODELS = [m.User, m.WeeklyLearningGoal, m.ChatFolder, m.ChatConversation,
           m.PlacementAttemptItem, m.ExerciseHistory, m.ExerciseDelivery,
           m.FlashcardDeck, m.FlashcardCard, m.FlashcardProgress,
           m.FlashcardSession, m.FlashcardAssessment, m.FlashcardTransfer,
-          m.ReminderSettings, m.Notification, m.UserKanjiNote,
+          m.ReminderSettings, m.Notification, m.UserKanjiNote, m.UserKanjiStudyProgress,
           m.KanjiWritingAttempt, m.KanjiWritingReport, m.MinigameLearningEvent,
           m.InternshipProfile, m.InternshipSession, m.ListeningLesson, m.GrammarQuestion, m.Document, m.GrammarLessonProgress, m.GrammarGeneratedSet]
 
@@ -47,6 +47,7 @@ FIELDS = {'minigame_reward_rounds':['id','user_id','client_id','game','level','s
  'pet_inventory': ['user_id', 'item_id', 'quantity'],
  'pet_equipment': ['user_id', 'slot', 'item_id'],
  'pet_events': ['id', 'user_id', 'source', 'source_id', 'app_day', 'base_exp', 'bonus_exp', 'gold_delta', 'created_at'],
+ 'user_kanji_study_progress': ['user_id', 'character', 'level', 'method', 'reviewed_at'],
  'users': ['id',
            'email',
            'username',

@@ -33,6 +33,7 @@
     "reminder_settings": "Cài đặt nhắc học",
     "notifications": "Thông báo",
     "user_kanji_notes": "Ghi chú kanji",
+    "user_kanji_study_progress": "Tiến độ học kanji",
     "kanji_writing_attempts": "Luyện viết kanji",
     "kanji_writing_reports": "Báo cáo kanji",
     "minigame_learning_events": "Hoạt động trò chơi",
@@ -52,6 +53,9 @@
     "food_exp_day": "Ngày hiệu lực EXP từ thức ăn",
     "food_exp_bonus": "EXP từ thức ăn đang chờ",
     "pet_context": "Thiết lập buff và thời hạn của biên lai",
+    "character": "Chữ kanji",
+    "method": "Cách ôn",
+    "reviewed_at": "Thời điểm ôn",
     "species": "Loài linh thú",
     "exp": "EXP tích lũy",
     "satiety_value": "Độ no tại lần cập nhật gần nhất",
@@ -320,6 +324,9 @@
     "pet_events": {
       "source": "Loại sự kiện linh thú",
       "source_id": "Mã nhiệm vụ, biên lai hoặc ngày cho ăn"
+    },
+    "user_kanji_study_progress": {
+      "level": "Cấp độ JLPT"
     }
   },
   "en_tables": {
@@ -356,6 +363,7 @@
     "reminder_settings": "Reminder settings",
     "notifications": "Notifications",
     "user_kanji_notes": "User kanji notes",
+    "user_kanji_study_progress": "Kanji study progress",
     "kanji_writing_attempts": "Kanji writing attempts",
     "kanji_writing_reports": "Kanji writing reports",
     "minigame_learning_events": "Minigame learning events",
