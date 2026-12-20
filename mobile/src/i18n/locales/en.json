@@ -22,7 +22,11 @@
     "pauseAudio": "Pause audio",
     "reloadAudio": "Reload audio",
     "audioError": "Audio could not be played. Reload the clip and try again.",
-    "status": { "in_progress": "In progress", "completed": "Completed", "abandoned": "Closed" }
+    "status": {
+      "in_progress": "In progress",
+      "completed": "Completed",
+      "abandoned": "Closed"
+    }
   },
   "localReminders": {
     "title": "Device notifications",
@@ -286,6 +290,19 @@
   },
   "personal": "Personal",
   "practice": "Practice",
+  "practiceCards": {
+    "listening": "Listen and answer",
+    "grammar": "Practice sentence patterns",
+    "progressTitle": "Progress",
+    "progress": "Track your study plan",
+    "study": "Review with cards and quizzes",
+    "games": "Review through games"
+  },
+  "learningActivity": {
+    "title": "Activity in the last 7 days",
+    "completed": "{{count, number}}/{{total, number}} correct",
+    "notCompleted": "Task not completed"
+  },
   "comingSoon": "This screen will be implemented in a later phase.",
   "practiceHint": "Grammar · Kanji · Listening · Games",
   "loading": "Loading…",
@@ -332,6 +349,8 @@
       "unsupported": "This question type is not supported yet. Return to the overview and refresh.",
       "answerRetryHint": "The result could not be confirmed. Retrying checks for a saved answer before sending another request.",
       "actualLevel": "Question level: {{level}}",
+      "chooseReading": "Choose the correct reading",
+      "chooseMeaning": "Choose the correct meaning",
       "finish": "Complete and claim points",
       "milestone": "Streak milestone bonus",
       "noServerTime": "The server time is unavailable for the countdown. Pull down to refresh.",
@@ -350,6 +369,8 @@
       "permissionsUnavailable": "Ownership information is unavailable for this document. Editing and deletion are currently unavailable.",
       "permissionDenied": "You do not have permission to edit or delete this document.",
       "privacyNotice": "Other users may be able to view new documents. Private documents are currently unavailable.",
+      "entryManual": "Enter manually",
+      "entryUrl": "Import from URL",
       "loadMore": "Load more",
       "loadingMore": "Loading more…",
       "endOfList": "All documents loaded",
@@ -424,6 +445,8 @@
     "newConversation": "New conversation",
     "conversation": "Conversation",
     "manageFolders": "Manage folders",
+    "folderConversations_one": "{{count, number}} chat",
+    "folderConversations_other": "{{count, number}} chats",
     "newFolder": "Create folder",
     "searchChats": "Search titles and messages",
     "longPress": "Hold a conversation to rename, pin, move or delete it.",
@@ -562,6 +585,8 @@
   },
   "minigames": {
     "catalog": {
+      "coinSummary": "Wallet: {{balance}} coins • Today: {{earned}}/{{cap}}",
+      "playNow": "Play now",
       "notice": "Scores saved per account on this device.\nNot for wallet or wallpaper purchases.",
       "filterLabel": "Filter games by JLPT level",
       "all": "All",
@@ -666,5 +691,57 @@
       "documents": "Personal documents",
       "grammar_lesson_progress": "Grammar lesson progress"
     }
+  },
+  "parity": {
+    "listening": "Listening",
+    "learning": "Learning progress and roadmap",
+    "search": "Search",
+    "empty": "No matching lessons.",
+    "open": "Open",
+    "unreviewed": "AI subtitles have not been reviewed.",
+    "video": "Open source video",
+    "transcript": "Show/hide transcript",
+    "listeningTabs": {
+      "transcript": "Transcript",
+      "comprehension": "Choose",
+      "dictation": "Dictation",
+      "cloze": "Fill blanks"
+    },
+    "comprehension": "Choose the sentence you hear",
+    "dictation": "Dictation",
+    "cloze": "Fill the gap",
+    "submit": "Submit",
+    "history": "Practice history",
+    "older": "Older period",
+    "newer": "Newer period",
+    "voice": "Voice conversation",
+    "voiceLevel": "Choose a conversation level (backend supports N5–N3)",
+    "microphoneDenied": "Microphone permission is required to record.",
+    "speak": "Listen to reply",
+    "feedback": "Sentence feedback",
+    "voiceDraft": "Review and edit the transcription before sending",
+    "record": "Record (up to 55 seconds)",
+    "stopRecording": "Stop and transcribe",
+    "useRecording": "Transcribe recording",
+    "send": "Send",
+    "endVoice": "End conversation",
+    "uncertain": "Delivery is uncertain. Reload history before continuing.",
+    "microphoneUsage": "SenpaiAI uses your microphone when you choose to record Japanese conversation practice.",
+    "createListening": "Create listening lesson",
+    "videoUrl": "Video URL",
+    "subtitles": "Paste SRT/VTT subtitles",
+    "prepareDraft": "Prepare draft for review",
+    "title": "Lesson title",
+    "topic": "Topic",
+    "invalidSegments": "At least one valid transcript segment is required.",
+    "save": "Save lesson",
+    "japanese": "Japanese transcript",
+    "vietnamese": "Vietnamese translation",
+    "startSeconds": "Start (seconds)",
+    "endSeconds": "End (seconds)",
+    "addSegment": "Add segment",
+    "removeSegment": "Remove segment",
+    "allSources": "All sources",
+    "allTopics": "All topics"
   }
 }

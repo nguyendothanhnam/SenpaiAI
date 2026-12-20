@@ -21,6 +21,7 @@ test('native game picker shows all five levels, locks only harder levels and sta
  const coins={busy:false,state:'idle',complete:async()=>undefined,begin:async()=>undefined}
  const mocks:Record<string,unknown>={
   '@expo/vector-icons':{Feather:'Icon'},'../components/AppDialog':{AppDialog:'Dialog'},'../components/minigames/GameGuide':{GameGuide:'Guide'},
+  '../components/InfoBottomSheet':{InfoBottomSheet:'Info'},
   'react-native':{Pressable:'Pressable',ScrollView:'Scroll',View:'View',AccessibilityInfo:{isReduceMotionEnabled:async()=>false,addEventListener:()=>({remove(){}})},AppState:{addEventListener:()=>({remove(){}})}},
   'react-native-safe-area-context':{SafeAreaView:'Safe'},'expo-haptics':{},
   'expo-router':{Stack:{Screen:'StackScreen'},router:{back(){}},useFocusEffect:(fn:()=>void)=>React.useEffect(fn,[fn]),useLocalSearchParams:()=>({game:'cipher',level:'N5'}),useNavigation:()=>({dispatch(){}}),usePreventRemove(){}},

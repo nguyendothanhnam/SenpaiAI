@@ -1,4 +1,5 @@
-import type { PropsWithChildren } from 'react'
+import type { ComponentProps, PropsWithChildren } from 'react'
+import Ionicons from '@expo/vector-icons/Ionicons'
 import appIcon from '../../assets/icon.png'
 import { ActivityIndicator, Image, Pressable, RefreshControl, StyleSheet, Text, View, type TextProps, type ViewProps } from 'react-native'
 import { KeyboardLayout, KeyboardScrollView } from './KeyboardLayout'
@@ -25,25 +26,71 @@ export function Card({ style, ...props }: ViewProps) {
   return <View {...props} style={[styles.card, { backgroundColor: colors.card, borderColor: colors.border }, style]} />
 }
 
-export function Button({ title, onPress, disabled, secondary = false, selected = false }: {
+type ButtonVariant = 'primary' | 'secondary' | 'text'
+type ButtonProps = {
   title: string
   onPress: () => void
   disabled?: boolean
   secondary?: boolean
   selected?: boolean
-}) {
+  variant?: ButtonVariant
+  accessibilityLabel?: string
+  icon?: ComponentProps<typeof Ionicons>['name']
+  style?: ViewProps['style']
+}
+
+export function Button({ title, onPress, disabled, secondary, selected = false,
+  variant = 'secondary', accessibilityLabel, icon, style }: ButtonProps) {
   const { colors } = useTheme()
-  const background = secondary ? colors.accent : colors.primary
-  const foreground = readableText(background, secondary ? colors.text : colors.primaryContrast, [colors.text, colors.primaryContrast, colors.bg])
+  const active = selected || (secondary === false && variant === 'secondary')
+  const background = variant === 'primary' ? colors.primary : active ? colors.accent : colors.card
+  const foreground = readableText(variant === 'text' ? colors.card : background,
+    variant === 'primary' ? colors.primaryContrast : colors.text, [colors.text, colors.primaryContrast, colors.bg])
   return <Pressable
     accessibilityRole="button"
-    accessibilityState={{ disabled: !!disabled, selected }}
+    accessibilityState={{ disabled: !!disabled, selected: active }}
+    accessibilityLabel={accessibilityLabel}
     disabled={disabled}
     onPress={onPress}
-    style={({ pressed }) => [styles.button, { opacity: pressed ? 0.9 : 1, backgroundColor: background, borderColor: selected ? colors.primary : colors.border }]}
+    style={({ pressed }) => [styles.button, {
+      opacity: disabled ? 0.56 : pressed ? 0.75 : 1,
+      backgroundColor: variant === 'text' ? 'transparent' : background,
+      borderWidth: variant === 'text' || variant === 'primary' ? 0 : 1,
+      borderColor: active ? colors.primary : colors.border,
+    }, style]}
   >
-    <AppText style={{ color: foreground, textAlign: 'center', fontWeight: '600' }}>{title}</AppText>
+    {icon && <Ionicons name={icon} size={17} color={foreground} accessible={false} />}
+    <AppText style={{ color: foreground, flexShrink: 1, textAlign: 'center', fontWeight: '600' }}>{title}</AppText>
   </Pressable>
+}
+
+type TierProps = Omit<ButtonProps, 'variant' | 'secondary'>
+export const PrimaryButton = (props: TierProps) => <Button {...props} variant="primary" />
+export const SecondaryButton = (props: TierProps) => <Button {...props} variant="secondary" />
+export const TextButton = (props: TierProps) => <Button {...props} variant="text" />
+
+export function IconButton({ icon, label, onPress, disabled, style }: {
+  icon: NonNullable<ButtonProps['icon']>
+  label: string
+  onPress: () => void
+  disabled?: boolean
+  style?: ViewProps['style']
+}) {
+  const { colors } = useTheme()
+  return <Pressable accessibilityRole="button" accessibilityLabel={label} accessibilityState={{ disabled: !!disabled }} disabled={disabled} onPress={onPress}
+    style={({ pressed }) => [styles.iconButton, { opacity: disabled ? 0.56 : pressed ? 0.65 : 1 }, style]}>
+    <Ionicons name={icon} size={22} color={colors.text} accessible={false} />
+  </Pressable>
+}
+
+export function EmptyBanner({ label, value, icon }: { label: string; value?: string | number; icon?: ButtonProps['icon'] }) {
+  const { colors } = useTheme()
+  return <View accessible accessibilityLabel={value === undefined ? label : `${label}: ${value}`}
+    style={[styles.banner, { backgroundColor: colors.bgElevated, borderColor: colors.border }]}>
+    {icon && <Ionicons name={icon} size={16} color={colors.textMuted} accessible={false} />}
+    <AppText numberOfLines={1} style={[styles.bannerLabel, { color: colors.textMuted }]}>{label}</AppText>
+    {value !== undefined && <AppText numberOfLines={1} style={styles.bannerValue}>{value}</AppText>}
+  </View>
 }
 
 export function Screen({ children, refreshing, onRefresh, pullToRefresh = false, scrollEnabled = true, solid = false }: PropsWithChildren<{ refreshing?: boolean; onRefresh?: () => void; pullToRefresh?: boolean; scrollEnabled?: boolean; solid?: boolean }>) {
@@ -80,9 +127,13 @@ export function Progress({ current, total }: { current: number; total: number })
 }
 
 export const styles = StyleSheet.create({
-  screen: { padding: 20, paddingBottom: 40, gap: 18, flexGrow: 1, width: '100%', maxWidth: 720, alignSelf: 'center' },
-  card: { padding: 18, borderWidth: 1, borderRadius: 18, gap: 12 },
-  button: { paddingHorizontal: 16, paddingVertical: 12, borderWidth: 1, borderRadius: 12, minHeight: 48, justifyContent: 'center' },
+  screen: { paddingHorizontal: 20, paddingTop: 16, paddingBottom: 40, gap: 20, flexGrow: 1, width: '100%', maxWidth: 720, alignSelf: 'center' },
+  card: { padding: 16, borderWidth: 1, borderRadius: 16, gap: 12 },
+  button: { paddingHorizontal: 14, paddingVertical: 10, borderRadius: 12, minHeight: 48, flexDirection: 'row', gap: 8, alignItems: 'center', justifyContent: 'center' },
+  iconButton: { minWidth: 44, minHeight: 44, alignItems: 'center', justifyContent: 'center' },
+  banner: { borderWidth: 1, borderRadius: 12, flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 40, paddingHorizontal: 12, paddingVertical: 6 },
+  bannerLabel: { flex: 1, fontSize: 13, lineHeight: 19 },
+  bannerValue: { flexShrink: 1, fontSize: 13, lineHeight: 19, fontWeight: '700', fontVariant: ['tabular-nums'] },
   row: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
   loading: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: 16 },
   field: { minHeight: 48, borderWidth: 1, borderRadius: 12, paddingHorizontal: 14, paddingVertical: 12, fontSize: 16 },

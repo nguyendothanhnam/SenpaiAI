@@ -22,7 +22,11 @@
     "pauseAudio": "Tạm dừng âm thanh",
     "reloadAudio": "Tải lại âm thanh",
     "audioError": "Không phát được âm thanh. Hãy tải lại đoạn nghe rồi thử lại.",
-    "status": { "in_progress": "Đang làm", "completed": "Đã hoàn thành", "abandoned": "Đã đóng" }
+    "status": {
+      "in_progress": "Đang làm",
+      "completed": "Đã hoàn thành",
+      "abandoned": "Đã đóng"
+    }
   },
   "localReminders": {
     "title": "Thông báo trên thiết bị",
@@ -286,6 +290,19 @@
   },
   "personal": "Cá nhân",
   "practice": "Luyện tập",
+  "practiceCards": {
+    "listening": "Nghe và làm bài",
+    "grammar": "Luyện theo mẫu câu",
+    "progressTitle": "Tiến độ",
+    "progress": "Theo dõi lộ trình học",
+    "study": "Ôn bằng thẻ và quiz",
+    "games": "Ôn tập qua trò chơi"
+  },
+  "learningActivity": {
+    "title": "Hoạt động 7 ngày gần đây",
+    "completed": "{{count, number}}/{{total, number}} câu đúng",
+    "notCompleted": "Chưa hoàn thành"
+  },
   "comingSoon": "Màn hình này sẽ được triển khai ở giai đoạn tiếp theo.",
   "practiceHint": "Ngữ pháp · Kanji · Luyện nghe · Trò chơi",
   "loading": "Đang tải…",
@@ -332,6 +349,8 @@
       "unsupported": "Dạng câu hỏi này chưa được hỗ trợ. Hãy quay lại tổng quan và thử làm mới.",
       "answerRetryHint": "Chưa xác nhận được kết quả. Khi thử lại, câu đã lưu sẽ được khôi phục trước khi gửi thêm.",
       "actualLevel": "Cấp câu hỏi: {{level}}",
+      "chooseReading": "Chọn cách đọc đúng",
+      "chooseMeaning": "Chọn nghĩa đúng",
       "finish": "Hoàn thành và nhận điểm",
       "milestone": "Thưởng mốc chuỗi ngày",
       "noServerTime": "Chưa lấy được giờ hệ thống để đếm ngược. Kéo xuống để làm mới.",
@@ -350,6 +369,8 @@
       "permissionsUnavailable": "Chưa có thông tin xác nhận quyền sở hữu của tài liệu này. Chức năng sửa và xóa chưa khả dụng.",
       "permissionDenied": "Bạn không có quyền sửa hoặc xóa tài liệu này.",
       "privacyNotice": "Tài liệu mới có thể được người dùng khác xem. Chế độ riêng tư hiện chưa khả dụng.",
+      "entryManual": "Nhập thủ công",
+      "entryUrl": "Lấy từ URL",
       "loadMore": "Tải thêm",
       "loadingMore": "Đang tải thêm…",
       "endOfList": "Đã tải hết tài liệu",
@@ -421,6 +442,8 @@
     "newConversation": "Cuộc trò chuyện mới",
     "conversation": "Trò chuyện",
     "manageFolders": "Quản lý thư mục",
+    "folderConversations_one": "{{count, number}} cuộc trò chuyện",
+    "folderConversations_other": "{{count, number}} cuộc trò chuyện",
     "newFolder": "Tạo thư mục",
     "searchChats": "Tìm tiêu đề và nội dung",
     "longPress": "Chạm vào cuộc trò chuyện để mở. Nút ⋯ có các thao tác đổi tên, ghim và xóa.",
@@ -470,7 +493,7 @@
     "mixedPartialNotice": "Server chỉ trả một phần số câu yêu cầu. Các câu hợp lệ vẫn dùng trong phiên này; lựa chọn nguồn đã chuyển về ngân hàng cho lần bắt đầu tiếp theo.",
     "aiFallback": "Chưa thể tạo câu bằng AI: có thể tuyến chưa sẵn sàng, dịch vụ sinh câu lỗi hoặc chưa có nội dung hợp lệ. Đã chuyển về ngân hàng. Bấm Bắt đầu để thử bằng ngân hàng; phiên cũ được giữ nguyên.",
     "kanji": "Kanji",
-    "kanjiHint": "Tra c?u ch? v? luy?n t?p kanji.",
+    "kanjiHint": "Tra cứu chữ và luyện tập kanji.",
     "openKanji": "Mở Kanji",
     "searchKanji": "Tìm chữ, nghĩa hoặc âm đọc",
     "kanjiQuiz": "Quiz Kanji",
@@ -562,6 +585,8 @@
   },
   "minigames": {
     "catalog": {
+      "coinSummary": "Ví: {{balance}} xu • Hôm nay: {{earned}}/{{cap}} xu",
+      "playNow": "Chơi ngay",
       "notice": "Điểm lưu trên máy theo tài khoản.\nKhông cộng ví hoặc mua hình nền.",
       "filterLabel": "Lọc trò chơi theo cấp độ JLPT",
       "all": "Tất cả",
@@ -666,5 +691,57 @@
       "documents": "Tài liệu cá nhân",
       "grammar_lesson_progress": "Tiến độ bài học ngữ pháp"
     }
+  },
+  "parity": {
+    "listening": "Luyện nghe",
+    "learning": "Lộ trình và tiến độ",
+    "search": "Tìm kiếm",
+    "empty": "Chưa có bài phù hợp.",
+    "open": "Mở",
+    "unreviewed": "Phụ đề AI chưa được duyệt.",
+    "video": "Mở video nguồn",
+    "transcript": "Ẩn/hiện lời thoại",
+    "listeningTabs": {
+      "transcript": "Lời thoại",
+      "comprehension": "Chọn câu",
+      "dictation": "Chính tả",
+      "cloze": "Điền từ"
+    },
+    "comprehension": "Chọn câu nghe được",
+    "dictation": "Nghe chép chính tả",
+    "cloze": "Điền từ còn thiếu",
+    "submit": "Nộp bài",
+    "history": "Lịch sử luyện tập",
+    "older": "Kỳ trước",
+    "newer": "Kỳ mới hơn",
+    "voice": "Hội thoại giọng nói",
+    "voiceLevel": "Chọn cấp hội thoại (backend hỗ trợ N5–N3)",
+    "microphoneDenied": "Cần quyền micro để ghi âm.",
+    "speak": "Nghe câu trả lời",
+    "feedback": "Góp ý câu nói",
+    "voiceDraft": "Kiểm tra và sửa lời nói đã nhận dạng trước khi gửi",
+    "record": "Ghi âm (tối đa 55 giây)",
+    "stopRecording": "Dừng và nhận dạng",
+    "useRecording": "Nhận dạng bản ghi",
+    "send": "Gửi",
+    "endVoice": "Kết thúc hội thoại",
+    "uncertain": "Chưa xác định yêu cầu vừa gửi đã được lưu hay chưa. Tải lại lịch sử trước khi tiếp tục.",
+    "microphoneUsage": "SenpaiAI sử dụng micro khi bạn chọn ghi âm luyện hội thoại tiếng Nhật.",
+    "createListening": "Tạo bài nghe",
+    "videoUrl": "Liên kết video",
+    "subtitles": "Dán phụ đề SRT/VTT",
+    "prepareDraft": "Tạo bản nháp để duyệt",
+    "title": "Tên bài nghe",
+    "topic": "Chủ đề",
+    "invalidSegments": "Cần ít nhất một đoạn lời thoại hợp lệ.",
+    "save": "Lưu bài nghe",
+    "japanese": "Lời thoại tiếng Nhật",
+    "vietnamese": "Bản dịch tiếng Việt",
+    "startSeconds": "Bắt đầu (giây)",
+    "endSeconds": "Kết thúc (giây)",
+    "addSegment": "Thêm đoạn",
+    "removeSegment": "Xóa đoạn",
+    "allSources": "Tất cả nguồn",
+    "allTopics": "Tất cả chủ đề"
   }
 }

@@ -1,6 +1,6 @@
 import { KeyboardInput as TextInput } from '../KeyboardLayout'
 import { useRef, useState } from 'react'
-import { View } from 'react-native'
+import { StyleSheet, View } from 'react-native'
 import { useTranslation } from 'react-i18next'
 import type { DailyAnswerResult, DailyItem } from '../../api/types'
 import { elapsedAnswerTime, toggleToken } from '../../features/daily/logic'
@@ -10,12 +10,13 @@ import { PlacementAudio } from '../placement/PlacementAudio'
 import { AnswerExplanation } from './AnswerExplanation'
 import { KanjiText } from '../KanjiLookup'
 
-export function QuestionCard({ item, index, total, busy, result, onAnswer, onNext, choiceValues, choiceCorrect, typeLabel, lockOnAnswer = false, audioPath }: {
+export function QuestionCard({ item, index, total, busy, result, onAnswer, onNext, choiceValues, choiceCorrect, typeLabel, lockOnAnswer = false, audioPath, dailyLayout = false }: {
   item: DailyItem; index: number; total: number; busy: boolean; result?: DailyAnswerResult
   onAnswer: (answer: unknown, time: number) => void; onNext: () => void
   choiceValues?: string[]; choiceCorrect?: boolean[]; typeLabel?: string
   lockOnAnswer?: boolean
   audioPath?: string
+  dailyLayout?: boolean
 }) {
   const { t, i18n } = useTranslation('common')
   const { t: mobile } = useTranslation('mobile')
@@ -36,18 +37,31 @@ export function QuestionCard({ item, index, total, busy, result, onAnswer, onNex
   const answerLabel = (answer: unknown): string => typeof answer === 'boolean' ? mobile(answer ? 'phase1.daily.true' : 'phase1.daily.false') : Array.isArray(answer) ? answer.join('') : answer === null || answer === undefined ? mobile('phase1.daily.noAnswer') : String(answer)
   const choices = item.item_type === 'listening' || item.item_type === 'vocab' || item.item_type === 'kanji' || (item.item_type === 'grammar' && item.question_type === 'fill_blank')
   const known = choices || item.item_type === 'flashcard' || (item.item_type === 'grammar' && ['reorder', 'true_false', 'conjugation'].includes(item.question_type))
-  return <Card>
+  const headword = payload.kanji || payload.word
+  const asksForReading = item.question_type === 'kanji_reading'
+  const useHeadwordLayout = dailyLayout && !!headword && (asksForReading || item.question_type === 'kanji_meaning' || item.question_type === 'vocab_meaning')
+  const furigana = payload.reading?.trim()
+  const showFurigana = !asksForReading && !!furigana && furigana.normalize('NFKC') !== headword?.trim().normalize('NFKC')
+  return <Card style={dailyLayout && choices ? { backgroundColor: colors.bg } : undefined}>
     <View style={[styles.row, { justifyContent: 'space-between' }]}><Badge>{typeLabel || t(`daily.types.${item.item_type}`)}</Badge><AppText>{t('daily.questionProgress', { current: index + 1, total })}</AppText></View>
     {(payload.level || payload.jlpt_level) && <Muted>{mobile('phase1.daily.actualLevel', { level: payload.level || payload.jlpt_level })}</Muted>}
-    {(payload.kanji || payload.word) && <AppText selectable style={{ fontSize: item.item_type === 'kanji' ? 62 : 34, lineHeight: 76, textAlign: 'center', color: colors.primary, fontWeight: '700' }}>{payload.kanji || payload.word}</AppText>}
+    {useHeadwordLayout
+      ? <View style={question.headwordGroup}>
+          <AppText style={[question.instruction, { color: colors.textMuted }]}>{mobile(asksForReading ? 'phase1.daily.chooseReading' : 'phase1.daily.chooseMeaning')}</AppText>
+          <View style={question.ruby}>
+            {showFurigana && <AppText selectable style={[question.furigana, { color: colors.textMuted }]}>{furigana}</AppText>}
+            <AppText selectable style={[question.headword, item.item_type === 'kanji' && question.kanji]}>{headword}</AppText>
+          </View>
+        </View>
+      : !!headword && <AppText selectable style={{ fontSize: item.item_type === 'kanji' ? 62 : 34, lineHeight: 76, textAlign: 'center', color: colors.primary, fontWeight: '700' }}>{headword}</AppText>}
     {item.item_type==='listening' && payload.audio_lesson_id && <PlacementAudio attemptId={payload.audio_lesson_id} question={{} as import('../../features/placement/model').PlacementQuestion} disabled={busy} audioPath={audioPath || `/listening/lessons/${payload.audio_lesson_id}/audio`} onReady={setAudioReady}/>}
-    {payload.prompt_key && <AppText>{t(payload.prompt_key)}</AppText>}
-    {payload.reading && <AppText selectable style={{ textAlign: 'center', color: colors.textMuted }}>{payload.reading}</AppText>}
-    {item.item_type !== 'flashcard' && payload.prompt && <Title><KanjiText text={payload.prompt} /></Title>}
+    {!useHeadwordLayout && payload.prompt_key && <AppText>{t(payload.prompt_key)}</AppText>}
+    {!useHeadwordLayout && payload.reading && <AppText selectable style={{ textAlign: 'center', color: colors.textMuted }}>{payload.reading}</AppText>}
+    {!useHeadwordLayout && item.item_type !== 'flashcard' && payload.prompt && <Title><KanjiText text={payload.prompt} /></Title>}
     {choices && <View style={{ gap: 10 }}>{(payload.options ?? []).map((option, n) => {
       const value = choiceValues?.[n] ?? option
       const feedback = result && choiceCorrect && (choiceCorrect[n] || selected === value) ? `${t(choiceCorrect[n] ? 'shared.correct' : 'shared.incorrect')} · ` : ''
-      return <Button key={`${n}:${option}`} title={`${feedback}${option}`} disabled={disabled} selected={selected === value} secondary={selected !== value} onPress={() => submit(value)} />
+      return <Button key={`${n}:${option}`} title={`${feedback}${option}`} disabled={disabled} selected={selected === value} variant="secondary" onPress={() => submit(value)} />
     })}</View>}
     {item.item_type === 'grammar' && item.question_type === 'true_false' && <>
       <Muted>{mobile('phase1.daily.statement')}</Muted><AppText selectable style={{ fontSize: 19, lineHeight: 30 }}><KanjiText text={payload.statement || payload.prompt || ''} /></AppText>
@@ -78,3 +92,12 @@ export function QuestionCard({ item, index, total, busy, result, onAnswer, onNex
     </Card>}
   </Card>
 }
+
+const question = StyleSheet.create({
+  headwordGroup: { gap: 8, paddingVertical: 4 },
+  instruction: { fontSize: 14, lineHeight: 20, textAlign: 'center' },
+  ruby: { alignItems: 'center' },
+  furigana: { fontSize: 15, lineHeight: 22, textAlign: 'center' },
+  headword: { fontSize: 40, lineHeight: 54, textAlign: 'center', fontWeight: '700' },
+  kanji: { fontSize: 60, lineHeight: 74 },
+})

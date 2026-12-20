@@ -1,5 +1,6 @@
 import { ThemeBackdrop } from '../src/theme/ThemeBackdrop'
 import { useEffect } from 'react'
+import { setToolsButtonVisible } from 'expo-dev-client'
 import { AppState, Modal, View } from 'react-native'
 import { AuthScreen } from '../src/screens/AuthScreen'
 import { Stack, type ErrorBoundaryProps } from 'expo-router'
@@ -54,6 +55,7 @@ function Navigation() {
       <Stack.Protected guard={status === 'authenticated'}>
         <Stack.Screen name="placement" options={{ headerShown: true, title: i18n.t('title', { ns: 'placement' }), headerStyle: { backgroundColor: colors.card }, headerTintColor: colors.text }} />
         <Stack.Screen name="(tabs)" />
+        {['listening', 'listening/[id]', 'learning', 'voice', 'listening-editor'].map(name => <Stack.Screen key={name} name={name} options={{ headerShown: true, title: t(name === 'learning' ? 'parity.learning' : name === 'voice' ? 'parity.voice' : 'parity.listening'), headerStyle: { backgroundColor: colors.card }, headerTintColor: colors.text }} />)}
         {['notifications', 'reminder-settings'].map(name => <Stack.Screen key={name} name={name} options={{ headerShown: true, title: name === 'notifications' ? i18n.t('notifications.title') : t('reminders.title'), headerStyle: { backgroundColor: colors.card }, headerTintColor: colors.text }} />)}
         {['games/index', 'games/[game]'].map(name => <Stack.Screen key={name} name={name} options={{ headerShown: true, title: i18n.t('minigames.title'), headerStyle: { backgroundColor: colors.card }, headerTintColor: colors.text }} />)}
         {['study/index', 'study/quiz', 'study/flashcard', 'study/editor', 'study/import', 'study/quiz-play', 'study/flashcard-play', 'study/flashcard-detail', 'study/flashcard-editor', 'study/flashcard-learn', 'study/flashcard-test', 'study/flashcard-stats'].map(name => <Stack.Screen key={name} name={name} options={{ headerShown: true, title: t('phase4.hub'), headerStyle: { backgroundColor: colors.card }, headerTintColor: colors.text }} />)}
@@ -70,5 +72,10 @@ function Navigation() {
 }
 
 export default function RootLayout() {
+  useEffect(() => {
+    if (!__DEV__) return
+    try { void Promise.resolve(setToolsButtonVisible(false)).catch(() => undefined) }
+    catch { /* Some Expo Go clients do not expose the developer tools button API. */ }
+  }, [])
   return <SafeAreaProvider><I18nextProvider i18n={i18n}><ThemeProvider><ThemeBackdrop><AppErrorBoundary><RuntimeGuard><QueryClientProvider client={queryClient}><AuthProvider><LanguageProvider><NotificationProvider><LocalReminderProvider><KanjiLookupProvider><ConnectivityMonitor /><Navigation /></KanjiLookupProvider></LocalReminderProvider></NotificationProvider></LanguageProvider></AuthProvider></QueryClientProvider></RuntimeGuard></AppErrorBoundary></ThemeBackdrop></ThemeProvider></I18nextProvider></SafeAreaProvider>
 }

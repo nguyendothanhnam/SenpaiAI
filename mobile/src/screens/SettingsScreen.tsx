@@ -9,6 +9,9 @@ import { personalAPI } from '../api/phase3'
 import { queryClient } from '../api/services'
 import { LanguageSwitcher } from '../components/LanguageSwitcher'
 import { AppText, Button, Card, ErrorNotice, Muted, Screen, Title, styles } from '../components/ui'
+import { GroupedListCard, ListRow } from '../components/GroupedListCard'
+import { InfoBottomSheet } from '../components/InfoBottomSheet'
+import { SegmentedTabs } from '../components/SelectionBar'
 import { DangerDialog } from '../components/DangerDialog'
 import { PetCard } from '../components/PetCard'
 import { getErrorMessage } from '../utils/getErrorMessage'
@@ -25,10 +28,22 @@ export function SettingsScreen() {
       setAction(null)
     } catch (e) { setAction(null); setFailure(e) } finally { lock.current = false; setBusy(false) }
   }
-  return <Screen><Title>{i18n.t('settings', { ns: 'nav' })}</Title><Card><LanguageSwitcher /></Card><Card><AppText>{t('displayMode')}</AppText><View style={styles.row}>{(['light', 'dark', 'system'] as const).map(value => <Button key={value} title={common(value)} selected={mode === value} secondary={mode !== value} onPress={() => void setMode(value)} />)}</View>{error && <ErrorNotice message={mobile('preferenceError')} retry={() => void setMode(mode)} />}<Button secondary title={t('themeShop')} onPress={() => router.push('/theme-shop')} /></Card>
+  return <Screen><Title>{i18n.t('settings', { ns: 'nav' })}</Title><Card><LanguageSwitcher /></Card><Card><AppText>{t('displayMode')}</AppText><SegmentedTabs label={t('displayMode')} value={mode} options={(['light', 'dark', 'system'] as const).map(value => ({ value, label: common(value) }))} onSelect={value => void setMode(value)} />{error && <ErrorNotice message={mobile('preferenceError')} retry={() => void setMode(mode)} />}</Card>
     {user && <PetCard key={user.id} account={user.id} />}
-    <Card><Button secondary title={mobile('reminders.title')} onPress={() => router.push('/reminder-settings')} /></Card>
-    <Card><Title>{mobile('phase3.about')}</Title><AppText>{mobile('phase3.appVersion', { version: Constants.expoConfig?.version || mobile('phase3.unknown') })}</AppText><Muted>{mobile('phase3.description')}</Muted><AppText selectable>{mobile('phase3.attribution')}</AppText>{[{ name: 'KanjiVG', url: 'https://kanjivg.tagaini.net' }, { name: 'KANJIDIC · EDRDG', url: 'https://www.edrdg.org/wiki/index.php/KANJIDIC_Project' }, { name: 'Jonathan Waller · JLPT', url: 'https://www.tanos.co.uk/jlpt/' }].map(source => <Button secondary key={source.name} title={source.name} onPress={() => void Linking.openURL(source.url).catch(setFailure)} />)}</Card>
-    <Card><Title>{common('dictionaryData.creditsTitle')}</Title><AppText>{common('dictionaryData.credits')}</AppText><Muted>{common('dictionaryData.communityLevels')}</Muted><Muted>{common('dictionaryData.englishFallback')}</Muted><Muted>{common('dictionaryData.automaticMeaning')}</Muted><Button secondary title={common('dictionaryData.sourceLink')} onPress={() => void Linking.openURL('https://github.com/evanclan/OpenJLPT').catch(setFailure)} /><Button secondary title={common('dictionaryData.licenseLink')} onPress={() => void Linking.openURL('https://creativecommons.org/licenses/by-sa/4.0/').catch(setFailure)} /></Card>
-    <Card><Title>{mobile('phase3.accountData')}</Title>{!!failure && <ErrorNotice message={getErrorMessage(failure, i18n)} />}{notice && <AppText accessibilityLiveRegion="polite">{mobile('phase3.resetDone')}</AppText>}<Button secondary title={mobile('phase3.exportData')} disabled={busy} onPress={() => router.push('/export-data')} /><Button secondary title={mobile('phase3.resetProgress')} disabled={busy} onPress={() => { setFailure(undefined); setAction('reset') }} /><Button secondary title={mobile('phase3.deleteAccount')} disabled={busy} onPress={() => { setFailure(undefined); setAction('delete') }} /></Card><Button title={i18n.t('signOut', { ns: 'nav' })} disabled={busy} onPress={() => void logout()} /><DangerDialog action={action} onClose={() => setAction(null)} onConfirm={() => void confirm()} busy={busy} /></Screen>
+    <GroupedListCard><ListRow icon="color-palette-outline" title={t('themeShop')} onPress={() => router.push('/theme-shop')} /><ListRow icon="notifications-outline" title={mobile('reminders.title')} onPress={() => router.push('/reminder-settings')} /></GroupedListCard>
+    <Card><View style={styles.row}><Title>{mobile('phase3.about')}</Title><InfoBottomSheet title={mobile('phase3.about')}><Muted>{mobile('phase3.description')}</Muted><AppText selectable>{mobile('phase3.attribution')}</AppText>{[{ name: 'KanjiVG', url: 'https://kanjivg.tagaini.net' }, { name: 'KANJIDIC · EDRDG', url: 'https://www.edrdg.org/wiki/index.php/KANJIDIC_Project' }, { name: 'Jonathan Waller · JLPT', url: 'https://www.tanos.co.uk/jlpt/' }].map(source => <Button variant="text" key={source.name} title={source.name} onPress={() => void Linking.openURL(source.url).catch(setFailure)} />)}</InfoBottomSheet></View><AppText>{mobile('phase3.appVersion', { version: Constants.expoConfig?.version || mobile('phase3.unknown') })}</AppText></Card>
+    <Card><View style={styles.row}><Title>{common('dictionaryData.creditsTitle')}</Title><InfoBottomSheet title={common('dictionaryData.creditsTitle')}><AppText>{common('dictionaryData.credits')}</AppText><Muted>{common('dictionaryData.communityLevels')}</Muted><Muted>{common('dictionaryData.englishFallback')}</Muted><Muted>{common('dictionaryData.automaticMeaning')}</Muted><Button variant="text" title={common('dictionaryData.sourceLink')} onPress={() => void Linking.openURL('https://github.com/evanclan/OpenJLPT').catch(setFailure)} /><Button secondary title={common('dictionaryData.licenseLink')} onPress={() => void Linking.openURL('https://creativecommons.org/licenses/by-sa/4.0/').catch(setFailure)} /></InfoBottomSheet></View></Card>
+    <View style={{ gap: 10 }}>
+      <Title>{mobile('phase3.accountData')}</Title>
+      {!!failure && <ErrorNotice message={getErrorMessage(failure, i18n)} />}
+      {notice && <AppText accessibilityLiveRegion="polite">{mobile('phase3.resetDone')}</AppText>}
+      <GroupedListCard>
+        <ListRow icon="download-outline" title={mobile('phase3.exportData')} disabled={busy} onPress={() => router.push('/export-data')} />
+        <ListRow icon="refresh-outline" title={mobile('phase3.resetProgress')} disabled={busy} onPress={() => { setFailure(undefined); setAction('reset') }} />
+        <ListRow icon="trash-outline" tone="danger" title={mobile('phase3.deleteAccount')} disabled={busy} onPress={() => { setFailure(undefined); setAction('delete') }} />
+        <ListRow icon="log-out-outline" tone="danger" title={i18n.t('signOut', { ns: 'nav' })} disabled={busy} onPress={() => void logout()} />
+      </GroupedListCard>
+    </View>
+    <DangerDialog action={action} onClose={() => setAction(null)} onConfirm={() => void confirm()} busy={busy} />
+  </Screen>
 }
