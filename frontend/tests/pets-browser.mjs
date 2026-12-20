@@ -32,6 +32,7 @@ let petUnavailable = true
 let activeTheme = 'classic'
 let resetRequests = 0
 let deleteRequests = 0
+let studyDashboard = false
 const actions = []
 const apiRequests = []
 const stock = { pumpkin_bites: 1, time_ticket: 1 }
@@ -96,6 +97,10 @@ const daily = () => ({
   items: [], progress: { answered_items: 2, total_items: 2, all_answered: true },
   ...(done ? { reward } : {}),
 })
+const studyMistakes = [
+  { id: 'grammar:42', skill: 'grammar', level: 'N4', label: '〜てしまう', wrong_count: 2, last_wrong_at: new Date().toISOString(), needs_review: true, href: '/grammar/practice?level=N4&rule=42' },
+  { id: 'listening:8', skill: 'listening', level: 'N4', label: 'Station announcements', wrong_count: 1, last_wrong_at: new Date().toISOString(), needs_review: false, href: '/listening/8' },
+]
 
 async function mock(req, res) {
   const path = req.url.split('?')[0].replace(/^\/api(?=\/)/, '')
@@ -138,7 +143,23 @@ async function mock(req, res) {
   if (path === '/notifications/unread-count') return json({ count: 0 })
   if (path === '/notifications') return json([])
   if (path === '/daily/history') return json([{ date: day, points_awarded: 34, correct_count: 2, total_items: 2 }])
-  if (path === '/daily/today') return json(daily())
+  if (path === '/daily/today') return json(studyDashboard ? {
+    ...daily(), status: 'in_progress',
+    progress: { answered_items: 1, total_items: 2, all_answered: false },
+    items: [
+      { id: 1, position: 1, item_type: 'vocab', question_type: 'multiple_choice', payload: {}, answered: true },
+      { id: 2, position: 2, item_type: 'kanji', question_type: 'multiple_choice', payload: { kanji: '月', prompt: 'Resume fixture question', options: ['つき', 'ひ'] }, answered: false },
+    ],
+  } : daily())
+  if (path === '/flashcards/stats') return json({ due_today: 5 })
+  if (path === '/learning/overview') return json({ actions: [], weekly_goal: { completed_days: 2, study_days: 4, completed_lessons: 3, lessons: 6 } })
+  if (path === '/learning/mistakes') {
+    const params = new URL(req.url, 'http://fixture.test').searchParams
+    const limit = Number(params.get('limit') || 12)
+    const skill = params.get('skill')
+    const items = studyMistakes.filter(row => (!skill || row.skill === skill) && (params.get('pending') !== 'true' || row.needs_review))
+    return json({ items: items.slice(0, limit), total: items.length, has_more: items.length > limit, coverage: { partial: false } })
+  }
   if (path === '/daily/complete' && req.method === 'POST') {
     done = true
     balance += reward.points_awarded
@@ -650,6 +671,25 @@ try {
   await click('a[href="/pets/shop"]', 'Companion shop')
   await wait("document.documentElement.dataset.theme === 'sakura' && !!document.querySelector('.pet-shop-items')")
   await screenshot('shop-pink-desktop')
+  studyDashboard = true
+  await call('Page.navigate', { url: base + '/' })
+  await wait("location.pathname === '/today' && document.querySelector('main h1')?.textContent === 'Study Today'")
+  await wait("document.querySelector('main').innerText.includes('5 cards are due.') && !!document.querySelector('main a[href=\"/daily?resume=1\"]')")
+  assert.equal(await evaluate("document.querySelectorAll('#today-plan + ul > li').length"), 3)
+  await screenshot('today-sakura-desktop')
+  await click('main a[href="/daily?resume=1"]', 'Continue your task')
+  await wait("location.pathname === '/daily' && location.search === '' && document.querySelector('main').innerText.includes('Resume fixture question')")
+  await viewport(320, 900)
+  await call('Page.navigate', { url: base + '/mistakes?pending=1' })
+  await wait("document.querySelector('main h1')?.textContent.includes('Mistake Notebook') && document.querySelector('main').innerText.includes('〜てしまう')")
+  assert.equal(await evaluate("document.querySelector('main').innerText.includes('Station announcements')"), false)
+  await evaluate("document.querySelector('main input[type=checkbox]').click()")
+  await wait("document.querySelector('main').innerText.includes('Station announcements')")
+  await click('main button', 'Listening')
+  await wait("location.search.includes('skill=listening') && !!document.querySelector('main a[href=\"/listening/8\"]')")
+  assert.equal(await evaluate("document.querySelector('main').innerText.includes('〜てしまう')"), false)
+  await verifyWidth(320)
+  await screenshot('mistakes-sakura-mobile')
   await call('Page.navigate', { url: base + '/profile' })
   await click('main [role=tab]', 'Account & settings')
   await click('main button', 'Delete account')
@@ -659,7 +699,7 @@ try {
   await wait("location.pathname === '/login'")
   assert.equal(deleteRequests, 1)
   assert.deepEqual(exceptions, [])
-  console.log('Browser checks passed: profile, SVG species and scenes, idle/happy/eating/sleep, reduced motion, layered try-on, category filtering, inventory activation, purchase retry, responsive themes and timed receipts.')
+  console.log('Browser checks passed: Study Today, daily resume, Mistake Notebook filters, profile, SVG companions, shop transactions and responsive themes.')
   console.log(`Screenshots: ${output}`)
 } finally {
   if (socket?.readyState === WebSocket.OPEN) {

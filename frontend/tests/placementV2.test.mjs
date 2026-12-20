@@ -24,7 +24,7 @@ function load(path, modules = {}) {
 const { default: Setup } = load('../src/components/placement/PlacementSetup.tsx')
 const { default: Results } = load('../src/components/placement/PlacementResults.tsx')
 const { placementDefault, comparableAttempts } = load('../src/utils/placementDefaults.ts')
-const levels = ['N5', 'N4', 'N3', 'N2', 'N1'].map(level => ({ level, available: level === 'N5', is_demo: level === 'N5' }))
+const levels = ['N5', 'N4', 'N3', 'N2', 'N1'].map(level => ({ level, available: level === 'N5', is_demo: level === 'N5', missing_skills: level === 'N5' ? [] : ['listening'] }))
 const renderSetup = (mode, available = true) => renderToStaticMarkup(React.createElement(Setup, {
   mode, level: 'N5', levels, available, busy: false, onMode() {}, onLevel() {}, onStart() {},
 }))
@@ -40,6 +40,7 @@ test('confirmation displays five levels and disables the four unavailable banks'
   assert.equal((html.match(/name="placement-level"/g) || []).length, 5)
   assert.equal((html.match(/name="placement-level"[^>]*disabled=""/g) || []).length, 4)
   assert.match(html, /selectionDoesNotSetLevel/)
+  assert.match(html, /missingLevelSkills/)
   assert.match(renderSetup('confirmation', false), /<button[^>]*disabled=""/)
 })
 test('demo result offers reference save, has five bars and cannot claim the suggested level', () => {
@@ -65,4 +66,16 @@ test('progress trend excludes demo, other modes, other levels and scoring versio
   const row = { mode: 'confirmation', selected_level: 'N4', scoring_version: 'v2', is_demo: false, total_score: 75 }
   const rows = [{ ...row, id: 6 }, { ...row, id: 5, selected_level: 'N3' }, { ...row, id: 4, is_demo: true }, { ...row, id: 3, scoring_version: 'v1' }, { ...row, id: 2, mode: 'adaptive' }, { ...row, id: 1, total_score: 60 }]
   assert.deepEqual(Array.from(comparableAttempts(rows), row => row.id), [1, 6])
+})
+
+test('all five levels can be selected when every bank is available', () => {
+  const ready = levels.map(row => ({ ...row, available: true, missing_skills: [] }))
+  const html = renderToStaticMarkup(React.createElement(Setup, {
+    mode: 'confirmation', level: 'N1', levels: ready, available: true, busy: false,
+    onMode() {}, onLevel() {}, onStart() {},
+  }))
+  assert.equal((html.match(/name="placement-level"/g) || []).length, 5)
+  assert.equal((html.match(/name="placement-level"[^>]*disabled=""/g) || []).length, 0)
+  assert.match(html, /checked=""[^>]*value="N1"/)
+  assert.doesNotMatch(html, /missingLevelSkills/)
 })

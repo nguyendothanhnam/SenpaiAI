@@ -45,6 +45,8 @@ class Evidence:
     reliability: float = 1.0
     dated: bool = True
     errors: dict = field(default_factory=dict)
+    review_item: tuple[str, str, str] | None = None
+    review_mistakes: int | None = None
 
 
 @dataclass
@@ -141,14 +143,19 @@ class LearningSnapshot:
             if row.completed_at:
                 self.activities.append(Activity(utc(row.completed_at), 'daily', str(row.id), completed=True))
 
-        listening = self.rows(db.query(ListeningAttempt, ListeningLesson.jlpt_level).join(ListeningLesson).filter(ListeningAttempt.user_id == uid), ListeningAttempt.created_at, 'listening')
-        for row, level in listening:
+        listening = self.rows(db.query(ListeningAttempt, ListeningLesson.jlpt_level, ListeningLesson.title,
+            ListeningLesson.is_published, ListeningLesson.source, ListeningLesson.created_by)
+            .join(ListeningLesson).filter(ListeningAttempt.user_id == uid), ListeningAttempt.created_at, 'listening')
+        for row, level, title, published, source, creator in listening:
             details = row.details or {}
             count = int(bounded_number(details.get('total'), maximum=50))
             if count:
                 wrong = max(0, count - int(bounded_number(details.get('correct_count'), maximum=count)))
                 self.add(Evidence('listening', level, row.created_at, bounded_number(row.score) / 100,
-                    count=count, source='listening', errors={f'listening.{row.mode}': wrong} if wrong else {}))
+                    count=count, source='listening', errors={f'listening.{row.mode}': wrong} if wrong else {},
+                    review_item=('listening_lesson', str(row.lesson_id), title)
+                    if published and (source not in ('library', 'video') or creator == uid) else None,
+                    review_mistakes=wrong))
             self.activities.append(Activity(utc(row.created_at), 'listening', str(row.id), bounded_number(row.duration_ms, maximum=7200000) / 1000, True))
 
         chats = self.rows(db.query(ChatHistory.id, ChatHistory.created_at, ChatHistory.jlpt_level, ChatHistory.feedback).filter(ChatHistory.user_id == uid), ChatHistory.created_at, 'conversation')
@@ -192,11 +199,13 @@ class LearningSnapshot:
 
         writing = self.rows(db.query(KanjiWritingAttempt).filter_by(user_id=uid), KanjiWritingAttempt.created_at, 'kanji_writing')
         for row in writing:
-            writing_score = bounded_number((row.result or {}).get('overall_score'))
-            if not (row.result or {}).get('passed'):
+            result = row.result or {}
+            writing_score = bounded_number(result.get('overall_score'))
+            if not result.get('passed'):
                 writing_score = min(79, writing_score)
             self.add(Evidence('kanji', row.jlpt_level, row.created_at, writing_score/100,
-                source='kanji_writing', item_type='kanji', item_id=row.kanji, label=row.kanji, reliability=0.45))
+                source='kanji_writing', item_type='kanji', item_id=row.kanji, label=row.kanji, reliability=0.45,
+                review_mistakes=int(not result['passed']) if isinstance(result.get('passed'), bool) else None))
             self.activities.append(Activity(utc(row.created_at), 'kanji_writing', str(row.id),
                 bounded_number(row.elapsed_seconds, maximum=3600), True))
             seen_stats.add(('kanji', row.kanji))

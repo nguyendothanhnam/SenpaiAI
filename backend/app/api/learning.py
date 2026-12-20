@@ -14,6 +14,7 @@ from ..services import learning_progress as service
 
 router = APIRouter(prefix='/learning', tags=['learning progress'])
 Skill = Literal['vocab', 'grammar', 'kanji', 'listening', 'conversation', 'interview']
+MistakeSkill = Literal['vocab', 'grammar', 'kanji', 'listening']
 Level = Literal['N5', 'N4', 'N3', 'N2', 'N1']
 
 
@@ -53,6 +54,14 @@ def reports(period: Literal['week', 'month'] = 'week', anchor: date | None = Non
     selected = starts[offset:offset + limit]
     return {'items': [service.report(data, period, start) for start in selected], 'offset': offset,
             'limit': limit, 'total': len(starts), 'has_more': offset + limit < len(starts), 'coverage': data.coverage()}
+
+
+@router.get('/mistakes')
+def mistakes(skill: MistakeSkill | None = None, pending: bool = False,
+             offset: int = Query(0, ge=0, le=100000), limit: int = Query(12, ge=1, le=30), data=Depends(snapshot)):
+    rows = service.mistake_notebook(data, skill, pending)
+    return {'items': rows[offset:offset + limit], 'total': len(rows), 'offset': offset, 'limit': limit,
+            'has_more': offset + limit < len(rows), 'coverage': data.coverage()}
 
 
 class GoalRequest(BaseModel):

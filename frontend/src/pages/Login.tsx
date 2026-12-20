@@ -50,7 +50,7 @@ export default function Login({ reauth = false, onAuthenticated }: { reauth?: bo
       const destination = sessionStorage.getItem('senpai-return-to')
       sessionStorage.removeItem('senpai-return-to')
       onAuthenticated?.()
-      if (!reauth) navigate(destination?.startsWith('/') && !destination.startsWith('//') && !destination.startsWith('/login') ? destination : '/chat')
+      if (!reauth) navigate(destination?.startsWith('/') && !destination.startsWith('//') && !destination.startsWith('/login') ? destination : '/today')
     } catch (error: any) {
       setLoginError(error)
     } finally {
@@ -71,7 +71,7 @@ export default function Login({ reauth = false, onAuthenticated }: { reauth?: bo
       const destination = sessionStorage.getItem('senpai-return-to')
       sessionStorage.removeItem('senpai-return-to')
       onAuthenticated?.()
-      if (!reauth) navigate(destination?.startsWith('/') && !destination.startsWith('//') && !destination.startsWith('/login') ? destination : '/chat')
+      if (!reauth) navigate(destination?.startsWith('/') && !destination.startsWith('//') && !destination.startsWith('/login') ? destination : '/today')
     } catch (error: any) {
       toast.error(getErrorMessage(error))
     } finally {

@@ -2,8 +2,8 @@ import { readFile } from 'node:fs/promises'
 import { hasCorruptedTranslation } from './i18n-text-integrity.mjs'
 
 const locales = new URL('../src/i18n/locales/', import.meta.url)
-const namespaces = ['common', 'nav', 'auth', 'profile', 'settings', 'errors', 'grammar', 'placement', 'pets', 'web-wallet']
-const textIntegrityNamespaces = new Set(['placement', 'profile', 'errors', 'pets', 'web-wallet'])
+const namespaces = ['common', 'nav', 'auth', 'profile', 'settings', 'errors', 'grammar', 'placement', 'pets', 'web-wallet', 'study-home']
+const textIntegrityNamespaces = new Set(['placement', 'profile', 'errors', 'pets', 'web-wallet', 'study-home'])
 const placeholders = (value) => [...value.matchAll(/{{\s*([^}, ]+)(?:,[^}]+)?\s*}}/g)].map(match => match[1]).sort().join(',')
 function flatten(value, prefix = '') {
   return Object.entries(value).flatMap(([key, child]) => {
@@ -18,7 +18,7 @@ for (const namespace of namespaces) {
   const viKeys = vi.map(([key]) => key).sort()
   const enKeys = en.map(([key]) => key).sort()
   if (JSON.stringify(viKeys) !== JSON.stringify(enKeys)) { failed = true; console.error(`${namespace}: locale keys differ`) }
-  if (['pets', 'web-wallet'].includes(namespace)) {
+  if (['pets', 'web-wallet', 'study-home'].includes(namespace)) {
     const english = new Map(en)
     for (const [key, value] of vi) {
       const translated = english.get(key)

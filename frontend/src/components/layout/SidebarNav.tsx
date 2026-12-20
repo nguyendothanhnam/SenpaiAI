@@ -1,8 +1,9 @@
-import { CalendarCheck, MessageCircle, Library, BookOpen, Brush, Headphones, Gamepad2, UserCheck, BarChart3 } from 'lucide-react'
+import { CalendarCheck, MessageCircle, Library, BookOpen, Brush, Headphones, Gamepad2, UserCheck, BarChart3, Compass, ClipboardList } from 'lucide-react'
 import type { LucideIcon } from 'lucide-react'
 import { useQuery } from 'react-query'
 import { Link, useLocation } from 'react-router-dom'
-import { dailyAPI } from '../../services/api'
+import { readDailyTask, todayKey } from '../../features/learning/today'
+import { useAuth } from '../../services/auth'
 import { cn } from '../../utils/helpers'
 import { useTranslation } from 'react-i18next'
 
@@ -17,7 +18,9 @@ type NavigationGroup = { labelKey?: string; items: NavigationItem[] }
 
 const navigation: NavigationGroup[] = [
   { items: [
+    { key: 'studyToday', href: '/today', icon: Compass, matchPaths: ['/today'] },
     { key: 'daily', href: '/daily', icon: CalendarCheck, matchPaths: ['/daily'] },
+    { key: 'mistakeNotebook', href: '/mistakes', icon: ClipboardList, matchPaths: ['/mistakes'] },
     { key: 'learningProgress', href: '/analytics', icon: BarChart3, matchPaths: ['/analytics'] },
     { key: 'chat', href: '/chat', icon: MessageCircle, matchPaths: ['/chat'] },
     { key: 'interview', href: '/interview', icon: UserCheck, matchPaths: ['/interview', '/internship'] },
@@ -38,17 +41,8 @@ function isSelected(pathname: string, paths: string[]) {
 export default function SidebarNav({ onNavigate }: { onNavigate?: () => void }) {
   const { t } = useTranslation('nav')
   const { pathname } = useLocation()
-  const { data: today } = useQuery(['daily', 'today'], async () => {
-    try {
-      const { data } = await dailyAPI.getToday()
-      return data
-    } catch (error: any) {
-      // Daily tasks are optional when the question bank does not have enough content.
-      // The sidebar only needs this query for its pending-task indicator.
-      if (error?.response?.status === 409 && error?.response?.data?.detail?.code === 'not_enough_content') return null
-      throw error
-    }
-  }, { retry: false, staleTime: 60_000 })
+  const { user } = useAuth()
+  const { data: today } = useQuery(todayKey(user?.id), readDailyTask, { enabled: !!user, retry: false, staleTime: 60_000 })
   const hasPendingDaily = today?.status === 'in_progress'
 
   return <nav aria-label={t('mainMenu')} className="min-h-0 flex-1 overflow-y-auto px-3 py-4">

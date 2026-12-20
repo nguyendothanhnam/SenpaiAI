@@ -71,7 +71,7 @@
   "availableLevel": "Assessment available",
   "unavailableExplanation": "Dimmed levels lack enough questions across all five skills. Another level is never substituted silently.",
   "bankUnavailable": "The bank lacks enough questions for this selection. Reload or resume your previous attempt.",
-  "demoNotice": "This N5 demonstration uses SenpaiAI-authored questions and existing seed audio. Demo scores do not establish a profile level or constitute official JLPT results.",
+  "demoNotice": "SenpaiAI reference questions are uncalibrated; listening uses existing recordings or synthetic VOICEVOX speech. Results do not verify your profile level or represent official JLPT results.",
   "durationInfo": "{{questions}} questions · up to 30 minutes",
   "requiredSetupCompact": "Complete the assessment and save the result to set up your plan. Submitted progress is saved automatically.",
   "activeAttempt": "You have an assessment in progress",
@@ -119,5 +119,6 @@
     "suitable": "Performance suits the tested level under internal thresholds.",
     "try_lower": "Performance does not meet this level’s thresholds. Try a lower level; it has not been established automatically.",
     "insufficient": "More valid responses are needed before reaching a conclusion."
-  }
+  },
+  "missingLevelSkills": "{{level}} unavailable: insufficient valid questions for {{skills}}."
 }

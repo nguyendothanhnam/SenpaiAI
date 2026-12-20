@@ -1,9 +1,9 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { Link } from 'react-router-dom'
+import { Link, useSearchParams } from 'react-router-dom'
 import { useMutation, useQuery, useQueryClient } from 'react-query'
 import toast from 'react-hot-toast'
 import { ArrowLeft, ArrowRight, CalendarDays, HelpCircle, Flame, Loader2, RotateCw, Trophy } from 'lucide-react'
-import { dailyAPI, DailyAnswerResult, DailyCompletionResult, DailyHistoryEntry, DailyTask, rewardsAPI } from '../services/api'
+import { dailyAPI, DailyAnswerResult, DailyCompletionResult, DailyHistoryEntry, rewardsAPI } from '../services/api'
 import { rewardsMeKey, useRewardsMe } from '../services/rewards'
 import { useAuth } from '../services/auth'
 import { petKey } from '../features/pets/usePet'
@@ -13,9 +13,9 @@ import { useTranslation } from 'react-i18next'
 import i18n from '../i18n'
 import PracticeReport from '../components/grammar/PracticeReport'
 import DailyReview from '../components/daily/DailyReview'
+import { dailyContentUnavailable, readDailyTask, todayKey } from '../features/learning/today'
 
 type Screen = 'overview' | 'doing' | 'complete' | 'review'
-const todayKey = (userId?: number) => ['daily', 'today', userId]
 const historyKey = (userId?: number, days = 30) => ['daily', 'history', userId, days]
 const panel = 'theme-card rounded-3xl p-5 shadow-[var(--shadow-card)] sm:p-7'
 const actionButton = 'inline-flex min-h-12 items-center justify-center gap-2 rounded-xl bg-[color:var(--primary)] px-5 font-bold text-[color:var(--primary-contrast)] transition hover:brightness-95 disabled:opacity-50'
@@ -40,7 +40,6 @@ function recentDates(serverDate: string, count: number) {
     return isoDate(value)
   })
 }
-type DailyTaskView = DailyTask & { _server_now_ms?: number; _fetched_at_ms?: number }
 function useServerMidnightCountdown(serverDate?: string, serverNowMs?: number, fetchedAtMs?: number) {
   const [now, setNow] = useState(Date.now())
   useEffect(() => {
@@ -64,20 +63,24 @@ export default function DailyChallenge() {
   const { t } = useTranslation('common')
   const failedSelection=(error: any)=>error?.response?.data?.detail?.selection_report
   const { user } = useAuth()
+  const [params, setParams] = useSearchParams()
   const queryClient = useQueryClient()
   const uid = user?.id
   const { data: rewards } = useRewardsMe(uid)
   const [screen, setScreen] = useState<Screen>('overview')
   const [reviewIndex, setReviewIndex] = useState(0)
   const [feedback, setFeedback] = useState<{ itemId: number; result: DailyAnswerResult } | null>(null)
-  const { data: task, isLoading, isError, error, refetch, isFetching } = useQuery<DailyTaskView>(todayKey(uid), async () => {
-    const response = await dailyAPI.getToday()
-    const serverNow = Date.parse(response.headers.date || '')
-    return { ...response.data, _server_now_ms: Number.isFinite(serverNow) ? serverNow : undefined, _fetched_at_ms: Date.now() }
-  }, {
+  const { data: task, isLoading, isError, error, refetch, isFetching } = useQuery(todayKey(uid), readDailyTask, {
     enabled: Boolean(uid), retry: 1, refetchOnWindowFocus: true, staleTime: 0,
-    onError: (queryError: any) => { if (queryError?.response?.data?.detail?.code !== 'not_enough_content') toast.error(messageFor(queryError)) },
+    onError: queryError => { if (!dailyContentUnavailable(queryError)) toast.error(messageFor(queryError)) },
   })
+  useEffect(() => {
+    if (params.get('resume') !== '1' || isFetching || isError || !task) return
+    if (task.status === 'in_progress' && task.progress.answered_items > 0 && !task.progress.all_answered) setScreen('doing')
+    const next = new URLSearchParams(params)
+    next.delete('resume')
+    setParams(next, { replace: true })
+  }, [params, setParams, task, isFetching, isError])
   const { data: history = [] } = useQuery<DailyHistoryEntry[]>(historyKey(uid, 7), () => dailyAPI.getHistory(7).then((response) => response.data), { enabled: Boolean(uid), retry: 1 })
   const completed = task?.status === 'completed'
   const unanswered = task?.items?.find((item) => !item.answered)

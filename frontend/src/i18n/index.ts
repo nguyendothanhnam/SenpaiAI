@@ -5,6 +5,8 @@ import petsVi from './locales/vi/pets.json'
 import petsEn from './locales/en/pets.json'
 import walletVi from './locales/vi/web-wallet.json'
 import walletEn from './locales/en/web-wallet.json'
+import studyHomeVi from './locales/vi/study-home.json'
+import studyHomeEn from './locales/en/study-home.json'
 import LanguageDetector from 'i18next-browser-languagedetector'
 import { initReactI18next } from 'react-i18next'
 import commonVi from './locales/vi/common.json'
@@ -50,13 +52,13 @@ i18n
   .use(initReactI18next)
   .init({
     resources: {
-      vi: withWebWallet({ pets: petsVi, placement: placementVi, common: commonVi, nav: navVi, auth: authVi, profile: profileVi, settings: settingsVi, errors: errorsVi, grammar: grammarVi, dailyStatus: dailyStatusVi, grammarStatus: grammarStatusVi, kanjiStatus: kanjiStatusVi }, walletVi),
-      en: withWebWallet({ pets: petsEn, placement: placementEn, common: commonEn, nav: navEn, auth: authEn, profile: profileEn, settings: settingsEn, errors: errorsEn, grammar: grammarEn, dailyStatus: dailyStatusEn, grammarStatus: grammarStatusEn, kanjiStatus: kanjiStatusEn }, walletEn),
+      vi: withWebWallet({ studyHome: studyHomeVi, pets: petsVi, placement: placementVi, common: commonVi, nav: navVi, auth: authVi, profile: profileVi, settings: settingsVi, errors: errorsVi, grammar: grammarVi, dailyStatus: dailyStatusVi, grammarStatus: grammarStatusVi, kanjiStatus: kanjiStatusVi }, walletVi),
+      en: withWebWallet({ studyHome: studyHomeEn, pets: petsEn, placement: placementEn, common: commonEn, nav: navEn, auth: authEn, profile: profileEn, settings: settingsEn, errors: errorsEn, grammar: grammarEn, dailyStatus: dailyStatusEn, grammarStatus: grammarStatusEn, kanjiStatus: kanjiStatusEn }, walletEn),
     },
     supportedLngs: [...supportedLanguages],
     fallbackLng: 'vi',
     defaultNS: 'common',
-    ns: ['common', 'nav', 'auth', 'profile', 'settings', 'errors', 'grammar', 'dailyStatus', 'grammarStatus', 'kanjiStatus', 'placement', 'pets'],
+    ns: ['common', 'nav', 'auth', 'profile', 'settings', 'errors', 'grammar', 'dailyStatus', 'grammarStatus', 'kanjiStatus', 'placement', 'pets', 'studyHome'],
     load: 'languageOnly',
     detection: {
       order: ['localStorage', 'navigator'],

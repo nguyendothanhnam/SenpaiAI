@@ -1,6 +1,7 @@
 import React from 'react'
 import { motion, AnimatePresence } from 'framer-motion'
 import { Award, X, Building, Calendar, ArrowRight, Coins } from 'lucide-react'
+import { useTranslation } from 'react-i18next'
 import type { OfferLetter } from '../../services/api'
 
 interface OfferLetterModalProps {
@@ -16,6 +17,7 @@ export const OfferLetterModal: React.FC<OfferLetterModalProps> = ({
   offerLetter,
   onStartWorkplace,
 }) => {
+  const { t } = useTranslation('common')
   if (!isOpen || !offerLetter) return null
 
   return (
@@ -153,7 +155,10 @@ export const OfferLetterModal: React.FC<OfferLetterModalProps> = ({
 
               <div className="text-right">
                 <span className="font-extrabold text-amber-300 text-sm sm:text-base">
-                  +{offerLetter.monthly_stipend_exp} EXP & +{offerLetter.points_reward} Điểm
+                  {t('currency.internshipReward', {
+                    exp: offerLetter.monthly_stipend_exp,
+                    gold: t('currency.received', { amount: offerLetter.points_reward }),
+                  })}
                 </span>
               </div>
             </div>

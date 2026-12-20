@@ -10,6 +10,8 @@ import Grammar from './pages/Grammar'
 import Library from './pages/Library'
 import Profile from './pages/Profile'
 import Pets from './pages/Pets'
+import Today from './pages/Today'
+import MistakeNotebook from './pages/MistakeNotebook'
 import LoadingSpinner from './components/LoadingSpinner'
 import SessionNotice from './components/SessionNotice'
 import GameHub from './pages/GameHub'
@@ -60,7 +62,9 @@ function App() {
     <><SessionNotice /><PlacementGate><Layout><KanjiLookupScope>
       <Routes>
         <Route path="/placement" element={<Placement />} />
-        <Route path="/" element={<Navigate to="/chat" replace />} />
+        <Route path="/" element={<Navigate to="/today" replace />} />
+        <Route path="/today" element={<Today />} />
+        <Route path="/mistakes" element={<MistakeNotebook />} />
         <Route path="/chat" element={<Chat />} />
         <Route path="/chat/:conversationId" element={<Chat />} />
         <Route path="/grammar" element={<Grammar />} />
@@ -95,7 +99,7 @@ function App() {
         <Route path="/listening/:id" element={<ListeningPlayer />} />
         <Route path="/interview" element={<InternshipRoleplay />} />
         <Route path="/internship" element={<Navigate to="/interview" replace />} />
-        <Route path="*" element={<Navigate to="/chat" replace />} />
+        <Route path="*" element={<Navigate to="/today" replace />} />
       </Routes>
     </KanjiLookupScope></Layout></PlacementGate></>
   )

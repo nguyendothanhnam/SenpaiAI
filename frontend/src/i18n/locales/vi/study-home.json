@@ -1,0 +1,67 @@
+{
+  "title": "Học hôm nay",
+  "intro": "Chọn một việc để bắt đầu. Gợi ý dựa trên tiến độ và các mục cần ôn của bạn.",
+  "plan": "Gợi ý cho buổi học",
+  "retry": "Thử lại",
+  "loading": "Đang tải dữ liệu học tập…",
+  "partialError": "Một phần dữ liệu học tập chưa tải được. Bạn vẫn có thể mở các mục bên dưới.",
+  "dailyUnavailable": "Hôm nay chưa có đủ nội dung để tạo nhiệm vụ hằng ngày.",
+  "completed": "Đã hoàn thành",
+  "open": "Mở bài luyện",
+  "review": "Ôn lại",
+  "actionFor": "{{action}} · {{title}}",
+  "steps": {
+    "skill": "Luyện {{skill}}",
+    "daily": {
+      "title": "Nhiệm vụ hằng ngày",
+      "progress": "Đã trả lời {{answered}}/{{total}} câu.",
+      "result": "Xem kết quả",
+      "resume": "Tiếp tục bài đang làm",
+      "finish": "Xem và nộp bài",
+      "start": "Bắt đầu nhiệm vụ"
+    },
+    "flashcards": {
+      "title": "Flashcard đến hạn",
+      "due_one": "{{count, number}} thẻ đến hạn ôn.",
+      "due_other": "{{count, number}} thẻ đến hạn ôn."
+    },
+    "mistakes": {
+      "title": "Ôn lỗi sai",
+      "pending_one": "{{count, number}} mục cần ôn. Bắt đầu với {{skill}}.",
+      "pending_other": "{{count, number}} mục cần ôn. Bắt đầu với {{skill}}."
+    },
+    "practice": {
+      "title": "Luyện Kanji",
+      "weakest": "Kỹ năng có điểm thấp nhất trong các kỹ năng đã có đủ dữ liệu.",
+      "build": "Luyện thêm để xây nền và có thêm dữ liệu theo dõi tiến bộ."
+    }
+  },
+  "week": {
+    "title": "Mục tiêu tuần",
+    "days": "Ngày học",
+    "lessons": "Buổi học đã hoàn thành",
+    "open": "Lộ trình và tiến độ"
+  },
+  "notebook": {
+    "title": "Sổ lỗi sai",
+    "intro": "Xem lại lỗi đã ghi nhận từ bài học và minigame. Một mục được đánh dấu đã làm đúng khi kết quả gần nhất của mục đó không còn lỗi.",
+    "skillFilter": "Lọc theo kỹ năng",
+    "allSkills": "Mọi kỹ năng",
+    "pendingOnly": "Chỉ hiện mục cần ôn",
+    "needsReview": "Cần ôn",
+    "corrected": "Đã làm đúng ở lần gần nhất",
+    "wrong_one": "Sai {{count, number}} lần",
+    "wrong_other": "Sai {{count, number}} lần",
+    "lastWrong": "Sai gần nhất {{date}}",
+    "empty": "Chưa có lỗi nào được ghi nhận trong lịch sử học tập hiện có.",
+    "emptyFilter": "Không có mục nào khớp bộ lọc.",
+    "clearFilters": "Xóa bộ lọc",
+    "error": "Chưa tải được Sổ lỗi sai.",
+    "total_one": "{{count, number}} mục",
+    "total_other": "{{count, number}} mục",
+    "pagination": "Trang Sổ lỗi sai",
+    "previous": "Trang trước",
+    "next": "Trang sau",
+    "page": "Trang {{page}}"
+  }
+}

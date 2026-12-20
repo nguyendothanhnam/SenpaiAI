@@ -71,7 +71,7 @@
   "availableLevel": "Có bài kiểm tra",
   "unavailableExplanation": "Các cấp mờ chưa có đủ câu hỏi ở cả năm kỹ năng. Hệ thống không tự thay bằng đề cấp khác.",
   "bankUnavailable": "Ngân hàng chưa đủ câu hỏi cho lựa chọn này. Hãy tải lại hoặc tiếp tục lượt cũ.",
-  "demoNotice": "Bộ demo N5 do SenpaiAI biên soạn và tái sử dụng audio seed sẵn có, dùng để trải nghiệm luồng kiểm tra. Điểm demo không xác nhận trình độ hồ sơ và không tương đương kết quả JLPT chính thức.",
+  "demoNotice": "Bộ câu hỏi tham khảo do SenpaiAI biên soạn, chưa hiệu chuẩn; phần nghe sử dụng audio có sẵn hoặc giọng tổng hợp VOICEVOX. Kết quả không xác nhận trình độ hồ sơ và không tương đương kết quả JLPT chính thức.",
   "durationInfo": "{{questions}} câu · tối đa 30 phút",
   "requiredSetupCompact": "Hoàn thành bài kiểm tra và lưu kết quả để thiết lập lộ trình. Tiến độ đã gửi được lưu tự động.",
   "activeAttempt": "Bạn có bài kiểm tra đang làm",
@@ -119,5 +119,6 @@
     "suitable": "Kết quả phù hợp cấp đang kiểm tra theo ngưỡng nội bộ.",
     "try_lower": "Kết quả chưa đáp ứng ngưỡng cấp này. Có thể thử cấp thấp hơn; chưa tự xác nhận cấp thấp hơn.",
     "insufficient": "Cần thêm câu trả lời hợp lệ trước khi kết luận."
-  }
+  },
+  "missingLevelSkills": "{{level}} chưa mở: thiếu câu hỏi hợp lệ cho {{skills}}."
 }

@@ -1,0 +1,67 @@
+{
+  "title": "Study Today",
+  "intro": "Pick one thing to start with. Suggestions use your progress and what you have to review.",
+  "plan": "Suggested study plan",
+  "retry": "Try again",
+  "loading": "Loading your study data…",
+  "partialError": "Some study data could not be loaded. You can still open the items below.",
+  "dailyUnavailable": "There isn’t enough content for a daily task today.",
+  "completed": "Completed",
+  "open": "Open practice",
+  "review": "Review",
+  "actionFor": "{{action}} · {{title}}",
+  "steps": {
+    "skill": "Practice {{skill}}",
+    "daily": {
+      "title": "Daily task",
+      "progress": "Answered {{answered}} of {{total}} questions.",
+      "result": "View result",
+      "resume": "Continue your task",
+      "finish": "Review and submit",
+      "start": "Start daily task"
+    },
+    "flashcards": {
+      "title": "Flashcards due",
+      "due_one": "{{count, number}} card is due.",
+      "due_other": "{{count, number}} cards are due."
+    },
+    "mistakes": {
+      "title": "Review mistakes",
+      "pending_one": "{{count, number}} item to review. Start with {{skill}}.",
+      "pending_other": "{{count, number}} items to review. Start with {{skill}}."
+    },
+    "practice": {
+      "title": "Practice kanji",
+      "weakest": "This is your lowest-scoring skill among those with enough evidence.",
+      "build": "Practice to build a foundation and track your progress."
+    }
+  },
+  "week": {
+    "title": "Weekly goals",
+    "days": "Study days",
+    "lessons": "Completed study sessions",
+    "open": "Roadmap and progress"
+  },
+  "notebook": {
+    "title": "Mistake Notebook",
+    "intro": "Review mistakes recorded in lessons and minigames. When your latest result for an item has no mistakes, the notebook marks it as corrected.",
+    "skillFilter": "Filter by skill",
+    "allSkills": "All skills",
+    "pendingOnly": "Only show items to review",
+    "needsReview": "Needs review",
+    "corrected": "Correct on the latest attempt",
+    "wrong_one": "{{count, number}} mistake",
+    "wrong_other": "{{count, number}} mistakes",
+    "lastWrong": "Last mistake {{date}}",
+    "empty": "No mistakes were recorded in your available study history.",
+    "emptyFilter": "No items match these filters.",
+    "clearFilters": "Clear filters",
+    "error": "The Mistake Notebook could not be loaded.",
+    "total_one": "{{count, number}} item",
+    "total_other": "{{count, number}} items",
+    "pagination": "Mistake Notebook pages",
+    "previous": "Previous page",
+    "next": "Next page",
+    "page": "Page {{page}}"
+  }
+}

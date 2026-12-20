@@ -2,6 +2,7 @@
 from collections import Counter, defaultdict
 from datetime import date, timedelta
 from math import isfinite
+from urllib.parse import urlencode
 
 from ..core import learning_progress_config as policy
 from .learning_history import utc, local_date
@@ -137,6 +138,50 @@ def weekly_goals(snapshot):
 def practice_url(skill, level):
     return {'vocab': '/library', 'grammar': f'/grammar/practice?level={level}', 'kanji': f'/kanji?mode=study&level={level}',
             'listening': f'/listening?level={level}', 'conversation': '/chat', 'interview': '/interview'}.get(skill, '/placement')
+
+
+def _mistake_target(event, default_level):
+    level = event.level if event.level in policy.LEVELS else default_level
+    if event.source == 'minigame_review':
+        return '/games?review=1'
+    if event.review_item and event.review_item[0] == 'listening_lesson':
+        return f'/listening/{event.review_item[1]}'
+    if event.item_type == 'grammar_rule' and event.item_id.isdecimal():
+        return '/grammar/practice?' + urlencode({'level': level, 'rule': event.item_id})
+    if event.item_type == 'kanji' and len(event.item_id) == 1:
+        params = {'mode': 'practice', 'search': event.item_id} if event.source == 'kanji_writing' else {'mode': 'study', 'character': event.item_id}
+        return '/kanji?' + urlencode(params)
+    return practice_url(event.skill, level)
+
+
+def mistake_notebook(snapshot, skill=None, pending_only=False):
+    """Aggregate recorded mistakes and derive review state from the latest result."""
+    groups = {}
+    current_level = snapshot.user.current_jlpt_level
+    if current_level not in policy.LEVELS:
+        current_level = 'N5'
+    for event in snapshot.events:
+        if event.source not in ('practice', 'daily', 'listening', 'kanji_writing', 'minigame_review') or (skill and event.skill != skill):
+            continue
+        item_type, item_id, label = event.review_item or (event.item_type, event.item_id, event.label)
+        if not item_type or not item_id or (event.source == 'kanji_writing' and event.review_mistakes is None):
+            continue
+        # Keep separate the writing and minigame results, which use different review flows.
+        kind = event.source if event.source in ('kanji_writing', 'minigame_review') else 'practice'
+        key = (event.skill, kind, item_type, item_id)
+        wrong = event.review_mistakes if event.review_mistakes is not None else int(event.score == 0)
+        row = groups.setdefault(key, {'id': ':'.join(key), 'skill': event.skill, 'label': None,
+            'level': None, 'wrong_count': 0, 'last_wrong_at': None, 'last_practiced_at': None,
+            'needs_review': False, 'href': _mistake_target(event, current_level)})
+        row['wrong_count'] += wrong
+        if wrong:
+            row['last_wrong_at'] = max(row['last_wrong_at'] or event.at, event.at)
+        latest = row['last_practiced_at']
+        if latest is None or event.at > latest or (event.at == latest and wrong and not row['needs_review']):
+            row.update(last_practiced_at=event.at, needs_review=bool(wrong), href=_mistake_target(event, current_level),
+                       label=label or row['label'], level=event.level if event.level in policy.LEVELS else row['level'])
+    visible = (row for row in groups.values() if row['wrong_count'] and (not pending_only or row['needs_review']))
+    return sorted(visible, key=lambda row: (not row['needs_review'], -row['last_wrong_at'].timestamp(), -row['wrong_count'], row['id']))
 
 
 def next_actions(snapshot):
