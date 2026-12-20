@@ -1,11 +1,12 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
-import { Gamepad2, SearchX, Sparkles } from 'lucide-react'
+import { Gamepad2, SearchX, Settings2, Sparkles } from 'lucide-react'
 import type { StatStore } from '../../../../shared-games'
 import { useAuth } from '../../services/auth'
 import { loadStats } from '../../features/minigames/storage'
-import { filterGames, gameDestination, gameRecord, GAMES_DATA, type Category, type HubGame } from '../../features/gameHub/catalog'
+import { filterGames, FREE_SHIRITORI, gameDestination, gameRecord, GAMES_DATA, type Category, type HubGame } from '../../features/gameHub/catalog'
+import { useShiritoriCatalog, useShiritoriPreference } from '../../services/shiritori'
 import GameGuide from './GameGuide'
 import HeroBanner from './HeroBanner'
 import FilterBar from './FilterBar'
@@ -20,12 +21,16 @@ export default function GameHubContent() {
   const [category, setCategory] = useState<Category>('all'), [search, setSearch] = useState(''), [selected, setSelected] = useState<HubGame | null>(null), [guide, setGuide] = useState<HubGame | null>(null)
   const [store, setStore] = useState<StatStore>(() => user ? loadStats(user.id).store : { version: 1, entries: {} })
   const [storageError, setStorageError] = useState(false)
+  const shiritori = useShiritoriCatalog(user?.id)
+  const [shiritoriEnabled, setShiritoriEnabled] = useShiritoriPreference(user?.id)
   useEffect(() => {
     const read = () => { const result = user ? loadStats(user.id) : { store: { version: 1 as const, entries: {} }, error: false }; setStore(result.store); setStorageError(result.error) }
     read(); window.addEventListener('storage', read); window.addEventListener('focus', read)
     return () => { window.removeEventListener('storage', read); window.removeEventListener('focus', read) }
   }, [user])
-  const filtered = useMemo(() => filterGames(GAMES_DATA, category, search, key => t(key)), [category, search, t])
+  const showShiritori = !!shiritori.data?.enabled && shiritoriEnabled
+  const filtered = useMemo(() => filterGames(showShiritori ? [FREE_SHIRITORI, ...GAMES_DATA] : GAMES_DATA,
+    category, search, key => t(key)), [category, search, showShiritori, t])
   const closeGuide = useCallback(() => setGuide(null), [])
   const close = useCallback(() => setSelected(null), [])
   const openGame = (game: HubGame) => { if (game.engine) setSelected(game); else navigate(game.to) }
@@ -37,6 +42,14 @@ export default function GameHubContent() {
     {user&&<ArcadeDashboard key={user.id} />}
     <section className="mt-8" aria-labelledby="gh-library-title"><div className="mb-4 flex flex-wrap items-end justify-between gap-2"><div><h2 id="gh-library-title" className="text-xl font-extrabold tracking-tight sm:text-2xl">{t('arcade.libraryTitle')}</h2><p className="mt-1 text-sm text-[color:var(--text-muted)]">{t('arcade.libraryDescription')}</p></div><span role="status" aria-live="polite" className="text-xs font-semibold text-[color:var(--text-muted)]">{t('arcade.resultCount', { count: filtered.length })}</span></div>
       <FilterBar category={category} onCategory={setCategory} search={search} onSearch={setSearch} />
+      {user && <details className="gh-glass mt-3 rounded-xl px-4 py-2">
+        <summary className="min-h-[36px] cursor-pointer py-2 text-sm font-semibold"><Settings2 size={16} className="mr-2 inline" aria-hidden="true" />{t('freeShiritori.gameSettings')}</summary>
+        <label className="flex min-h-[44px] items-center gap-3 text-sm">
+          <input type="checkbox" checked={shiritoriEnabled} onChange={event => setShiritoriEnabled(event.target.checked)} />
+          {t('freeShiritori.showGame')}
+        </label>
+        {shiritori.isError || shiritori.data?.enabled === false ? <p className="mb-2 text-sm text-[color:var(--text-muted)]">{t('freeShiritori.unavailable')}</p> : null}
+      </details>}
       {storageError && <p role="alert" className="mt-4 text-sm text-[color:var(--text-muted)]">{t('minigames.storageError')}</p>}
       {category === 'ranked' && <p className="gh-glass mt-4 rounded-2xl p-5 text-sm text-[color:var(--text-muted)]">{t('arcade.rankedNotice')}</p>}
       {filtered.length ? <div className="mt-5 grid gap-5 sm:grid-cols-2 xl:grid-cols-3">{filtered.map(game => <GameCard key={game.id} game={game} record={gameRecord(game, store.entries)} onSelect={() => openGame(game)} onGuide={() => setGuide(game)} />)}</div> : <div className="gh-glass mt-5 flex flex-col items-center rounded-3xl px-5 py-14 text-center"><SearchX size={36} className="mb-4 text-[color:var(--text-muted)]" aria-hidden="true" /><h3 className="text-lg font-bold">{t('arcade.emptyTitle')}</h3><p className="mt-2 text-sm text-[color:var(--text-muted)]">{t('arcade.emptyDescription')}</p><button type="button" onClick={() => { setCategory('all'); setSearch('') }} className="mt-5 min-h-[44px] rounded-full bg-[color:var(--accent)] px-5 py-2 text-sm font-semibold text-[color:var(--text)]">{t('arcade.resetFilters')}</button></div>}

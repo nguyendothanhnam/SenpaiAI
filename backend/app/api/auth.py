@@ -1,7 +1,13 @@
-from fastapi import APIRouter, Depends, HTTPException, status, Query
+import asyncio
+
+from fastapi import APIRouter, Depends, HTTPException, Request, Response, status, Query
+from starlette.concurrency import run_in_threadpool
 from sqlalchemy.orm import Session
 from datetime import timedelta, datetime
+from typing import Literal
 
+from ..data.avatar_catalog import AVATAR_COLORS, PRESET_AVATARS, is_unlocked
+from ..services import avatar_media
 from ..core.database import get_db
 from ..core.auth import (
     verify_password,
@@ -10,13 +16,18 @@ from ..core.auth import (
     get_current_active_user
 )
 from ..core.config import settings
-from ..models.database import User as UserDB, GrammarTranslationReport, MinigameRewardRound
+from ..models.database import (
+    GrammarTranslationReport, MinigameRewardRound, ShiritoriAction, ShiritoriMatch, User as UserDB, UserBadge,
+)
 from ..models.schemas import (
+    AvatarCatalog,
+    AvatarUpdate,
     UserCreate,
     UserLogin,
     User,
     UserUpdate,
-    Token
+    Token,
+    UserAvatar,
 )
 
 router = APIRouter(prefix="/auth", tags=["authentication"])
@@ -175,6 +186,102 @@ async def update_current_user(
         )
 
 
+@router.get("/me/avatar/catalog", response_model=AvatarCatalog)
+def get_avatar_catalog(_current_user: UserDB = Depends(get_current_active_user)):
+    return {
+        "presets": [
+            {**item, "unlocked": is_unlocked(item)}
+            for item in PRESET_AVATARS.values()
+        ],
+        "colors": AVATAR_COLORS,
+        "upload": avatar_media.upload_policy(),
+    }
+
+
+@router.put("/me/avatar", response_model=UserAvatar)
+def set_current_avatar(
+    payload: AvatarUpdate,
+    current_user: UserDB = Depends(get_current_active_user),
+    db: Session = Depends(get_db),
+):
+    if payload.type == "preset":
+        preset = PRESET_AVATARS.get(payload.code)
+        if preset is None or payload.color is not None:
+            raise HTTPException(status_code=422, detail="avatar_invalid_selection")
+        if not is_unlocked(preset):
+            raise HTTPException(status_code=403, detail="avatar_locked")
+        return avatar_media.save_choice(db, current_user.id, "preset", code=payload.code)
+
+    if payload.code is not None:
+        raise HTTPException(status_code=422, detail="avatar_invalid_selection")
+    if payload.color is not None and payload.color not in AVATAR_COLORS:
+        raise HTTPException(status_code=422, detail="avatar_invalid_color")
+    return avatar_media.save_choice(db, current_user.id, "initials", color=None if payload.color == "theme" else payload.color)
+
+
+@router.delete("/me/avatar", response_model=UserAvatar)
+def reset_current_avatar(
+    current_user: UserDB = Depends(get_current_active_user),
+    db: Session = Depends(get_db),
+):
+    return avatar_media.save_choice(db, current_user.id, "initials")
+
+
+@router.post("/me/avatar/upload", response_model=UserAvatar)
+async def upload_current_avatar(
+    request: Request,
+    x: float = Query(0.5, ge=0, le=1),
+    y: float = Query(0.5, ge=0, le=1),
+    zoom: float = Query(1, ge=1, le=avatar_media.MAX_ZOOM),
+    current_user: UserDB = Depends(get_current_active_user),
+    db: Session = Depends(get_db),
+):
+    user_id = current_user.id
+    with avatar_media.upload_slot():
+        await run_in_threadpool(avatar_media.reserve_attempt, db, user_id)
+        length = request.headers.get("content-length", "")
+        if length.isascii() and length.isdecimal() and (len(length) > 20 or int(length) > avatar_media.MAX_BYTES):
+            raise HTTPException(413, detail="avatar_image_too_large")
+        body = bytearray()
+        try:
+            async with asyncio.timeout(20):
+                async for chunk in request.stream():
+                    if len(body) + len(chunk) > avatar_media.MAX_BYTES:
+                        raise HTTPException(413, detail="avatar_image_too_large")
+                    body.extend(chunk)
+        except TimeoutError as error:
+            raise HTTPException(408, detail="avatar_upload_timeout") from error
+        image = await run_in_threadpool(avatar_media.sanitize, body, x, y, zoom)
+        return await run_in_threadpool(avatar_media.save_upload, db, user_id, image)
+
+
+@router.get("/me/avatar/image/{key}")
+def get_current_avatar_image(
+    key: str,
+    request: Request,
+    representation: Literal["webp", "base64"] = "webp",
+    current_user: UserDB = Depends(get_current_active_user),
+):
+    if current_user.avatar_type != "upload" or key != current_user.avatar_upload_key:
+        raise HTTPException(404, detail="avatar_image_missing")
+    image = avatar_media.read_avatar(key)
+    if image is None:
+        raise HTTPException(404, detail="avatar_image_missing")
+    etag = f'"{key}-{representation}"'
+    headers = {
+        "Cache-Control": "private, no-cache",
+        "Vary": "Authorization",
+        "ETag": etag,
+        "X-Content-Type-Options": "nosniff",
+    }
+    if request.headers.get("if-none-match") == etag:
+        return Response(status_code=304, headers=headers)
+    if representation == "base64":
+        from fastapi.responses import JSONResponse
+        return JSONResponse(avatar_media.avatar_export(image), headers=headers)
+    return Response(image, media_type="image/webp", headers=headers)
+
+
 @router.get("/me/export/download")
 def download_personal_data(
         format: str = Query("json", pattern="^(json|zip)$"),
@@ -245,11 +352,13 @@ async def export_user_data(
         reminder_settings = db.query(ReminderSettings).filter(ReminderSettings.user_id == current_user.id).first()
 
         from ..services.flashcards import export_data as export_flashcards
-        from ..services.personal_export import legacy_pet_data
+        from ..services.personal_export import export_badge_data, export_shiritori_data, legacy_pet_data
         # Format data for export
         export_data = {
             "flashcards": export_flashcards(db, current_user.id),
             "pet_companion": legacy_pet_data(db, current_user.id),
+            "badges": export_badge_data(db, current_user.id),
+            "shiritori": export_shiritori_data(db, current_user.id),
             "learning_progress": export_progress(LearningSnapshot(db, current_user)),
             "minigame_learning_events": [{"event_id":row.event_key,"game":row.game,"source_type":row.source_type,"source_id":row.source_id,"action":row.action,"answer":row.answer,"level":row.jlpt_level,"created_at":row.created_at.isoformat()}
                 for row in db.query(MinigameLearningEvent).filter_by(user_id=current_user.id).order_by(MinigameLearningEvent.id).all()],
@@ -274,6 +383,12 @@ async def export_user_data(
                 "current_jlpt_level": current_user.current_jlpt_level,
                 "learning_goals": current_user.learning_goals,
                 "ui_language": current_user.ui_language,
+                "avatar_type": current_user.avatar_type,
+                "avatar_code": current_user.avatar_code,
+                "avatar_color": current_user.avatar_color,
+                "avatar_updated_at": current_user.avatar_updated_at,
+                "avatar_upload_window_at": current_user.avatar_upload_window_at,
+                "avatar_upload_attempts": current_user.avatar_upload_attempts,
                 "created_at": current_user.created_at.isoformat() if current_user.created_at else None,
             },
             "chat_history": [
@@ -380,6 +495,8 @@ async def export_user_data(
             "total_learning_sessions": len(learning_sessions),
         }
 
+        if current_user.avatar_upload_key:
+            export_data["avatar_image"] = avatar_media.avatar_export(avatar_media.read_avatar(current_user.avatar_upload_key))
         return export_data
 
     except Exception as e:
@@ -430,7 +547,7 @@ async def reset_user_progress(
             "message": "Progress reset successfully",
             "reset_items": ["chat_history", "chat_conversations", "voice_conversations", "learning_sessions", "grammar_practice_attempts", "exercise_history", "kanji_writing_attempts", "kanji_writing_reports", "chat_answer_feedback", "minigame_learning_events", "flashcard_progress", "flashcard_sessions", "flashcard_assessments"],
             "preserved_chat_items": ["chat_folders"],
-            "preserved_items": ["rewards", "daily_tasks", "study_item_stats", "reminder_settings", "push_subscriptions", "flashcard_decks", "flashcard_cards", "flashcard_transfers", "user_pets", "pet_events", "pet_inventory", "pet_equipment"],
+            "preserved_items": ["rewards", "daily_tasks", "study_item_stats", "reminder_settings", "push_subscriptions", "flashcard_decks", "flashcard_cards", "flashcard_transfers", "user_pets", "pet_events", "pet_inventory", "pet_equipment", "user_badges"],
             "preserved_reason": "Giữ điểm, nhiệm vụ và thống kê học để tránh làm lại nhằm nhận điểm lần nữa.",
         }
 
@@ -450,6 +567,8 @@ async def delete_current_user(
     """Delete current user account."""
     from ..services.exercise_selection import clear_history
     try:
+        current_user = avatar_media.lock_owner(db, current_user.id)
+        avatar_key = current_user.avatar_upload_key
         clear_history(db, current_user.id)
         from ..services.flashcards import clear_data
         clear_data(db, current_user.id, decks=True)
@@ -461,6 +580,8 @@ async def delete_current_user(
         # Delete related data first
         db.query(GrammarTranslationReport).filter_by(user_id=current_user.id).delete(synchronize_session=False)
         db.query(MinigameRewardRound).filter_by(user_id=current_user.id).delete(synchronize_session=False)
+        db.query(ShiritoriAction).filter_by(user_id=current_user.id).delete(synchronize_session=False)
+        db.query(ShiritoriMatch).filter_by(user_id=current_user.id).delete(synchronize_session=False)
         db.query(MinigameLearningEvent).filter_by(user_id=current_user.id).delete(synchronize_session=False)
         db.query(UserKanjiNote).filter_by(user_id=current_user.id).delete(synchronize_session=False)
         db.query(ChatAnswerFeedback).filter_by(user_id=current_user.id).delete(synchronize_session=False)
@@ -490,6 +611,7 @@ async def delete_current_user(
         db.query(UserPet).filter_by(user_id=current_user.id).delete(synchronize_session=False)
         db.query(StudyItemStat).filter(StudyItemStat.user_id == current_user.id).delete(synchronize_session=False)
         db.query(Notification).filter(Notification.user_id == current_user.id).delete(synchronize_session=False)
+        db.query(UserBadge).filter_by(user_id=current_user.id).delete(synchronize_session=False)
         db.query(PushSubscription).filter(PushSubscription.user_id == current_user.id).delete(synchronize_session=False)
         db.query(ReminderSettings).filter(ReminderSettings.user_id == current_user.id).delete(synchronize_session=False)
 
@@ -508,8 +630,11 @@ async def delete_current_user(
 
         # Delete user
         db.query(WeeklyLearningGoal).filter_by(user_id=current_user.id).delete(synchronize_session=False)
+        avatar_media.retire_avatar(db, avatar_key)
         db.delete(current_user)
         db.commit()
+        if avatar_key:
+            avatar_media.remove_due(db, avatar_key)
 
         return None
 

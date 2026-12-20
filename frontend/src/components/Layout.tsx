@@ -12,6 +12,7 @@ import LanguageSwitcher from './LanguageSwitcher'
 import NotificationBell from './notifications/NotificationBell'
 import SidebarNav from './layout/SidebarNav'
 import UserMenu from './layout/UserMenu'
+import Avatar from './Avatar'
 import { useQuery } from 'react-query'
 import { placementAPI } from '../services/placement'
 import { usePetLevelNotice } from '../features/pets/usePet'
@@ -52,7 +53,7 @@ export default function Layout({ children, placementRequired = false }: LayoutPr
         <aside className="theme-sidebar fixed inset-y-0 left-0 flex w-72 max-w-[85vw] flex-col shadow-xl">
           <div className="flex items-center justify-between">{brand}<button type="button" onClick={() => setSidebarOpen(false)} aria-label={t('closeMenu')} className="mr-3 rounded-lg p-2 text-[color:var(--primary-contrast)] hover:bg-white/10"><X className="h-5 w-5" /></button></div>
           <SidebarNav onNavigate={() => setSidebarOpen(false)} />
-          <UserMenu username={user?.username} level={level} points={rewards?.points_balance} onLogout={logout} onNavigate={() => setSidebarOpen(false)} />
+          <UserMenu user={user ?? undefined} level={level} points={rewards?.points_balance} onLogout={logout} onNavigate={() => setSidebarOpen(false)} />
         </aside>
       </div>
 
@@ -61,22 +62,25 @@ export default function Layout({ children, placementRequired = false }: LayoutPr
         <div className="theme-sidebar flex min-h-0 flex-1 flex-col border-r border-[color:var(--border)]">
           {brand}
           <SidebarNav />
-          <UserMenu username={user?.username} level={level} points={rewards?.points_balance} onLogout={logout} />
+          <UserMenu user={user ?? undefined} level={level} points={rewards?.points_balance} onLogout={logout} />
         </div>
       </aside>
 
       <div className="lg:pl-64">
-        <div className="theme-topbar sticky top-0 z-40 flex h-16 shrink-0 items-center gap-x-1 border-b border-[color:var(--border)] px-3 shadow-sm backdrop-blur sm:gap-x-6 sm:px-6 lg:px-8">
+        <div className="theme-topbar sticky top-0 z-40 flex h-16 shrink-0 items-center gap-x-1 border-b border-[color:var(--border)] px-2 shadow-sm backdrop-blur min-[400px]:px-3 sm:gap-x-6 sm:px-6 lg:px-8">
           <button type="button" aria-label={t('openMenu')} className="-m-2.5 rounded-lg p-2.5 text-[color:var(--primary)] transition-colors hover:opacity-75 lg:hidden" onClick={() => setSidebarOpen(true)}><Menu className="h-6 w-6" /></button>
-          <div className="flex min-w-0 flex-1 self-stretch sm:gap-x-4 lg:gap-x-6"><div className="flex flex-1" /><div className="flex items-center gap-x-1 sm:gap-x-3 lg:gap-x-6">
+          <div className="flex min-w-0 flex-1 self-stretch sm:gap-x-4 lg:gap-x-6"><div className="flex flex-1" /><div className="flex min-w-0 items-center min-[400px]:gap-x-1 sm:gap-x-3 lg:gap-x-6">
             <div className="hidden lg:block lg:h-6 lg:w-px lg:bg-[color:var(--border)]" />
-            <Link to="/shop" title={goldBalance} aria-label={goldBalance} className="inline-flex items-center gap-1 rounded-pill bg-[color:var(--accent)] px-1.5 py-1.5 text-xs font-semibold text-[color:var(--primary)] sm:px-3 sm:text-sm"><Coins aria-hidden="true" className="h-4 w-4 shrink-0" /><span className="max-w-[2.5rem] truncate sm:max-w-none">{rewards?.points_balance ?? '—'}</span></Link>
-            <Link to="/daily" title={t('dailyStreak')} className="inline-flex items-center gap-1 rounded-pill bg-[color:var(--accent)] px-1.5 py-1.5 text-xs font-semibold text-[color:var(--primary)] sm:px-3 sm:text-sm"><Flame className="h-4 w-4 shrink-0" /><span>{rewards?.current_streak ?? 0}</span></Link>
+            <Link to="/shop" title={goldBalance} aria-label={goldBalance} className="inline-flex min-w-0 items-center gap-1 rounded-pill bg-[color:var(--accent)] px-1.5 py-1.5 text-xs font-semibold text-[color:var(--primary)] sm:px-3 sm:text-sm"><Coins aria-hidden="true" className="h-4 w-4 shrink-0" /><span className="max-w-[2.5rem] truncate sm:max-w-none">{rewards?.points_balance ?? '—'}</span></Link>
+            <Link to="/daily" title={t('dailyStreak')} className="inline-flex min-w-0 items-center gap-1 rounded-pill bg-[color:var(--accent)] px-1.5 py-1.5 text-xs font-semibold text-[color:var(--primary)] sm:px-3 sm:text-sm"><Flame className="h-4 w-4 shrink-0" /><span className="truncate">{rewards?.current_streak ?? 0}</span></Link>
             <span className="hidden text-sm text-[color:var(--text-muted)] md:inline">{t('jlptLevel')}</span>
             <span className="hidden rounded-pill bg-[color:var(--accent)] px-2 py-1 text-xs font-semibold text-[color:var(--primary)] min-[360px]:inline sm:px-3 sm:text-sm">{level}</span>
             <LanguageSwitcher compact />
             <NotificationBell />
             <button type="button" onClick={toggleMode} aria-label={isDark ? t('switchLight') : t('switchDark')} title={t('mode', { mode })} className="rounded-full p-2 text-[color:var(--text-muted)] transition-colors hover:bg-[color:var(--accent)] hover:text-[color:var(--primary)]">{isDark ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}</button>
+            {user && <Link to="/profile" aria-label={t('profile')} className="grid h-10 w-9 shrink-0 place-items-center rounded-full focus-visible:outline focus-visible:outline-2 focus-visible:outline-[color:var(--primary)] min-[400px]:w-10">
+              <Avatar user={user} size="small" decorative />
+            </Link>}
           </div></div>
         </div>
         <main className="py-6"><div className={wideContent ? "w-full px-4 sm:px-6" : "mx-auto max-w-7xl px-4 sm:px-6 lg:px-8"}>{children}</div></main>

@@ -201,6 +201,7 @@ chroma_db/
 */chroma_db/
 backend/models/
 backend/media/
+/media/avatars/
 
 # Docker
 .dockerignore

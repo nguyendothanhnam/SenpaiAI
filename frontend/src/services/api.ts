@@ -1,6 +1,8 @@
 import { installSessionTransport } from './sessionTransport'
 import axios from 'axios'
 import type { ExplanationDetails } from '../components/questions/AnswerExplanation'
+import type { AvatarCatalog, AvatarCrop, AvatarSelection, UserAvatar } from './avatarTypes'
+export type { AvatarCatalog, AvatarCrop, AvatarSelection, UserAvatar } from './avatarTypes'
 
 const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || 'http://localhost:8000/api'
 
@@ -13,6 +15,8 @@ export const api = axios.create({
 
 export const maintainSession = installSessionTransport(api)
 
+export type AvatarSave = AvatarSelection | { type: 'upload'; file: File; crop: AvatarCrop }
+
 // API endpoints
 export const authAPI = {
   login: (email: string, password: string) =>
@@ -20,6 +24,15 @@ export const authAPI = {
   register: (email: string, username: string, password: string) =>
     api.post('/auth/register', { email, username, password }),
   getMe: () => api.get('/auth/me'),
+  getAvatarCatalog: () => api.get<AvatarCatalog>('/auth/me/avatar/catalog'),
+  setAvatar: (selection: AvatarSelection) => api.put<UserAvatar>('/auth/me/avatar', selection),
+  resetAvatar: () => api.delete<UserAvatar>('/auth/me/avatar'),
+  uploadAvatar: (file: File, crop: AvatarCrop) => api.post<UserAvatar>('/auth/me/avatar/upload', file, {
+    params: crop,
+    headers: { 'Content-Type': 'application/octet-stream' },
+    timeout: 30000,
+  }),
+  getAvatarImage: (path: string) => api.get<Blob>(path, { responseType: 'blob' }),
   exportFile: (format: 'json' | 'zip' | 'html', language: 'vi' | 'en') =>
     api.get<Blob>(format === 'html' ? '/auth/me/export/report' : '/auth/me/export/download', {
       params: format === 'html' ? { language } : { format }, responseType: 'blob', timeout: 180000,

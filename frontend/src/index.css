@@ -4,6 +4,21 @@
 @tailwind components;
 @tailwind utilities;
 
+[data-badge-tier='bronze'] { --badge-tone: var(--badge-bronze); }
+[data-badge-tier='silver'] { --badge-tone: var(--badge-silver); }
+[data-badge-tier='gold'] { --badge-tone: var(--badge-gold); }
+
+.achievement-card[data-earned='true'] {
+  border-color: color-mix(in srgb, var(--badge-tone) 58%, var(--border));
+}
+
+.achievement-card-check {
+  color: var(--badge-tone);
+  border-color: color-mix(in srgb, var(--badge-tone) 55%, var(--border));
+  background: color-mix(in srgb, var(--badge-tone) 12%, var(--bg-elevated));
+}
+
+.badge-progress { background: var(--badge-tone); }
 
 @layer base {
   :root {
@@ -34,6 +49,9 @@
     --muted: 210 40% 96%;
     --muted-foreground: 215.4 16.3% 46.9%;
     --accent: #ffedd5;
+    --badge-bronze: #875136;
+    --badge-silver: #526b83;
+    --badge-gold: #89640c;
     --accent-foreground: 222.2 47.4% 11.2%;
     --destructive: 0 84.2% 60.2%;
     --destructive-foreground: 210 40% 98%;
@@ -64,6 +82,9 @@
     --muted: 217.2 32.6% 17.5%;
     --muted-foreground: 215 20.2% 65.1%;
     --accent: #3d2a1d;
+    --badge-bronze: #f6ac80;
+    --badge-silver: #a9c9e9;
+    --badge-gold: #f7d479;
     --accent-foreground: 210 40% 98%;
     --destructive: 0 62.8% 30.6%;
     --destructive-foreground: 210 40% 98%;

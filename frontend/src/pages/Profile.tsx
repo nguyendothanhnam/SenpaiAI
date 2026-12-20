@@ -1,20 +1,25 @@
 import { useRef, useState, type KeyboardEvent } from 'react'
-import { ClipboardList, LayoutGrid, Settings2 } from 'lucide-react'
+import { Award, ClipboardList, LayoutGrid, Settings2 } from 'lucide-react'
 import { useForm, useWatch } from 'react-hook-form'
 import { useMutation, useQueryClient } from 'react-query'
 import { useTranslation } from 'react-i18next'
+import { useSearchParams } from 'react-router-dom'
 import toast from 'react-hot-toast'
 import AccountSettingsTab, { goalCompletionKey, type ProfileFormData } from '../components/profile/AccountSettingsTab'
+import AvatarPickerDialog from '../components/profile/AvatarPickerDialog'
+import BadgesTab from '../components/profile/BadgesTab'
 import OverviewTab from '../components/profile/OverviewTab'
 import ProfileHeroCard from '../components/profile/ProfileHeroCard'
 import TestHistoryTab from '../components/profile/TestHistoryTab'
 import { authAPI } from '../services/api'
 import { useAuth } from '../services/auth'
 import { useRewardsMe } from '../services/rewards'
+import { useBadgeCollection } from '../services/badges'
 import { getErrorMessage } from '../utils/getErrorMessage'
 
 const tabs = [
   { id: 'overview', icon: LayoutGrid },
+  { id: 'badges', icon: Award },
   { id: 'account', icon: Settings2 },
   { id: 'history', icon: ClipboardList },
 ] as const
@@ -28,10 +33,16 @@ export default function Profile() {
 
 function ProfileContent({ user }: { user: User }) {
   const { t } = useTranslation('profile')
-  const { refreshUser } = useAuth()
+  const { refreshUser, saveAvatar } = useAuth()
   const queryClient = useQueryClient()
   const { data: rewards } = useRewardsMe(user.id)
-  const [tab, setTab] = useState<Tab>('overview')
+  const [params, setParams] = useSearchParams()
+  const tab = tabs.find(item => item.id === params.get('tab'))?.id || 'overview'
+  const badgeGroup = params.get('group')
+  const badges = useBadgeCollection(user.id)
+  const pinnedBadges = (badges.data?.items || []).filter(item => item.pin_slot !== null)
+    .sort((a, b) => (a.pin_slot ?? 0) - (b.pin_slot ?? 0))
+  const [avatarOpen, setAvatarOpen] = useState(false)
   const tabRefs = useRef<Partial<Record<Tab, HTMLButtonElement | null>>>({})
   const panels = useRef<Partial<Record<Tab, HTMLElement | null>>>({})
   const saving = useRef(false)
@@ -80,6 +91,17 @@ function ProfileContent({ user }: { user: User }) {
     if (!synced) toast.error(t('redesign.completionStorageError'))
   }
 
+  function setTab(next: Tab) {
+    if (tab === next) return
+    setParams(current => {
+      const updated = new URLSearchParams(current)
+      if (next === 'overview') updated.delete('tab')
+      else updated.set('tab', next)
+      if (next !== 'badges') updated.delete('group')
+      return updated
+    }, { replace: true })
+  }
+
   function handleTabKey(event: KeyboardEvent<HTMLButtonElement>, index: number) {
     const target = { ArrowLeft: (index + tabs.length - 1) % tabs.length, ArrowRight: (index + 1) % tabs.length, Home: 0, End: tabs.length - 1 }[event.key]
     if (target === undefined) return
@@ -99,8 +121,13 @@ function ProfileContent({ user }: { user: User }) {
   }
 
   return <div className="mx-auto max-w-6xl space-y-5 text-[color:var(--text)] sm:space-y-6">
-    <ProfileHeroCard user={user} rewards={rewards} goalCount={goals.length} />
-    <div role="tablist" aria-label={t('title')} className="grid grid-cols-3 gap-1 rounded-2xl border border-[color:var(--border)] bg-[color:var(--card-glass)] p-1 backdrop-blur-md sm:inline-grid sm:min-w-[32rem]">
+    <ProfileHeroCard user={user} rewards={rewards} goalCount={goals.length} pinnedBadges={pinnedBadges}
+      onBadges={() => openTab('badges')} onEditAvatar={() => setAvatarOpen(true)} />
+    {avatarOpen && <AvatarPickerDialog user={user} onClose={() => setAvatarOpen(false)} onSave={async selection => {
+      await saveAvatar(selection)
+      toast.success(t('avatar.saved'))
+    }} />}
+    <div role="tablist" aria-label={t('title')} className="grid grid-cols-4 gap-1 rounded-2xl border border-[color:var(--border)] bg-[color:var(--card-glass)] p-1 backdrop-blur-md sm:inline-grid sm:min-w-[32rem]">
       {tabs.map(({ id, icon: Icon }, index) => <button
         key={id} id={`profile-tab-${id}`} role="tab" type="button" aria-selected={tab === id} aria-controls={`profile-panel-${id}`}
         ref={element => { tabRefs.current[id] = element }} tabIndex={tab === id ? 0 : -1}
@@ -118,6 +145,8 @@ function ProfileContent({ user }: { user: User }) {
       {tab === id && (id === 'overview'
         ? <OverviewTab account={user.id} level={user.current_jlpt_level} rewards={rewards}
             onLevel={() => openTab('history')} onGoals={() => openTab('account', 'profile-new-goal')} />
+        : id === 'badges'
+          ? <BadgesTab key={badgeGroup} userId={user.id} collection={badges} initialGroup={badgeGroup} />
         : id === 'account'
           ? <AccountSettingsTab account={user.id} email={user.email} level={user.current_jlpt_level} form={form}
               goals={goals} completed={completed} onToggleGoal={toggleGoal} onSave={save} saving={update.isLoading} />

@@ -10,8 +10,8 @@ const config: ExpoConfig = {
   version: '0.3.0',
   description: vi.phase3.description,
   locales: {
-    vi: { ios: { NSMicrophoneUsageDescription: vi.parity.microphoneUsage, NSLocalNetworkUsageDescription: vi.phase3.localNetworkUsage }, android: { app_name: 'SenpaiAI' } },
-    en: { ios: { NSMicrophoneUsageDescription: en.parity.microphoneUsage, NSLocalNetworkUsageDescription: en.phase3.localNetworkUsage }, android: { app_name: 'SenpaiAI' } },
+    vi: { ios: { NSMicrophoneUsageDescription: vi.parity.microphoneUsage, NSLocalNetworkUsageDescription: vi.phase3.localNetworkUsage, NSPhotoLibraryUsageDescription: vi.avatarPhotoPermission }, android: { app_name: 'SenpaiAI' } },
+    en: { ios: { NSMicrophoneUsageDescription: en.parity.microphoneUsage, NSLocalNetworkUsageDescription: en.phase3.localNetworkUsage, NSPhotoLibraryUsageDescription: en.avatarPhotoPermission }, android: { app_name: 'SenpaiAI' } },
   },
   icon: './assets/icon.png',
   backgroundColor: '#fff7ed',
@@ -21,6 +21,7 @@ const config: ExpoConfig = {
   platforms: ['android', 'ios'],
   plugins: [
     ['expo-audio', { microphonePermission: vi.parity.microphoneUsage, recordAudioAndroid: true, enableBackgroundRecording: false, enableBackgroundPlayback: false }],
+    ['expo-image-picker', { photosPermission: vi.avatarPhotoPermission, cameraPermission: false, microphonePermission: vi.parity.microphoneUsage }],
     'expo-router', 'expo-secure-store', 'expo-localization', 'expo-status-bar', 'expo-font', 'expo-notifications', 'expo-sharing',
     ['expo-build-properties', { android: { usesCleartextTraffic: process.env.SENPAIAI_DEV_BUILD === '1' || (process.env.EXPO_PUBLIC_API_URL?.startsWith('http://') ?? false) } }],
   ],

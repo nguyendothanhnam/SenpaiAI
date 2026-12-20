@@ -23,13 +23,14 @@ import { NotificationProvider } from '../src/features/reminders/NotificationProv
 import { LocalReminderProvider } from '../src/features/reminders/LocalReminderProvider'
 import { KanjiLookupProvider } from '../src/components/KanjiLookup'
 import { PlacementInvitation } from '../src/components/placement/PlacementInvitation'
+import BadgeNotice from '../src/components/BadgeNotice'
 
 export function ErrorBoundary({ retry }: ErrorBoundaryProps) {
   return <SafeAreaProvider><I18nextProvider i18n={i18n}><ThemeProvider><ThemeBackdrop><ErrorScreen retry={() => void retry()} /></ThemeBackdrop></ThemeProvider></I18nextProvider></SafeAreaProvider>
 }
 
 function Navigation() {
-  const { status, retry, logout, expired, renewalWarning } = useAuth()
+  const { status, user, retry, logout, expired, renewalWarning } = useAuth()
   const { ready: languageReady } = useLanguage()
   const { ready: themeReady, colors, resolvedMode } = useTheme()
   const { t } = useTranslation('mobile')
@@ -55,6 +56,8 @@ function Navigation() {
       <Stack.Protected guard={status === 'authenticated'}>
         <Stack.Screen name="placement" options={{ headerShown: true, title: i18n.t('title', { ns: 'placement' }), headerStyle: { backgroundColor: colors.card }, headerTintColor: colors.text }} />
         <Stack.Screen name="(tabs)" />
+        <Stack.Screen name="pets" options={{ headerShown: true, title: i18n.t('pageTitle', { ns: 'pets' }), headerStyle: { backgroundColor: colors.card }, headerTintColor: colors.text }} />
+        <Stack.Screen name="badges" options={{ headerShown: true, title: i18n.t('badges.title', { ns: 'profile' }), headerStyle: { backgroundColor: colors.card }, headerTintColor: colors.text }} />
         {['listening', 'listening/[id]', 'learning', 'voice', 'listening-editor'].map(name => <Stack.Screen key={name} name={name} options={{ headerShown: true, title: t(name === 'learning' ? 'parity.learning' : name === 'voice' ? 'parity.voice' : 'parity.listening'), headerStyle: { backgroundColor: colors.card }, headerTintColor: colors.text }} />)}
         {['notifications', 'reminder-settings'].map(name => <Stack.Screen key={name} name={name} options={{ headerShown: true, title: name === 'notifications' ? i18n.t('notifications.title') : t('reminders.title'), headerStyle: { backgroundColor: colors.card }, headerTintColor: colors.text }} />)}
         {['games/index', 'games/[game]'].map(name => <Stack.Screen key={name} name={name} options={{ headerShown: true, title: i18n.t('minigames.title'), headerStyle: { backgroundColor: colors.card }, headerTintColor: colors.text }} />)}
@@ -68,6 +71,7 @@ function Navigation() {
       <Stack.Screen name="+not-found" />
     </Stack>
     <PlacementInvitation />
+    {status === 'authenticated' && user && !expired && <BadgeNotice key={user.id} userId={user.id} />}
   </>
 }
 

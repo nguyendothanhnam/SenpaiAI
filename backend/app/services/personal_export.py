@@ -25,7 +25,7 @@ def export_day():
     return datetime.now(ZoneInfo(settings.app_timezone)).date().isoformat()
 
 # Explicit model registry; child tables are scoped through their owning parent.
-MODELS = [m.User, m.WeeklyLearningGoal, m.ChatFolder, m.ChatConversation,
+MODELS = [m.User, m.UserBadge, m.WeeklyLearningGoal, m.ChatFolder, m.ChatConversation,
           m.ChatHistory, m.VoiceConversation, m.ChatAnswerFeedback, m.GrammarTranslationReport, m.MinigameRewardRound,
           m.LearningSession, m.DailyTask, m.DailyTaskItem, m.StudyItemStat,
           m.UserGameProfile, m.PointTransaction, m.UserUnlockedItem,
@@ -35,12 +35,13 @@ MODELS = [m.User, m.WeeklyLearningGoal, m.ChatFolder, m.ChatConversation,
           m.FlashcardDeck, m.FlashcardCard, m.FlashcardProgress,
           m.FlashcardSession, m.FlashcardAssessment, m.FlashcardTransfer,
           m.ReminderSettings, m.Notification, m.UserKanjiNote, m.UserKanjiStudyProgress,
-          m.KanjiWritingAttempt, m.KanjiWritingReport, m.MinigameLearningEvent,
+          m.KanjiWritingAttempt, m.KanjiWritingReport, m.MinigameLearningEvent, m.ShiritoriMatch, m.ShiritoriAction,
           m.InternshipProfile, m.InternshipSession, m.ListeningLesson, m.GrammarQuestion, m.Document, m.GrammarLessonProgress, m.GrammarGeneratedSet]
 
 # Frozen public field lists are populated below, never from row.__dict__.
 FIELDS = {'minigame_reward_rounds':['id','user_id','client_id','game','level','started_at','finished_at','coins','result','pet_context'], 'grammar_translation_reports':['id','user_id','text','translation','comment','created_at'], 'grammar_generated_sets': ['id','user_id','title','jlpt_level','question_ids','question_types','report','last_session_id','created_at'], 'grammar_lesson_progress': ['user_id', 'lesson_id', 'status', 'updated_at'],
  'documents': ['id', 'user_id', 'title', 'content', 'document_type', 'jlpt_level', 'tags', 'source_url', 'created_at', 'updated_at'],
+ 'user_badges': ['user_id', 'badge_code', 'tier', 'earned_at', 'progress_snapshot', 'coins_granted', 'seen_at', 'pin_slot'],
  'user_pets': ['user_id', 'species', 'name', 'enabled', 'level', 'exp', 'satiety_value', 'happiness',
                'adopted_at', 'state_updated_at', 'last_interaction_at', 'enabled_since', 'last_fed_date', 'last_study_date',
                'food_exp_day', 'food_exp_bonus'],
@@ -58,7 +59,13 @@ FIELDS = {'minigame_reward_rounds':['id','user_id','client_id','game','level','s
            'placement_override',
            'learning_goals',
            'exercise_points',
-           'ui_language'],
+           'ui_language',
+           'avatar_type',
+           'avatar_code',
+           'avatar_color',
+           'avatar_updated_at',
+           'avatar_upload_window_at',
+           'avatar_upload_attempts'],
  'weekly_learning_goals': ['user_id', 'study_days', 'lessons', 'updated_at'],
  'chat_folders': ['id', 'user_id', 'name', 'sort_order', 'created_at'],
  'chat_conversations': ['id',
@@ -387,6 +394,11 @@ FIELDS = {'minigame_reward_rounds':['id','user_id','client_id','game','level','s
                        'created_at']}
 
 
+FIELDS["shiritori_matches"] = ["id", "user_id", "level", "difficulty", "mode", "state", "created_at",
+                               "opens_at", "deadline_at", "finished_at"]
+FIELDS["shiritori_actions"] = ["id", "user_id", "match_id", "kind", "response", "created_at"]
+
+
 def scoped(model, uid):
     if model is m.User:
         return model.id == uid
@@ -405,6 +417,21 @@ def scoped(model, uid):
 
 def encode(value):
     return json.dumps(value, ensure_ascii=False, default=str, separators=(',', ':'))
+
+
+def export_badge_data(db, user_id):
+    fields = FIELDS["user_badges"]
+    statement = select(*(getattr(m.UserBadge, field) for field in fields)).where(m.UserBadge.user_id == user_id)
+    return [dict(zip(fields, row)) for row in db.execute(statement.order_by(m.UserBadge.badge_code, m.UserBadge.tier))]
+
+
+def export_shiritori_data(db, user_id):
+    result = {}
+    for key, model in (("matches", m.ShiritoriMatch), ("actions", m.ShiritoriAction)):
+        fields = FIELDS[model.__tablename__]
+        statement = select(*(getattr(model, field) for field in fields)).where(model.user_id == user_id)
+        result[key] = [dict(zip(fields, row)) for row in db.execute(statement.order_by(model.created_at, model.id))]
+    return result
 
 
 def legacy_pet_data(db, user_id):
@@ -438,6 +465,10 @@ def spreadsheet(value):
 
 
 def build_archive(db, user, kind):
+    from .avatar_media import avatar_export, read_avatar
+
+    avatar_image = read_avatar(user.avatar_upload_key)
+    avatar_record = avatar_export(avatar_image)
     temp = tempfile.TemporaryDirectory(prefix='senpaiai-export-')
     root = Path(temp.name)
     counts, warnings = {}, []
@@ -445,7 +476,9 @@ def build_archive(db, user, kind):
                 'limits': {'bytes': MAX_BYTES, 'row_bytes': MAX_ROW_BYTES, 'rows_per_table': MAX_ROWS},
                 'unavailable': ['documents_without_owner', 'device_only_data', 'original_uploaded_files']}
     try:
-        total = 0
+        total = len(avatar_record["content"]) if avatar_record else 0
+        if user.avatar_upload_key and not avatar_record:
+            warnings.append({'table': 'users', 'reason': 'avatar_file_unavailable'})
         database = inspect(db.connection())
         with (root / 'data.json').open('w', encoding='utf-8') as output:
             output.write('{"schema_version":2,"tables":{')
@@ -491,7 +524,10 @@ def build_archive(db, user, kind):
                 output.write(']')
                 counts[name] = count
             metadata.update(counts=counts, warnings=warnings, truncated=bool(warnings))
-            output.write('},"metadata":' + encode(metadata) + '}')
+            output.write('},"metadata":' + encode(metadata))
+            if avatar_record:
+                output.write(',"avatar_image":' + encode(avatar_record))
+            output.write('}')
         if kind == 'zip':
             guide = ['HƯỚNG DẪN BẢN XUẤT SENPAIAI', 'data.json: toàn bộ dữ liệu cá nhân trên máy chủ theo lược đồ phiên bản 2.',
                      'metadata.counts: số bản ghi thực xuất; warnings/truncated: phần bị cắt hoặc bỏ qua.',
@@ -500,6 +536,8 @@ def build_archive(db, user, kind):
                      "Ô có nguy cơ công thức được thêm dấu nháy đơn ở đầu. Giá trị gốc nằm trong JSON.",
                      'Không gồm mật khẩu, token, đăng ký push, bí mật hệ thống, tệp gốc đã tải lên hoặc dữ liệu chỉ lưu trên thiết bị.',
                      'documents không có chủ sở hữu: không xuất thư viện chung để tránh lộ dữ liệu người khác.', '']
+            if avatar_image:
+                guide.append('avatar.webp là bản ảnh đại diện đã xử lý đang dùng trong hồ sơ.')
             for model in MODELS:
                 name = model.__tablename__
                 guide.append(f'{name}.csv — {TABLE_LABELS[name]}; {counts[name]} bản ghi.')
@@ -508,6 +546,8 @@ def build_archive(db, user, kind):
             (root / 'HUONG_DAN.txt').write_text('\n'.join(guide), encoding='utf-8-sig')
             path = root / 'archive.zip'
             with zipfile.ZipFile(path, 'w', compression=zipfile.ZIP_DEFLATED) as archive:
+                if avatar_image:
+                    archive.writestr("avatar.webp", avatar_image)
                 for item in root.iterdir():
                     if item.suffix in ('.json', '.csv', '.txt'):
                         archive.write(item, item.name)

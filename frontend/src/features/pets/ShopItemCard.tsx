@@ -23,13 +23,12 @@ export type ShopItemControls = {
   onAction: (item: PetItem, action: ShopItemAction) => void
 }
 
-export function ShopItemCard({ item, data, controls, inventory, canFeed, fedToday }: {
+export function ShopItemCard({ item, data, controls, inventory, canFeed }: {
   item: PetItem
   data: PetShopData
   controls: ShopItemControls
   inventory?: boolean
   canFeed?: boolean
-  fedToday?: boolean
 }) {
   const { t } = useTranslation('pets')
   const { t: common } = useTranslation('common')
@@ -70,7 +69,6 @@ export function ShopItemCard({ item, data, controls, inventory, canFeed, fedToda
         {item.equipped && ` · ${t(item.kind === 'buff' ? 'shop.armed' : 'shop.equipped')}`}
       </p>}
       {availability.length > 0 && <ul className="space-y-1 pet-shop-muted">{availability.map(label => <li key={label}>{label}</li>)}</ul>}
-      {inventory && data.pet_enabled && item.kind === 'food' && !canFeed && <p className="pet-shop-muted">{t(fedToday ? 'fed' : 'full')}</p>}
       <div className="mt-auto flex flex-wrap items-center gap-2 pt-1">
         {outfit && <button type="button" className="pet-shop-button inline-flex items-center gap-1.5" aria-pressed={controls.previewIds.includes(item.id)}
           aria-label={t('shop.previewItem', { name })} onClick={() => controls.onPreview(item)}><Eye size={16} aria-hidden="true" />{t('shop.preview')}</button>}

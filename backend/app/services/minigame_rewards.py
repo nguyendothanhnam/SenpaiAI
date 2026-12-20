@@ -23,6 +23,7 @@ COUNTED_CORRECT = 5
 PERFECT = 5
 MAX_AGE_SECONDS = 7200
 MAXIMUM = BASE + PER_CORRECT * COUNTED_CORRECT + PERFECT
+SERVER_SHIRITORI = "shiritori_free"
 
 
 def now_utc():
@@ -65,6 +66,24 @@ def overview(db, user_id, now=None):
     return dict(policy=policy(), earned_today=earned,
                 remaining_today=max(0, settings.minigame_daily_coin_cap-earned), day=day_window(now)[0],
                 timezone=settings.app_timezone)
+
+
+def settle_server_shiritori(db, match, now, valid_turns, outcome):
+    """Record a completed server-scored match while its owner's lock is held."""
+    remaining = max(0, settings.minigame_daily_coin_cap - daily_earned(db, match.user_id, now))
+    bonus = {"easy": 0, "normal": 1, "hard": 2}[match.difficulty]
+    eligible = min(MAXIMUM, BASE + PER_CORRECT * min(valid_turns, COUNTED_CORRECT) + bonus) if valid_turns >= 3 else 0
+    coins = min(remaining, eligible)
+    status = "insufficient" if not eligible else "daily_cap" if not coins else "capped" if coins < eligible else "awarded"
+    transaction = award_points(db, match.user_id, coins, "minigame_reward", "minigame", match.id,
+                               f"minigame:{match.id}") if coins else None
+    result = {"status": status, "coins": coins, "outcome": outcome, "valid_turns": valid_turns,
+              "transaction_id": transaction.id if transaction else None}
+    db.add(MinigameRewardRound(
+        id=match.id, user_id=match.user_id, client_id=f"server-shiritori:{match.id}", game=SERVER_SHIRITORI,
+        level=match.level, started_at=match.created_at, finished_at=now, coins=coins, result=result,
+    ))
+    return {"receipt": match.id, **result}
 
 
 def _new_round_context(db, user_id, row, body, now):
@@ -149,7 +168,7 @@ def finish_round(db, user_id, receipt, body, now=None):
     now = now or now_utc()
     lock_user(db, user_id)
     row = db.query(MinigameRewardRound).filter_by(user_id=user_id, id=receipt).first()
-    if row is None:
+    if row is None or row.game == SERVER_SHIRITORI:
         raise HTTPException(404, 'minigame_round_not_found')
     if (row.pet_context or body.client_id is not None) and body.client_id != row.client_id:
         raise HTTPException(409, 'minigame_round_conflict')

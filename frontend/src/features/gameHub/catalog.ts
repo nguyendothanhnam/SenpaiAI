@@ -8,6 +8,11 @@ export interface HubGame {
   label?: 'hot' | 'new'; engine?: Game
 }
 export const CATEGORIES: Category[] = ['all', 'vocabulary', 'kanji', 'grammar', 'reflex', 'ranked']
+export const FREE_SHIRITORI: HubGame = {
+  id: 'shiritori-free', title: 'freeShiritori.title', description: 'freeShiritori.description',
+  to: '/games/shiritori-free', category: 'vocabulary', tags: ['vocabulary', 'reflex'],
+  tone: 'sky', icon: 'link', glyph: '繋',
+}
 /** Study shortcuts and shared-engine games; only engine games need the hub level picker. */
 export const GAMES_DATA: HubGame[] = [
   { id: 'quiz', title: 'arcade.games.quiz.name', description: 'arcade.games.quiz.description', to: '/quiz', category: 'vocabulary', tags: ['vocabulary', 'reflex'], tone: 'mint', icon: 'zap', glyph: '速', label: 'hot' },

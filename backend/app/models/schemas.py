@@ -1,4 +1,4 @@
-from pydantic import BaseModel, EmailStr, Field, field_validator
+from pydantic import BaseModel, ConfigDict, EmailStr, Field, field_validator
 from typing import Optional, List, Dict, Any
 from datetime import datetime
 from uuid import UUID
@@ -21,7 +21,53 @@ class UserLogin(BaseModel):
     password: str
 
 
-class User(UserBase):
+class UserAvatar(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    avatar_type: Literal["initials", "preset", "upload"] | None = None
+    avatar_code: str | None = None
+    avatar_color: str | None = None
+    avatar_updated_at: datetime | None = None
+    avatar_asset_path: str | None = None
+
+
+class AvatarUpdate(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    type: Literal["initials", "preset"]
+    code: str | None = Field(default=None, min_length=1, max_length=32)
+    color: str | None = Field(default=None, min_length=1, max_length=16)
+
+
+class AvatarUnlock(BaseModel):
+    kind: Literal["free", "badge", "shop"]
+    key: str | None
+
+
+class AvatarPreset(BaseModel):
+    code: str
+    names: dict[Literal["vi", "en", "ja"], str]
+    group: Literal["nature", "scenery", "objects"]
+    asset_path: str
+    unlock: AvatarUnlock
+    unlocked: bool
+
+
+class AvatarUploadPolicy(BaseModel):
+    enabled: bool
+    max_bytes: int
+    max_pixels: int
+    max_dimension: int
+    max_zoom: int
+
+
+class AvatarCatalog(BaseModel):
+    presets: list[AvatarPreset]
+    colors: list[str]
+    upload: AvatarUploadPolicy
+
+
+class User(UserBase, UserAvatar):
     id: int
     is_active: bool
     current_jlpt_level: Optional[str] = "N5"
@@ -30,9 +76,6 @@ class User(UserBase):
     created_at: datetime
     updated_at: Optional[datetime] = None
     ui_language: Optional[Literal["vi", "en"]] = None
-
-    class Config:
-        from_attributes = True
 
     @field_validator("learning_goals", mode="before")
     @classmethod

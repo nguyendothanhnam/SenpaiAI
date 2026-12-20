@@ -126,12 +126,55 @@ class User(Base):
     learning_goals = Column(JSON, default=list)
     exercise_points = Column(Integer, default=0, server_default="0", nullable=False)
     ui_language = Column(String(2), nullable=True)
+    avatar_type = Column(String(12), nullable=True)
+    avatar_code = Column(String(32), nullable=True)
+    avatar_color = Column(String(16), nullable=True)
+    avatar_updated_at = Column(DateTime(timezone=True), nullable=True)
+    avatar_upload_key = Column(String(32), nullable=True)
+    avatar_upload_window_at = Column(Integer, nullable=True)
+    avatar_upload_attempts = Column(Integer, nullable=True)
+
+    @property
+    def avatar_asset_path(self):
+        from ..data.avatar_catalog import PRESET_AVATARS
+
+        if self.avatar_type == "preset":
+            return PRESET_AVATARS.get(self.avatar_code, {}).get("asset_path")
+        if self.avatar_type == "upload" and self.avatar_upload_key:
+            return f"/auth/me/avatar/image/{self.avatar_upload_key}"
+        return None
 
     # Relationships
     chat_history = relationship("ChatHistory", back_populates="user")
     learning_sessions = relationship("LearningSession", back_populates="user")
     chat_folders = relationship("ChatFolder", back_populates="user")
     chat_conversations = relationship("ChatConversation", back_populates="user")
+
+
+class AvatarMedia(Base):
+    __tablename__ = "avatar_media"
+
+    key = Column(String(32), primary_key=True)
+    delete_after = Column(DateTime(timezone=True), index=True, nullable=True)
+
+
+class UserBadge(Base):
+    __tablename__ = "user_badges"
+    __table_args__ = (
+        CheckConstraint("tier IN ('bronze', 'silver', 'gold')", name="ck_user_badge_tier"),
+        CheckConstraint("pin_slot BETWEEN 1 AND 3", name="ck_user_badge_pin_slot"),
+        CheckConstraint("coins_granted >= 0", name="ck_user_badge_coins"),
+        UniqueConstraint("user_id", "pin_slot", name="uq_user_badge_pin_slot"),
+    )
+
+    user_id = Column(Integer, ForeignKey("users.id", ondelete="CASCADE"), primary_key=True)
+    badge_code = Column(String(32), primary_key=True)
+    tier = Column(String(8), primary_key=True)
+    earned_at = Column(DateTime(timezone=True), nullable=False)
+    progress_snapshot = Column(JSON, nullable=False)
+    coins_granted = Column(Integer, nullable=False, server_default="0")
+    seen_at = Column(DateTime(timezone=True), nullable=True)
+    pin_slot = Column(Integer, nullable=True)
 
 
 class WeeklyLearningGoal(Base):
@@ -573,6 +616,48 @@ class MinigameRewardRound(Base):
     __table_args__ = (UniqueConstraint('user_id', 'client_id', name='uq_minigame_reward_client'),
                      CheckConstraint('coins >= 0', name='ck_minigame_reward_coins'),
                      Index('ix_minigame_reward_user_time', 'user_id', 'finished_at'))
+
+
+class ShiritoriMatch(Base):
+    __tablename__ = "shiritori_matches"
+    __table_args__ = (
+        UniqueConstraint("user_id", "start_key", name="uq_shiritori_match_start"),
+        UniqueConstraint("user_id", "active_slot", name="uq_shiritori_match_active"),
+        CheckConstraint("active_slot = 1", name="ck_shiritori_active_slot"),
+        CheckConstraint("mode IN ('practice', 'rewarded')", name="ck_shiritori_mode"),
+        CheckConstraint("difficulty IN ('easy', 'normal', 'hard')", name="ck_shiritori_difficulty"),
+        Index("ix_shiritori_match_owner_time", "user_id", "created_at"),
+    )
+
+    id = Column(String(36), primary_key=True)
+    user_id = Column(Integer, ForeignKey("users.id", ondelete="CASCADE"), nullable=False)
+    start_key = Column(String(36), nullable=False)
+    level = Column(String(2), nullable=False)
+    difficulty = Column(String(8), nullable=False)
+    mode = Column(String(8), nullable=False)
+    active_slot = Column(Integer, nullable=True)
+    state = Column(JSON, nullable=False)
+    created_at = Column(DateTime(timezone=True), nullable=False)
+    opens_at = Column(DateTime(timezone=True), nullable=False)
+    deadline_at = Column(DateTime(timezone=True), nullable=False)
+    finished_at = Column(DateTime(timezone=True), nullable=True)
+
+
+class ShiritoriAction(Base):
+    __tablename__ = "shiritori_actions"
+    __table_args__ = (
+        UniqueConstraint("match_id", "request_key", name="uq_shiritori_action_request"),
+        Index("ix_shiritori_action_owner_time", "user_id", "created_at"),
+    )
+
+    id = Column(Integer, primary_key=True)
+    user_id = Column(Integer, ForeignKey("users.id", ondelete="CASCADE"), nullable=False)
+    match_id = Column(String(36), ForeignKey("shiritori_matches.id", ondelete="CASCADE"), nullable=False)
+    request_key = Column(String(36), nullable=False)
+    fingerprint = Column(String(64), nullable=False)
+    kind = Column(String(8), nullable=False)
+    response = Column(JSON, nullable=False)
+    created_at = Column(DateTime(timezone=True), nullable=False)
 
 
 class MinigameLearningEvent(Base):

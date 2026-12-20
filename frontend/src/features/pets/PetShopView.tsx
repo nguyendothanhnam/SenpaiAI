@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { ArrowLeft, Coins, ShoppingBag } from 'lucide-react'
 import { useQueryClient } from 'react-query'
 import { useTranslation } from 'react-i18next'
-import { Link } from 'react-router-dom'
+import { Link, useSearchParams } from 'react-router-dom'
 import { isAxiosError } from 'axios'
 import { confirmDialog } from '../dialogs/queue'
 import { useRewardsMe } from '../../services/rewards'
@@ -25,7 +25,8 @@ export function PetShopView({ account }: { account: number }) {
   const data = shop.data
   const wallet = useRewardsMe(account)
   const balance = data?.points_balance ?? wallet.data?.points_balance
-  const [tab, setTab] = useState<'catalog' | 'inventory'>('catalog')
+  const [params, setParams] = useSearchParams()
+  const tab = params.get('tab') === 'inventory' ? 'inventory' : 'catalog'
   const [filter, setFilter] = useState<typeof filters[number]>('all')
   const [preview, setPreview] = useState<PetEquipment>({})
   const [eating, setEating] = useState(false)
@@ -163,9 +164,9 @@ export function PetShopView({ account }: { account: number }) {
         </aside>
         <div className="min-w-0 space-y-4">
           <div className="pet-glass flex flex-wrap gap-2 rounded-2xl p-2" role="group" aria-label={t('shop.title')}>
-            <button type="button" className="pet-shop-button pet-pill" aria-pressed={tab === 'catalog'} onClick={() => setTab('catalog')}>{t('shop.catalog')}</button>
+            <button type="button" className="pet-shop-button pet-pill" aria-pressed={tab === 'catalog'} onClick={() => setParams({})}>{t('shop.catalog')}</button>
             <button type="button" className="pet-shop-button pet-pill inline-flex items-center gap-2" aria-pressed={tab === 'inventory'}
-              aria-label={t('shop.inventoryCount', { amount: inventory.length })} onClick={() => setTab('inventory')}>
+              aria-label={t('shop.inventoryCount', { amount: inventory.length })} onClick={() => setParams({ tab: 'inventory' })}>
               <ShoppingBag size={16} aria-hidden="true" />{t('shop.inventory')}<span className="rounded-full bg-[color:var(--card)] px-2 py-0.5 text-xs tabular-nums">{inventory.length}</span>
             </button>
           </div>

@@ -1,11 +1,13 @@
 import { QueryClient, setLogger } from 'react-query'
 import { createApiClient } from './client'
+import { createBadgesAPI } from './badges'
 import { apiConfiguration } from '../config/env'
 import { secureToken } from '../storage/secureToken'
 import { Session } from '../auth/session'
 import { libraryRequestParams } from '../features/library/logic'
 import { localReminderLifecycle } from '../features/reminders/LocalReminderController'
 import type { DailyAnswerResult, DailyCompletion, DailyHistory, DailyOverview, DocumentPayload, Language, LibraryCategories, LibraryDocument, LibraryFilters, LibraryPage, LibraryStats, Rewards, User } from './types'
+import { avatarImagePath, type AvatarCatalog, type AvatarSelection, type UserAvatar } from '../../../frontend/src/services/avatarTypes'
 
 // React Query's default logger dumps Axios config, which may contain a bearer token.
 setLogger({ log: () => undefined, warn: () => console.warn('SenpaiAI: query warning.'), error: () => console.warn('SenpaiAI: API request failed; see the translated message in the app.') })
@@ -38,9 +40,27 @@ export const session = new Session(api, secureToken, async () => {
   queryClient.clear()
 })
 
+export const badgesAPI = createBadgesAPI(api)
+
 export const authAPI = {
   me: () => api.get<User>('/auth/me').then(({ data }) => data),
   language: (ui_language: Language) => api.put<User>('/auth/me', { ui_language }).then(({ data }) => data),
+  avatarCatalog: () => api.get<AvatarCatalog>('/auth/me/avatar/catalog').then(({ data }) => data),
+  saveAvatar: (selection: AvatarSelection) => (
+    selection.type === 'initials' && !selection.color
+      ? api.delete<UserAvatar>('/auth/me/avatar')
+      : api.put<UserAvatar>('/auth/me/avatar', selection)
+  ).then(({ data }) => data),
+  uploadAvatar: (bytes: ArrayBuffer) => api.post<UserAvatar>('/auth/me/avatar/upload', bytes, {
+    headers: { 'Content-Type': 'application/octet-stream' },
+    timeout: 30000,
+  }).then(({ data }) => data),
+  avatarImage: async (path: string) => {
+    const safePath = avatarImagePath(path)
+    if (!safePath) throw new Error('Invalid avatar image path')
+    const { data } = await api.get<{ content: string }>(safePath, { params: { representation: 'base64' } })
+    return `data:image/webp;base64,${data.content}`
+  },
 }
 export const rewardsAPI = { me: () => api.get<Rewards>('/rewards/me').then(({ data }) => data) }
 export const dailyAPI = {

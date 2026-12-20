@@ -42,3 +42,44 @@ export type PetAction =
   | { action: 'rename'; name: string }
   | { action: 'set_enabled'; enabled: boolean }
   | { action: 'feed' | 'claim_study'; day: string }
+
+export type PetSlot = 'hat' | 'shirt' | 'glasses' | 'charm' | 'timer'
+export type PetEquipment = Partial<Record<PetSlot, string>>
+export const petEffectKeys = ['satiety', 'happiness', 'next_study_exp', 'pet_exp_percent', 'minigame_gold', 'minigame_seconds'] as const
+
+export interface PetItem {
+  id: string
+  name_vi: string
+  name_ja: string
+  kind: 'food' | 'outfit' | 'buff'
+  slot: PetSlot | null
+  price: number
+  enabled: boolean
+  unlocked: boolean
+  min_level: number
+  min_study_days: number
+  effects: Record<typeof petEffectKeys[number], number>
+  owned: boolean
+  quantity: number
+  max_stock: number
+  equipped: boolean
+  missing_gold: number
+  can_purchase: boolean
+}
+
+export interface PetShopData {
+  day: string
+  points_balance: number
+  pet_enabled: boolean
+  study_days: number
+  orders_remaining: number
+  equipped: PetEquipment
+  items: PetItem[]
+  buffs: {
+    pet_exp_percent: number
+    minigame_gold: number
+    next_study_exp: number
+    duration_bonus_seconds: number
+  }
+  limits: { meals_per_day: number }
+}

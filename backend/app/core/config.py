@@ -9,6 +9,8 @@ class Settings(BaseSettings):
     database_url: str = "postgresql://senpai:123456@localhost:5432/senpai_db"
     seed_bundled_grammar: bool = True
     minigame_daily_coin_cap: int = Field(default=100, ge=0, le=10000)
+    shiritori_enabled: bool = True
+    shiritori_practice_ai_enabled: bool = False
     pet_gold_charm_enabled: bool = False
     pet_time_ticket_enabled: bool = False
     
@@ -40,6 +42,8 @@ class Settings(BaseSettings):
     
     # Rate Limiting
     rate_limit_per_minute: int = 60
+    avatar_uploads_enabled: bool = False
+    avatar_media_dir: Path = Path.home() / ".senpaiai" / "media" / "avatars"
     dictionary_ai_translation_enabled: bool = False
     dictionary_translation_per_minute: int = Field(5, ge=1, le=60)
     dictionary_translation_cooldown_seconds: int = Field(60, ge=1, le=86400)

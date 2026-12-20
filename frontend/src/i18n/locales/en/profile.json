@@ -1,5 +1,168 @@
 {
   "title": "Profile",
+  "badges": {
+    "title": "Badges",
+    "summary": "{{earned}} earned · {{pinned}} of {{limit}} pinned",
+    "groupFilter": "Activity",
+    "statusFilter": "Status",
+    "filters": {
+      "all": "All",
+      "earned": "Earned",
+      "locked": "Locked",
+      "pinned": "Pinned"
+    },
+    "tiers": {
+      "bronze": "Bronze",
+      "silver": "Silver",
+      "gold": "Gold"
+    },
+    "rarity": {
+      "common": "Common",
+      "uncommon": "Uncommon",
+      "rare": "Rare"
+    },
+    "earned": "Earned",
+    "locked": "Locked",
+    "progress": "{{current}} / {{target}}",
+    "progressLabel": "Progress for {{name}}, {{tier}}",
+    "details": "Details",
+    "earnedOn": "Earned on {{date}}",
+    "reward": "Reward {{amount}}. Badge rewards cap at {{cap}} per account.",
+    "markSeen_one": "Mark {{count}} new badge as seen",
+    "markSeen_other": "Mark {{count}} new badges as seen",
+    "pin": "Pin {{name}}, {{tier}}",
+    "unpin": "Unpin {{name}}, {{tier}}",
+    "pinAction": "Pin",
+    "unpinAction": "Unpin",
+    "pinnedList": "Pinned badges",
+    "openPinned": "View pinned badge {{name}}, {{tier}}",
+    "pinLimit": "You can pin up to {{limit}} badges. Unpin one to make room.",
+    "loading": "Loading badges…",
+    "loadError": "Badges could not be loaded.",
+    "saveError": "Your badge changes could not be saved.",
+    "retry": "Try again",
+    "empty": "No badges match these filters.",
+    "arcadeLink": "View minigame badges",
+    "toast_one": "You earned {{count}} learning badge.",
+    "toast_other": "You earned {{count}} learning badges.",
+    "notificationTitle": "New learning badge",
+    "notificationBody": "You earned {{name}} · {{tier}}.",
+    "catalog": {
+      "streak": {
+        "group": "Study streaks",
+        "name": "Steady rhythm",
+        "description": "Reach a streak of {{count}} consecutive days by completing daily tasks."
+      },
+      "daily": {
+        "group": "Daily tasks",
+        "name": "Daily practice",
+        "description": "Complete {{count}} daily tasks."
+      },
+      "grammar": {
+        "group": "Grammar",
+        "name": "Grammar patterns",
+        "description": "Get {{count}} different curated grammar questions right."
+      },
+      "kanji": {
+        "group": "Kanji",
+        "name": "Kanji recognition",
+        "description": "Get {{count}} different kanji items right in completed daily tasks."
+      },
+      "writing": {
+        "group": "Kanji writing",
+        "name": "Confident strokes",
+        "description": "Pass writing tests for {{count}} different kanji at standard difficulty or above."
+      },
+      "listening": {
+        "group": "Listening",
+        "name": "Attentive ear",
+        "description": "Score at least 80% on {{count}} different curated listening lessons."
+      },
+      "flashcard": {
+        "group": "Flashcards",
+        "name": "Active recall",
+        "description": "On {{count}} different days, score at least 80% on a server-graded flashcard test with five or more cards."
+      },
+      "minigame": {
+        "group": "Minigames",
+        "name": "Play and review",
+        "description": "On {{count}} different days, finish a game with a server receipt and complete a verified Arcade review that day."
+      },
+      "placement": {
+        "group": "Placement tests",
+        "name": "Level check",
+        "description": "On {{count}} different days, confirm an official placement result with sufficient evidence."
+      },
+      "library": {
+        "group": "Library",
+        "name": "Follow the sources",
+        "description": "Use {{count}} different public library documents that SenpaiAI cites in answers."
+      },
+      "chat": {
+        "group": "Chat",
+        "name": "Curious learner",
+        "description": "Receive a SenpaiAI answer grounded in the public learning library on {{count}} different days."
+      }
+    }
+  },
+  "avatar": {
+    "title": "Choose an avatar",
+    "edit": "Change avatar",
+    "label": "Avatar for {{username}}",
+    "preview": "Preview",
+    "type": "Avatar type",
+    "initials": "Initials",
+    "presets": "Avatar collection",
+    "upload": "Upload photo",
+    "chooseFile": "Choose a photo",
+    "uploadHelp": "JPEG, PNG or WebP. Up to {{mb}} MB.",
+    "loadingPhoto": "Opening photo…",
+    "cropPreview": "Square crop preview",
+    "crop": {
+      "zoom": "Zoom",
+      "x": "Horizontal position",
+      "y": "Vertical position"
+    },
+    "uploadFormat": "Choose a readable JPEG, PNG or WebP photo without animation.",
+    "uploadDimensions": "This photo has too many pixels. Choose a smaller photo.",
+    "uploadTooLarge": "This file exceeds the upload limit. Choose a smaller photo.",
+    "uploadLimit": "Too many upload attempts. Wait a few minutes and try again.",
+    "uploadDisabled": "Photo uploads are currently disabled.",
+    "uploadTimeout": "The upload took too long. Check your connection and try again.",
+    "pickerError": "The photo library could not be opened. Try again.",
+    "color": "Background color",
+    "colors": {
+      "theme": "Theme default",
+      "rose": "Rose",
+      "amber": "Amber",
+      "jade": "Jade",
+      "sky": "Sky blue",
+      "violet": "Violet"
+    },
+    "customColor": "Custom color",
+    "groups": {
+      "nature": "Plants",
+      "scenery": "Scenery",
+      "objects": "Objects"
+    },
+    "unlock": {
+      "free": "Currently unavailable",
+      "badge": "Locked · Earn the required badge",
+      "shop": "Locked · Unlock in the shop"
+    },
+    "loading": "Loading avatars…",
+    "loadError": "The avatar collection could not be loaded.",
+    "retry": "Try again",
+    "empty": "There are no preset avatars available.",
+    "close": "Close avatar picker",
+    "cancel": "Cancel",
+    "save": "Save",
+    "saving": "Saving…",
+    "saved": "Avatar updated.",
+    "locked": "This avatar is locked. Choose another avatar.",
+    "invalid": "This avatar or background color is unavailable. Choose another option.",
+    "saveError": "Your avatar could not be saved. Try again."
+  },
   "subtitle": "Manage your account settings and learning preferences",
   "accountInformation": "Account information",
   "accountDescription": "Update your profile information and learning preferences",
@@ -69,6 +232,7 @@
   "redesign": {
     "tabs": {
       "overview": "Overview",
+      "badges": "Badges",
       "account": "Account & settings",
       "history": "Assessment history"
     },

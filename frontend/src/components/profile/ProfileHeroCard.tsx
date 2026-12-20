@@ -1,11 +1,17 @@
-import { Coins, Flame, Target, UserRound } from 'lucide-react'
+import { Coins, Flame, Pencil, Target } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
-import type { RewardsMe } from '../../services/api'
+import type { RewardsMe, UserAvatar } from '../../services/api'
+import Avatar from '../Avatar'
+import { badgeKey, type LearningBadge } from '../../services/badges'
+import { AchievementBadgeSymbol } from './AchievementBadgeSymbol'
 
-export default function ProfileHeroCard({ user, rewards, goalCount }: {
-  user: { username: string; email: string; current_jlpt_level: string; created_at: string }
+export default function ProfileHeroCard({ user, rewards, goalCount, pinnedBadges, onBadges, onEditAvatar }: {
+  user: UserAvatar & { username: string; email: string; current_jlpt_level: string; created_at: string }
   rewards?: RewardsMe
   goalCount: number
+  pinnedBadges: LearningBadge[]
+  onBadges: () => void
+  onEditAvatar: () => void
 }) {
   const { t, i18n } = useTranslation('profile')
   const { t: common } = useTranslation('common')
@@ -21,9 +27,7 @@ export default function ProfileHeroCard({ user, rewards, goalCount }: {
 
   return <header className="grid min-w-0 gap-5 rounded-3xl border border-[color:var(--border)] bg-[color:var(--card-glass)] p-4 shadow-[var(--shadow-card)] backdrop-blur-md sm:p-6 xl:grid-cols-[minmax(0,1fr)_minmax(0,1.15fr)] xl:items-center">
     <div className="flex min-w-0 items-center gap-3 sm:gap-5">
-      <div aria-hidden="true" className="grid size-14 shrink-0 place-items-center rounded-2xl border border-[color:var(--border)] bg-[color:var(--accent)] text-3xl font-bold text-[color:var(--text)] sm:size-20 sm:text-4xl">
-        {user.username?.charAt(0).toUpperCase() || <UserRound />}
-      </div>
+      <Avatar user={user} size="card" />
       <div className="min-w-0 space-y-1">
         <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
           <h1 className="break-all font-heading text-2xl font-bold leading-tight sm:text-3xl">{user.username || t('title')}</h1>
@@ -31,6 +35,19 @@ export default function ProfileHeroCard({ user, rewards, goalCount }: {
         </div>
         <p className="break-all text-sm text-[color:var(--text-muted)]">{user.email}</p>
         <p className="text-xs text-[color:var(--text-muted)]">{t('redesign.memberFrom', { date: memberSince })}</p>
+        <button type="button" onClick={onEditAvatar} className="inline-flex min-h-9 items-center gap-1.5 rounded-lg px-2 text-xs font-semibold text-[color:var(--primary)] hover:bg-[color:var(--accent)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[color:var(--primary)]">
+          <Pencil size={14} aria-hidden="true" />
+          {t('avatar.edit')}
+        </button>
+        {!!pinnedBadges.length && <ul aria-label={t('badges.pinnedList')} className="flex flex-wrap gap-1.5 pt-1">
+          {pinnedBadges.map(badge => {
+            const label = t('badges.openPinned', { name: t(badge.name_key), tier: t(`badges.tiers.${badge.tier}`) })
+            return <li key={badgeKey(badge)}><button type="button" aria-label={label} title={label} onClick={onBadges}
+              className="rounded-xl focus-visible:outline focus-visible:outline-2 focus-visible:outline-[color:var(--primary)]">
+              <AchievementBadgeSymbol badge={badge} size={40} />
+            </button></li>
+          })}
+        </ul>}
       </div>
     </div>
     <dl className="grid grid-cols-3 gap-1.5 sm:gap-2.5">

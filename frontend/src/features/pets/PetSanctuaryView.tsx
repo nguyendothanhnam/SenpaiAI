@@ -83,6 +83,8 @@ export function PetSanctuaryView({ account }: { account: number }) {
   }
 
   const tooLittleGold = pet ? pet.points_balance < pet.food_price : false
+  const foodCount = shop.data?.items.reduce((count, item) => count + (item.kind === 'food' ? item.quantity : 0), 0)
+  const mealLimit = shop.data?.limits.meals_per_day
   const mood = pet ? t(pet.enabled ? `mood.${pet.mood}` : 'pausedLabel') : undefined
   const gold = (amount: number) => common('currency.amount', { amount })
   const canFeed = Boolean(pet?.enabled && pet.can_feed && !tooLittleGold && !busy && !query.isError)
@@ -176,7 +178,7 @@ export function PetSanctuaryView({ account }: { account: number }) {
             <PetStats pet={pet} />
             {pet.enabled && <div className="flex flex-wrap gap-2">
               <button type="button" className={primary} onClick={petHead}><Heart size={17} aria-hidden="true" />{t('stage.pet')}</button>
-              <button type="button" className={secondary} onClick={feed} disabled={!canFeed}><Utensils size={17} aria-hidden="true" />{t('stage.feed')}</button>
+              <a href="#pet-meal" className={secondary}><Utensils size={17} aria-hidden="true" />{t('mealOptions')}</a>
               <button type="button" className={secondary} aria-pressed={resting} onClick={() => {
                 setRest(!resting)
                 setGesture(current => ({ ...current, kind: 'idle' }))
@@ -189,8 +191,13 @@ export function PetSanctuaryView({ account }: { account: number }) {
 
         <PetBuffs data={shop.data} unavailable={shop.isError} loading={shop.isLoading} />
         {pet.enabled && <div className="grid gap-4 lg:grid-cols-2">
-          <section className="pet-glass space-y-3 rounded-3xl p-4 sm:p-5">
-            <h2 className="flex items-center gap-2 text-lg font-bold"><Utensils aria-hidden="true" size={19} className="text-[color:var(--primary)]" />{t('meal')}</h2>
+          <section id="pet-meal" className="pet-glass scroll-mt-24 space-y-3 rounded-3xl p-4 sm:p-5">
+            <h2 className="flex items-center gap-2 text-lg font-bold"><Utensils aria-hidden="true" size={19} className="text-[color:var(--primary)]" />{t('mealOptions')}</h2>
+            {mealLimit !== undefined && <p className={muted}>{t('mealLimit', { amount: mealLimit })}</p>}
+            {pet.fed_today && <p className="text-sm font-medium">{t('mealUsed')}</p>}
+            {foodCount !== undefined && <p className={muted}>{t('mealInventory', { amount: foodCount })}</p>}
+            <Link to="/pets/shop?tab=inventory" className={secondary}><ShoppingBag size={17} aria-hidden="true" />{t('shop.inventory')}</Link>
+            <h3 className="font-semibold">{t('meal')}</h3>
             <p className={muted}>{t('mealHelp', { satiety: pet.food_satiety, happiness: pet.food_happiness })}</p>
             {pet.can_feed && tooLittleGold && errorKey !== 'error.insufficient_points' && <p className="text-sm font-medium">{t('error.notEnoughGold')}</p>}
             <button type="button" className={primary} disabled={!canFeed} onClick={feed}>

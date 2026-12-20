@@ -1,5 +1,168 @@
 {
   "title": "Hồ sơ",
+  "badges": {
+    "title": "Huy hiệu",
+    "summary": "Đã đạt {{earned}} · Đã ghim {{pinned}}/{{limit}}",
+    "groupFilter": "Hoạt động",
+    "statusFilter": "Trạng thái",
+    "filters": {
+      "all": "Tất cả",
+      "earned": "Đã đạt",
+      "locked": "Chưa đạt",
+      "pinned": "Đã ghim"
+    },
+    "tiers": {
+      "bronze": "Đồng",
+      "silver": "Bạc",
+      "gold": "Vàng"
+    },
+    "rarity": {
+      "common": "Phổ biến",
+      "uncommon": "Ít gặp",
+      "rare": "Hiếm"
+    },
+    "earned": "Đã đạt",
+    "locked": "Chưa đạt",
+    "progress": "{{current}} / {{target}}",
+    "progressLabel": "Tiến độ huy hiệu {{name}}, bậc {{tier}}",
+    "details": "Chi tiết",
+    "earnedOn": "Đạt ngày {{date}}",
+    "reward": "Thưởng {{amount}}. Tổng thưởng huy hiệu tối đa {{cap}} mỗi tài khoản.",
+    "markSeen_one": "Đánh dấu đã xem {{count}} huy hiệu mới",
+    "markSeen_other": "Đánh dấu đã xem {{count}} huy hiệu mới",
+    "pin": "Ghim huy hiệu {{name}}, bậc {{tier}}",
+    "unpin": "Bỏ ghim huy hiệu {{name}}, bậc {{tier}}",
+    "pinAction": "Ghim",
+    "unpinAction": "Bỏ ghim",
+    "pinnedList": "Huy hiệu đã ghim",
+    "openPinned": "Xem huy hiệu đã ghim {{name}}, bậc {{tier}}",
+    "pinLimit": "Bạn có thể ghim tối đa {{limit}} huy hiệu. Hãy bỏ ghim một huy hiệu để ghim thêm.",
+    "loading": "Đang tải huy hiệu…",
+    "loadError": "Không tải được huy hiệu.",
+    "saveError": "Không lưu được thay đổi huy hiệu.",
+    "retry": "Thử lại",
+    "empty": "Không có huy hiệu khớp với bộ lọc.",
+    "arcadeLink": "Xem huy hiệu minigame",
+    "toast_one": "Bạn vừa đạt {{count}} huy hiệu học tập.",
+    "toast_other": "Bạn vừa đạt {{count}} huy hiệu học tập.",
+    "notificationTitle": "Huy hiệu học tập mới",
+    "notificationBody": "Bạn vừa đạt {{name}} · Bậc {{tier}}.",
+    "catalog": {
+      "streak": {
+        "group": "Chuỗi ngày",
+        "name": "Giữ nhịp học",
+        "description": "Hoàn thành nhiệm vụ hằng ngày trong {{count}} ngày liên tiếp."
+      },
+      "daily": {
+        "group": "Nhiệm vụ hằng ngày",
+        "name": "Đều đặn mỗi ngày",
+        "description": "Hoàn thành {{count}} nhiệm vụ hằng ngày."
+      },
+      "grammar": {
+        "group": "Ngữ pháp",
+        "name": "Nắm vững mẫu câu",
+        "description": "Trả lời đúng {{count}} câu ngữ pháp chọn lọc khác nhau."
+      },
+      "kanji": {
+        "group": "Kanji",
+        "name": "Nhận mặt Kanji",
+        "description": "Trả lời đúng {{count}} mục Kanji khác nhau trong các nhiệm vụ hằng ngày đã hoàn thành."
+      },
+      "writing": {
+        "group": "Luyện viết",
+        "name": "Vững nét bút",
+        "description": "Vượt qua bài kiểm tra viết cho {{count}} chữ Kanji khác nhau ở độ khó chuẩn trở lên."
+      },
+      "listening": {
+        "group": "Luyện nghe",
+        "name": "Tai nghe tinh",
+        "description": "Đạt từ 80% ở {{count}} bài nghe chọn lọc khác nhau."
+      },
+      "flashcard": {
+        "group": "Flashcard",
+        "name": "Nhớ chủ động",
+        "description": "Trong {{count}} ngày khác nhau, đạt từ 80% ở bài kiểm tra thẻ do máy chủ chấm với ít nhất năm thẻ."
+      },
+      "minigame": {
+        "group": "Minigame",
+        "name": "Chơi rồi ôn",
+        "description": "Trong {{count}} ngày khác nhau, hoàn thành một lượt chơi có biên lai và một lượt ôn Arcade được xác nhận cùng ngày."
+      },
+      "placement": {
+        "group": "Kiểm tra trình độ",
+        "name": "Định vị trình độ",
+        "description": "Trong {{count}} ngày khác nhau, xác nhận kết quả của bài kiểm tra trình độ chính thức có đủ minh chứng."
+      },
+      "library": {
+        "group": "Thư viện",
+        "name": "Theo dấu học liệu",
+        "description": "Sử dụng {{count}} tài liệu thư viện chung khác nhau được SenpaiAI dẫn trong câu trả lời."
+      },
+      "chat": {
+        "group": "Trò chuyện",
+        "name": "Ham tìm hiểu",
+        "description": "Nhận câu trả lời SenpaiAI có dẫn học liệu thư viện chung trong {{count}} ngày khác nhau."
+      }
+    }
+  },
+  "avatar": {
+    "title": "Chọn ảnh đại diện",
+    "edit": "Đổi ảnh đại diện",
+    "label": "Ảnh đại diện của {{username}}",
+    "preview": "Xem trước",
+    "type": "Loại ảnh đại diện",
+    "initials": "Chữ cái",
+    "presets": "Bộ avatar",
+    "upload": "Tải ảnh lên",
+    "chooseFile": "Chọn ảnh",
+    "uploadHelp": "JPEG, PNG hoặc WebP. Tối đa {{mb}} MB.",
+    "loadingPhoto": "Đang mở ảnh…",
+    "cropPreview": "Xem trước ảnh cắt vuông",
+    "crop": {
+      "zoom": "Thu phóng",
+      "x": "Vị trí ngang",
+      "y": "Vị trí dọc"
+    },
+    "uploadFormat": "Hãy chọn ảnh tĩnh JPEG, PNG hoặc WebP có thể mở được.",
+    "uploadDimensions": "Ảnh có quá nhiều điểm ảnh. Hãy chọn ảnh có kích thước nhỏ hơn.",
+    "uploadTooLarge": "Tệp vượt quá giới hạn tải lên. Hãy chọn ảnh nhẹ hơn.",
+    "uploadLimit": "Bạn đã tải ảnh quá nhiều lần. Hãy chờ vài phút rồi thử lại.",
+    "uploadDisabled": "Tính năng tải ảnh hiện đang tắt.",
+    "uploadTimeout": "Tải ảnh quá lâu. Hãy kiểm tra kết nối rồi thử lại.",
+    "pickerError": "Không mở được thư viện ảnh. Hãy thử lại.",
+    "color": "Màu nền",
+    "colors": {
+      "theme": "Theo giao diện",
+      "rose": "Hồng",
+      "amber": "Hổ phách",
+      "jade": "Xanh ngọc",
+      "sky": "Xanh da trời",
+      "violet": "Tím"
+    },
+    "customColor": "Màu tùy chọn",
+    "groups": {
+      "nature": "Cây và hoa",
+      "scenery": "Phong cảnh",
+      "objects": "Đồ vật"
+    },
+    "unlock": {
+      "free": "Hiện chưa khả dụng",
+      "badge": "Đã khóa · Cần huy hiệu tương ứng",
+      "shop": "Đã khóa · Mở trong cửa hàng"
+    },
+    "loading": "Đang tải bộ avatar…",
+    "loadError": "Không tải được bộ avatar.",
+    "retry": "Thử lại",
+    "empty": "Chưa có avatar dựng sẵn.",
+    "close": "Đóng bộ chọn ảnh đại diện",
+    "cancel": "Hủy",
+    "save": "Lưu",
+    "saving": "Đang lưu…",
+    "saved": "Đã cập nhật ảnh đại diện.",
+    "locked": "Avatar này đang bị khóa. Hãy chọn avatar khác.",
+    "invalid": "Avatar hoặc màu nền này không khả dụng. Hãy chọn mục khác.",
+    "saveError": "Không lưu được ảnh đại diện. Hãy thử lại."
+  },
   "subtitle": "Quản lý tài khoản và tùy chọn học tập",
   "accountInformation": "Thông tin tài khoản",
   "accountDescription": "Cập nhật thông tin hồ sơ và tùy chọn học tập",
@@ -69,6 +232,7 @@
   "redesign": {
     "tabs": {
       "overview": "Tổng quan",
+      "badges": "Huy hiệu",
       "account": "Tài khoản & Cài đặt",
       "history": "Lịch sử kiểm tra"
     },

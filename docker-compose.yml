@@ -82,6 +82,8 @@ services:
       - WHISPER_MODEL_DIR=/app/models
       - VOICEVOX_URL=${VOICEVOX_URL:-http://voicevox:50021}
       - LISTENING_MEDIA_DIR=/app/media/audio
+      - AVATAR_UPLOADS_ENABLED=${AVATAR_UPLOADS_ENABLED:-false}
+      - AVATAR_MEDIA_DIR=/app/media/avatars
       - LISTENING_VOICEVOX_SPEAKER_ID=${LISTENING_VOICEVOX_SPEAKER_ID:-1}
     ports:
       - "8000:8000"

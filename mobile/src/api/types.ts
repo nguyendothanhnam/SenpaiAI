@@ -1,6 +1,8 @@
+import type { UserAvatar } from '../../../frontend/src/services/avatarTypes'
+
 export type Language = 'vi' | 'en'
 
-export interface User {
+export interface User extends UserAvatar {
   id: number
   email: string
   username: string

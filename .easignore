@@ -4,8 +4,15 @@
 !/mobile
 !/frontend
 /frontend/*
+!/frontend/public
+/frontend/public/*
+!/frontend/public/avatars
 !/frontend/src
 /frontend/src/*
+!/frontend/src/services
+/frontend/src/services/*
+!/frontend/src/services/avatarTypes.ts
+!/frontend/src/services/badgeTypes.ts
 !/frontend/src/i18n
 /frontend/src/i18n/*
 !/frontend/src/i18n/locales

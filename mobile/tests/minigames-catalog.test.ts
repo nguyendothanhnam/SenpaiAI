@@ -127,12 +127,14 @@ test('compact minigame banner uses the server daily cap and keeps reward rules i
   } finally { await act(async () => renderer?.unmount()) }
 })
 
-test('main header retains notifications and navigates to settings while games have no settings action', async () => {
+test('main header retains notifications and opens settings and companion, while games keep their own header', async () => {
   const routes: string[] = []
   const { AppHeaderActions } = load('../src/components/AppHeaderActions.tsx', {
     'react-native': { View: 'View' },
     'expo-router': { router: { push: (route: string) => routes.push(route) } },
-    'react-i18next': { useTranslation: () => ({ t: () => resources.vi.nav.settings }) },
+    'react-i18next': { useTranslation: (namespace: string) => ({
+      t: () => namespace === 'pets' ? resources.vi.pets.pageTitle : resources.vi.nav.settings,
+    }) },
     './NotificationBell': { NotificationBell: 'Bell' }, './ui': { IconButton: 'IconButton' },
   })
   const { default: GamesRoute } = load('../app/games/index.tsx', {
@@ -144,10 +146,13 @@ test('main header retains notifications and navigates to settings while games ha
   try {
     await act(async () => { renderer = create(React.createElement(AppHeaderActions)) })
     assert.equal(renderer!.root.findAll(node => String(node.type) === 'Bell').length, 1)
-    const settings = renderer!.root.find(node => String(node.type) === 'IconButton')
+    const settings = renderer!.root.find(node => String(node.type) === 'IconButton' && node.props.icon === 'settings-outline')
+    const companion = renderer!.root.find(node => String(node.type) === 'IconButton' && node.props.icon === 'paw-outline')
     assert.equal(settings.props.label, resources.vi.nav.settings)
+    assert.equal(companion.props.label, resources.vi.pets.pageTitle)
     await act(async () => settings.props.onPress())
-    assert.deepEqual(routes, ['/(tabs)/personal/settings'])
+    await act(async () => companion.props.onPress())
+    assert.deepEqual(routes, ['/(tabs)/personal/settings', '/pets'])
     await act(async () => renderer!.update(React.createElement(GamesRoute)))
     assert.equal(renderer!.root.find(node => String(node.type) === 'HeaderOptions').props.options.headerRight, undefined)
     assert.equal(renderer!.root.findAll(node => String(node.type) === 'Catalog').length, 1)
