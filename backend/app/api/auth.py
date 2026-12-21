@@ -352,13 +352,14 @@ async def export_user_data(
         reminder_settings = db.query(ReminderSettings).filter(ReminderSettings.user_id == current_user.id).first()
 
         from ..services.flashcards import export_data as export_flashcards
-        from ..services.personal_export import export_badge_data, export_shiritori_data, legacy_pet_data
+        from ..services.personal_export import export_badge_data, export_room_data, export_shiritori_data, legacy_pet_data
         # Format data for export
         export_data = {
             "flashcards": export_flashcards(db, current_user.id),
             "pet_companion": legacy_pet_data(db, current_user.id),
             "badges": export_badge_data(db, current_user.id),
             "shiritori": export_shiritori_data(db, current_user.id),
+            "minigame_rooms": export_room_data(db, current_user.id),
             "learning_progress": export_progress(LearningSnapshot(db, current_user)),
             "minigame_learning_events": [{"event_id":row.event_key,"game":row.game,"source_type":row.source_type,"source_id":row.source_id,"action":row.action,"answer":row.answer,"level":row.jlpt_level,"created_at":row.created_at.isoformat()}
                 for row in db.query(MinigameLearningEvent).filter_by(user_id=current_user.id).order_by(MinigameLearningEvent.id).all()],
@@ -566,9 +567,12 @@ async def delete_current_user(
 ):
     """Delete current user account."""
     from ..services.exercise_selection import clear_history
+    from ..services.room_matches import delete_user_data as delete_room_data
+    from .minigame_rooms import publish as publish_room
     try:
-        current_user = avatar_media.lock_owner(db, current_user.id)
+        current_user = avatar_media.lock_owner(db, current_user.id, allow_fk_references=True)
         avatar_key = current_user.avatar_upload_key
+        changed_rooms = delete_room_data(db, current_user.id)
         clear_history(db, current_user.id)
         from ..services.flashcards import clear_data
         clear_data(db, current_user.id, decks=True)
@@ -633,6 +637,8 @@ async def delete_current_user(
         avatar_media.retire_avatar(db, avatar_key)
         db.delete(current_user)
         db.commit()
+        for code in changed_rooms:
+            publish_room(code)
         if avatar_key:
             avatar_media.remove_due(db, avatar_key)
 

@@ -11,7 +11,7 @@ from .core.config import settings
 from .core.database import engine, Base, SessionLocal
 from .api import auth, chat, chat_conversations, analysis, library, game, kanji, grammar_practice, grammar_lessons, rewards, daily, reminders, notifications, push, listening, internship
 from .api import placement, learning, kanji_writing, chat_feedback, kanji_notes, minigame_learning, minigame_rewards, flashcards, kanji_study
-from .api import badges, pets, shiritori
+from .api import badges, minigame_rooms, pets, shiritori
 from .services import badge_events
 from .services.kanji_dictionary_service import kanji_dictionary_service
 from .services.avatar_media import cleanup_loop, stop_cleanup
@@ -63,11 +63,13 @@ async def lifespan(app: FastAPI):
     avatar_cleanup = asyncio.create_task(cleanup_loop())
     badge_events.install(SessionLocal)
     badge_worker = asyncio.create_task(badge_events.run_worker())
+    room_worker = asyncio.create_task(minigame_rooms.run_room_worker())
     try:
         yield
     finally:
         badge_worker.cancel()
-        await asyncio.gather(badge_worker, return_exceptions=True)
+        room_worker.cancel()
+        await asyncio.gather(badge_worker, room_worker, return_exceptions=True)
         await stop_cleanup(avatar_cleanup)
         stop_reminder_scheduler()
 
@@ -112,6 +114,8 @@ app.include_router(badges.router)
 app.include_router(badges.router, prefix="/api")
 app.include_router(shiritori.router)
 app.include_router(shiritori.router, prefix="/api")
+app.include_router(minigame_rooms.router)
+app.include_router(minigame_rooms.router, prefix="/api")
 app.include_router(flashcards.router)
 app.include_router(flashcards.router, prefix="/api")
 app.include_router(learning.router)

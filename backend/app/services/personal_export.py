@@ -10,7 +10,7 @@ from zoneinfo import ZoneInfo
 
 from fastapi.responses import FileResponse
 from starlette.background import BackgroundTask
-from sqlalchemy import select, func, inspect
+from sqlalchemy import case, select, func, inspect
 
 from ..models import database as m
 from ..core.config import settings
@@ -36,6 +36,7 @@ MODELS = [m.User, m.UserBadge, m.WeeklyLearningGoal, m.ChatFolder, m.ChatConvers
           m.FlashcardSession, m.FlashcardAssessment, m.FlashcardTransfer,
           m.ReminderSettings, m.Notification, m.UserKanjiNote, m.UserKanjiStudyProgress,
           m.KanjiWritingAttempt, m.KanjiWritingReport, m.MinigameLearningEvent, m.ShiritoriMatch, m.ShiritoriAction,
+          m.MinigameRoomPlayer, m.MinigameRoomAction, m.MinigameRoomAnswer, m.MinigameRoomResult,
           m.InternshipProfile, m.InternshipSession, m.ListeningLesson, m.GrammarQuestion, m.Document, m.GrammarLessonProgress, m.GrammarGeneratedSet]
 
 # Frozen public field lists are populated below, never from row.__dict__.
@@ -397,6 +398,24 @@ FIELDS = {'minigame_reward_rounds':['id','user_id','client_id','game','level','s
 FIELDS["shiritori_matches"] = ["id", "user_id", "level", "difficulty", "mode", "state", "created_at",
                                "opens_at", "deadline_at", "finished_at"]
 FIELDS["shiritori_actions"] = ["id", "user_id", "match_id", "kind", "response", "created_at"]
+FIELDS["minigame_room_players"] = ["room_code", "user_id", "seat", "joined_at", "left_at", "answers",
+                                   "display_name", "avatar", "ready", "last_seen_at", "score", "rank"]
+FIELDS["minigame_room_actions"] = ["user_id", "request_id", "command", "result", "created_at"]
+FIELDS["minigame_room_answers"] = ["round_id", "user_id", "submission", "received_at", "correct", "score", "attempts"]
+FIELDS["minigame_room_results"] = ["room_code", "user_id", "match_number", "game", "level", "score", "rank",
+                                   "correct_count", "average_ms", "outcome", "finished_at"]
+
+
+def export_statement(model, fields, user_id):
+    columns = [getattr(model, field) for field in fields]
+    if model is m.MinigameRoomAnswer:
+        round_ended = select(m.MinigameRoomRound.ended_at).where(m.MinigameRoomRound.id == model.round_id).scalar_subquery()
+        columns = [case((round_ended.is_not(None), column)) if field in ("correct", "score") else column
+                   for field, column in zip(fields, columns)]
+        # Timing and the retained scoring attempt can reveal kana correctness.
+        columns = [case((round_ended.is_not(None), column)) if field in ("received_at", "submission") else column
+                   for field, column in zip(fields, columns)]
+    return select(*columns).where(scoped(model, user_id)).order_by(*model.__table__.primary_key.columns)
 
 
 def scoped(model, uid):
@@ -431,6 +450,19 @@ def export_shiritori_data(db, user_id):
         fields = FIELDS[model.__tablename__]
         statement = select(*(getattr(model, field) for field in fields)).where(model.user_id == user_id)
         result[key] = [dict(zip(fields, row)) for row in db.execute(statement.order_by(model.created_at, model.id))]
+    return result
+
+
+def export_room_data(db, user_id):
+    result = {}
+    tables = inspect(db.connection())
+    for key, model in (("players", m.MinigameRoomPlayer), ("actions", m.MinigameRoomAction),
+                       ("answers", m.MinigameRoomAnswer), ("results", m.MinigameRoomResult)):
+        name = model.__tablename__
+        fields = FIELDS[name]
+        statement = export_statement(model, fields, user_id)
+        result[key] = ([dict(zip(fields, row)) for row in db.execute(statement)]
+                       if tables.has_table(name) else [])
     return result
 
 
@@ -485,8 +517,7 @@ def build_archive(db, user, kind):
             for index, model in enumerate(MODELS):
                 name = model.__tablename__
                 fields = FIELDS[name]
-                columns = [getattr(model, field) for field in fields]
-                statement = select(*columns).where(scoped(model, user.id)).order_by(*model.__table__.primary_key.columns).limit(MAX_ROWS + 1)
+                statement = export_statement(model, fields, user.id).limit(MAX_ROWS + 1)
                 if index:
                     output.write(',')
                 output.write(encode(name) + ':[')
@@ -591,7 +622,8 @@ def report_html(db, user, language):
         count = db.query(func.count()).select_from(model).filter(scoped(model, user.id)).scalar()
         sections.append(f'<li>{safe(labels[model.__tablename__])}: {count}</li>')
     database = inspect(db.connection())
-    for model in (m.UserPet, m.PetEvent, m.PetInventory, m.PetEquipment):
+    for model in (m.UserPet, m.PetEvent, m.PetInventory, m.PetEquipment, m.MinigameRoomPlayer, m.MinigameRoomAction,
+                  m.MinigameRoomAnswer, m.MinigameRoomResult):
         if database.has_table(model.__tablename__):
             count = db.query(func.count()).select_from(model).filter(scoped(model, user.id)).scalar()
             sections.append(f'<li>{safe(labels[model.__tablename__])}: {count}</li>')

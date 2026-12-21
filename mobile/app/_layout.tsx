@@ -24,6 +24,7 @@ import { LocalReminderProvider } from '../src/features/reminders/LocalReminderPr
 import { KanjiLookupProvider } from '../src/components/KanjiLookup'
 import { PlacementInvitation } from '../src/components/placement/PlacementInvitation'
 import BadgeNotice from '../src/components/BadgeNotice'
+import { RoomResumePrompt } from '../src/components/minigames/RoomResumePrompt'
 
 export function ErrorBoundary({ retry }: ErrorBoundaryProps) {
   return <SafeAreaProvider><I18nextProvider i18n={i18n}><ThemeProvider><ThemeBackdrop><ErrorScreen retry={() => void retry()} /></ThemeBackdrop></ThemeProvider></I18nextProvider></SafeAreaProvider>
@@ -61,6 +62,7 @@ function Navigation() {
         {['listening', 'listening/[id]', 'learning', 'voice', 'listening-editor'].map(name => <Stack.Screen key={name} name={name} options={{ headerShown: true, title: t(name === 'learning' ? 'parity.learning' : name === 'voice' ? 'parity.voice' : 'parity.listening'), headerStyle: { backgroundColor: colors.card }, headerTintColor: colors.text }} />)}
         {['notifications', 'reminder-settings'].map(name => <Stack.Screen key={name} name={name} options={{ headerShown: true, title: name === 'notifications' ? i18n.t('notifications.title') : t('reminders.title'), headerStyle: { backgroundColor: colors.card }, headerTintColor: colors.text }} />)}
         {['games/index', 'games/[game]'].map(name => <Stack.Screen key={name} name={name} options={{ headerShown: true, title: i18n.t('minigames.title'), headerStyle: { backgroundColor: colors.card }, headerTintColor: colors.text }} />)}
+        <Stack.Screen name="games/rooms" options={{ headerShown: true, title: t('battleRooms.title'), headerStyle: { backgroundColor: colors.card }, headerTintColor: colors.text }} />
         {['study/index', 'study/quiz', 'study/flashcard', 'study/editor', 'study/import', 'study/quiz-play', 'study/flashcard-play', 'study/flashcard-detail', 'study/flashcard-editor', 'study/flashcard-learn', 'study/flashcard-test', 'study/flashcard-stats'].map(name => <Stack.Screen key={name} name={name} options={{ headerShown: true, title: t('phase4.hub'), headerStyle: { backgroundColor: colors.card }, headerTintColor: colors.text }} />)}
         {['kanji', 'kanji/[character]', 'kanji-quiz', 'kanji-write', 'theme-shop', 'export-data'].map(name => <Stack.Screen key={name} name={name} options={{ headerShown: true, title: t(name.startsWith('kanji') ? 'phase3.kanji' : name === 'theme-shop' ? 'phase3.themeShop' : 'phase3.exportData'), headerStyle: { backgroundColor: colors.card }, headerTintColor: colors.text }} />)}
         {['grammar-lesson/[id]', 'grammar', 'grammar-progress', 'chat-folders', 'conversation/[id]'].map(name => <Stack.Screen key={name} name={name} options={{ headerShown: true, title: t(name.startsWith('grammar-lesson') || name === 'grammar' ? 'phase2.grammar' : name === 'grammar-progress' ? 'phase2.progress' : name === 'chat-folders' ? 'phase2.manageFolders' : 'phase2.conversation'), headerStyle: { backgroundColor: colors.card }, headerTintColor: colors.text }} />)}
@@ -71,7 +73,10 @@ function Navigation() {
       <Stack.Screen name="+not-found" />
     </Stack>
     <PlacementInvitation />
-    {status === 'authenticated' && user && !expired && <BadgeNotice key={user.id} userId={user.id} />}
+    {status === 'authenticated' && user && !expired && <>
+      <RoomResumePrompt key={user.id} />
+      <BadgeNotice key={user.id} userId={user.id} />
+    </>}
   </>
 }
 

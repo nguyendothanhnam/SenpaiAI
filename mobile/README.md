@@ -1,5 +1,23 @@
 # SenpaiAI Mobile — Giai đoạn 0 đến 4
 
+## Phòng đấu trong Expo Go
+
+Vào **Minigame → Chơi cùng bạn**, chọn **Tạo phòng** hoặc **Nhập mã phòng**. Chủ phòng chọn đua Kanji (cách đọc hoặc nghĩa), đua giải mật mã kana hoặc đấu lượt Shiritori. Trình độ khóa theo hồ sơ hiện tại. Số vòng và thời gian có thể chỉnh, còn Shiritori luôn có hai người. Dùng mã sáu ký tự để mời bạn bè qua nút **Sao chép** hoặc bảng chia sẻ của hệ điều hành.
+
+Điểm, đồng hồ và kết quả dùng trạng thái có phiên bản của máy chủ. Trận đối kháng không cộng vàng hay điểm ví. Expo dùng JWT từ SecureStore cho WebSocket và chuyển sang HTTP hỏi lại khi cần. Khi xuống nền, màn phòng dừng kết nối và hoạt ảnh. Khi trở lại, ứng dụng lấy ảnh chụp mới trước khi mở thao tác. Nếu còn chỗ trong một phòng, app đề nghị vào lại. Nút Back hoặc cử chỉ quay lại hỏi trước khi thoát màn hình. Nút **Rời phòng** có xác nhận riêng và gửi lệnh rời lên máy chủ.
+
+API hiện chỉ cho biết người chơi đang có mặt trong danh sách hoặc đã rời, chưa có trạng thái đường truyền của từng người. Với trò đua, khi đã nhận được bảng điểm trước và sau khi chốt **cùng một vòng**, app có thể hiển thị người đúng đầu tiên từ chênh lệch điểm do máy chủ cấp. Nếu mở app giữa lúc công bố và thiếu ảnh chụp trước đó, xem người đúng đầu tiên trong kết quả từng vòng. Giới hạn cài đặt của máy chủ chưa có điểm cuối tra cứu; nếu cấu hình thấp hơn giá trị đã chọn, màn hình hiển thị lỗi của máy chủ.
+
+### Kiểm tra bằng hai điện thoại
+
+1. Mở Expo Go trên Android và iPhone. Trỏ `EXPO_PUBLIC_API_URL` đến cùng backend đã có migration `0043`, rồi đăng nhập bằng hai tài khoản khác nhau. Android Emulator dùng `10.0.2.2`, còn thiết bị thật cần địa chỉ LAN hoặc HTTPS mà cả hai truy cập được.
+2. Tạo phòng trên một máy, sao chép hoặc chia sẻ mã và dán trên máy còn lại. Kiểm tra bàn phím, cảnh báo cấp độ, sẵn sàng, mời người ra và xác nhận khi nhấn Back hoặc vuốt cạnh trên iOS.
+3. Chơi đủ một lượt của mỗi dạng. Kiểm tra khóa nộp khi chạm nhanh, đồng hồ, công bố đáp án, giới hạn thử kana, nhập tiếng Nhật và lý do Shiritori từ chối từ. So sánh bảng điểm hai máy và đối chiếu ví sau trận.
+4. Dùng mạng cô lập máy khách Wi-Fi hoặc hai mạng khác nhau để xác nhận điện thoại chỉ cần truy cập được backend. Tại một proxy thử nghiệm, chặn riêng WebSocket Upgrade và vẫn cho GET/POST để kiểm tra dòng **đang cập nhật định kỳ**. Chặn toàn bộ đường tới backend sẽ làm cả WebSocket lẫn HTTP mất kết nối.
+5. Đưa một máy xuống nền hoặc ngắt mạng ngắn, rồi quay lại trong ngưỡng giữ chỗ của backend. Kiểm tra app về đúng vòng, bỏ dữ liệu cũ và không nộp thêm lượt. Thử màn nhỏ, sáng/tối, cỡ chữ lớn, VoiceOver/TalkBack và chế độ Giảm chuyển động.
+
+Test bằng máy chủ giả nằm ở `tests/rooms.test.ts`. Kiểm tra từ PC đã dùng hai tài khoản với router thật trên cơ sở dữ liệu cô lập. Hướng dẫn hai điện thoại ở trên là checklist thiết bị.
+
 ## Kiểm tra trình độ JLPT đầu vào (27/11/2026)
 
 Vào **Cá nhân → Trình độ tiếng Nhật → Làm lại bài kiểm tra**. Sau khi đăng ký, có lời mời làm bài và nút bỏ qua. Hỗ trợ hai chế độ như web, đọc/nghe và các dạng câu hỏi của phiên cũ, lịch sử, tiếp tục lần làm dở và xác nhận kết quả riêng trước khi cập nhật hồ sơ. Mobile chỉ cho tiến về trước theo yêu cầu; đáp án, chấm điểm, thời hạn và kết luận đều do backend quyết định. Mở lại app tìm lần làm dở; trở về từ nền phải đồng bộ phiên trước khi trả lời. Kết quả N5 mẫu không xác lập trình độ thật.

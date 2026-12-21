@@ -57,11 +57,18 @@ test('catalog filters follow actual availability; help and start retain their or
   })
   let renderer: ReactTestRenderer | undefined
   const texts = () => renderer!.root.findAll(node => String(node.type) === 'AppText')
-  const headers = () => texts().filter(node => node.props.accessibilityRole === 'header').map(node => node.props.children)
+  const headers = () => texts().filter(node => node.props.accessibilityRole === 'header'
+    && node.props.children !== i18n.t('mobile:battleRooms.title')).map(node => node.props.children)
   const tap = async (label: string) => { await act(async () => renderer!.root.find(node => node.props.accessibilityLabel === label && typeof node.props.onPress === 'function').props.onPress()) }
   try {
     await act(async () => { renderer = create(React.createElement(MiniGamesScreen)) })
     assert.deepEqual(reads, ['42'])
+    assert.ok(texts().some(node => node.props.accessibilityRole === 'header' && node.props.children === i18n.t('mobile:battleRooms.title')))
+    for (const [title, mode] of [[i18n.t('roomBattle.create'), 'create'], [i18n.t('mobile:battleRooms.enterCode'), 'join']]) {
+      const entry = renderer!.root.find(node => String(node.type) === 'Button' && node.props.title === title)
+      await act(async () => entry.props.onPress())
+      assert.deepEqual(routes.at(-1), { pathname: '/games/rooms', params: { mode } })
+    }
     assert.equal(headers().length, GAMES.length)
     assert.ok(!headers().includes(resources.vi.common.minigames.title))
     const scoreLabel = i18n.t('minigames.highScore', { score: 950 })

@@ -48,6 +48,13 @@ export function MiniGamesScreen() {
   // indicator; all navigation, level and action colors follow the active theme.
   const trophy = gradientColors(nativeThemes.classic.palettes.light.primaryGradient, colors.primary)[1]
   return <Screen>
+    {!!user && <Card>
+      <AppText accessibilityRole="header" style={layout.name}>{m('battleRooms.title')}</AppText>
+      <View style={layout.actions}>
+        <Button title={t('roomBattle.create')} icon="people-outline" style={layout.play} onPress={() => router.push({ pathname: '/games/rooms', params: { mode: 'create' } })} />
+        <Button title={m('battleRooms.enterCode')} style={layout.play} onPress={() => router.push({ pathname: '/games/rooms', params: { mode: 'join' } })} />
+      </View>
+    </Card>}
     {!!user && <CoinOverview account={user.id} />}
     <View style={layout.heading}>
       <View style={layout.names}><AppText style={layout.name}>{t('minigames.title')}</AppText></View>

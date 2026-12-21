@@ -109,6 +109,114 @@ class FlashcardAssessment(Base):
         Index('ix_flashcard_assessment_owner_time', 'user_id', 'created_at'))
 
 
+class MinigameRoom(Base):
+    __tablename__ = "minigame_rooms"
+
+    code = Column(String(8), primary_key=True)
+    created_at = Column(DateTime(timezone=True), nullable=False)
+    starts_at = Column(DateTime(timezone=True), nullable=True)
+    questions = Column(JSON, nullable=False)
+    game = Column(String(16))
+    mode = Column(String(12))
+    level = Column(String(2))
+    settings = Column(JSON)
+    status = Column(String(12), index=True)
+    version = Column(Integer)
+    host_seat = Column(Integer)
+    match_number = Column(Integer)
+    current_round = Column(Integer)
+    finished_at = Column(DateTime(timezone=True))
+    expires_at = Column(DateTime(timezone=True))
+    wake_at = Column(DateTime(timezone=True))
+    winner_seat = Column(Integer)
+    finish_reason = Column(String(20))
+
+
+class MinigameRoomPlayer(Base):
+    __tablename__ = "minigame_room_players"
+    __table_args__ = (
+        UniqueConstraint("room_code", "user_id", name="uq_minigame_room_player"),
+        UniqueConstraint("room_code", "seat", name="uq_minigame_room_seat"),
+        Index("uq_minigame_room_active_player", "user_id", "active_slot", unique=True),
+    )
+
+    id = Column(Integer, primary_key=True)
+    room_code = Column(String(8), ForeignKey("minigame_rooms.code", ondelete="CASCADE"), nullable=False)
+    user_id = Column(Integer, ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True)
+    seat = Column(Integer, nullable=False)
+    joined_at = Column(DateTime(timezone=True), nullable=False)
+    left_at = Column(DateTime(timezone=True), nullable=True)
+    answers = Column(JSON, nullable=False)
+    display_name = Column(String(64))
+    avatar = Column(JSON)
+    ready = Column(Boolean)
+    last_seen_at = Column(DateTime(timezone=True))
+    score = Column(Integer)
+    rank = Column(Integer)
+    active_slot = Column(Integer)
+    kicked = Column(Boolean)
+    playing_match = Column(Integer)
+
+
+class MinigameRoomAction(Base):
+    __tablename__ = "minigame_room_actions"
+    __table_args__ = (Index("ix_minigame_room_action_owner_time", "user_id", "created_at"),)
+
+    user_id = Column(Integer, ForeignKey("users.id", ondelete="CASCADE"), primary_key=True)
+    request_id = Column(String(36), primary_key=True)
+    command = Column(JSON, nullable=False)
+    result = Column(JSON, nullable=False)
+    created_at = Column(DateTime(timezone=True), nullable=False)
+
+
+class MinigameRoomRound(Base):
+    __tablename__ = "minigame_room_rounds"
+    __table_args__ = (UniqueConstraint("room_code", "match_number", "number", name="uq_minigame_room_round"),)
+
+    id = Column(Integer, primary_key=True)
+    room_code = Column(String(8), ForeignKey("minigame_rooms.code", ondelete="CASCADE"), nullable=False)
+    match_number = Column(Integer, nullable=False)
+    number = Column(Integer, nullable=False)
+    public = Column(JSON, nullable=False)
+    answer_key = Column(JSON, nullable=False)
+    starts_at = Column(DateTime(timezone=True), nullable=False)
+    deadline_at = Column(DateTime(timezone=True), nullable=False)
+    ended_at = Column(DateTime(timezone=True))
+
+
+class MinigameRoomAnswer(Base):
+    __tablename__ = "minigame_room_answers"
+    __table_args__ = (UniqueConstraint("round_id", "player_id", name="uq_minigame_room_answer"),)
+
+    id = Column(Integer, primary_key=True)
+    round_id = Column(Integer, ForeignKey("minigame_room_rounds.id", ondelete="CASCADE"), nullable=False)
+    player_id = Column(Integer, ForeignKey("minigame_room_players.id", ondelete="CASCADE"), nullable=False)
+    user_id = Column(Integer, ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True)
+    submission = Column(JSON, nullable=False)
+    received_at = Column(DateTime(timezone=True), nullable=False)
+    correct = Column(Boolean, nullable=False)
+    score = Column(Integer, nullable=False)
+    attempts = Column(Integer, nullable=False)
+
+
+class MinigameRoomResult(Base):
+    __tablename__ = "minigame_room_results"
+    __table_args__ = (UniqueConstraint("room_code", "match_number", "user_id", name="uq_minigame_room_result"),)
+
+    id = Column(Integer, primary_key=True)
+    room_code = Column(String(8), ForeignKey("minigame_rooms.code", ondelete="CASCADE"), nullable=False)
+    user_id = Column(Integer, ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True)
+    match_number = Column(Integer, nullable=False)
+    game = Column(String(16), nullable=False)
+    level = Column(String(2), nullable=False)
+    score = Column(Integer, nullable=False)
+    rank = Column(Integer, nullable=False)
+    correct_count = Column(Integer, nullable=False)
+    average_ms = Column(Integer)
+    outcome = Column(String(20), nullable=False)
+    finished_at = Column(DateTime(timezone=True), nullable=False)
+
+
 class User(Base):
     __tablename__ = "users"
 

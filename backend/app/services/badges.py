@@ -64,6 +64,7 @@ def progress(db: Session, user_id: int, groups=catalog.GROUPS) -> dict[str, int]
     lesson = m.ListeningLesson
     flash = m.FlashcardAssessment
     receipt = m.MinigameRewardRound
+    room_result = m.MinigameRoomResult
     review = m.MinigameLearningEvent
     placement = m.PlacementAttempt
     completed = (day.user_id == user_id, day.status == "completed", day.completed_at.is_not(None))
@@ -76,6 +77,19 @@ def progress(db: Session, user_id: int, groups=catalog.GROUPS) -> dict[str, int]
         review.source_type.in_(("kanji", "word", "kana")), review.created_at >= receipt.started_at,
         _utc_day(db, review.created_at) == _utc_day(db, receipt.finished_at),
     ).exists()
+    solo_days = select(_utc_day(db, receipt.finished_at).label("day")).where(
+        receipt.user_id == user_id, receipt.finished_at > receipt.started_at,
+        receipt.result["status"].as_string().in_(("awarded", "capped", "daily_cap", "practice", "insufficient")),
+        verified_review,
+    )
+    room_review = select(review.id).where(
+        review.user_id == user_id, review.action == "reviewed", review.source_type.in_(("kanji", "word", "kana")),
+        or_(review.game == room_result.game, review.game == "review"),
+        _utc_day(db, review.created_at) == _utc_day(db, room_result.finished_at),
+    ).exists()
+    room_days = select(_utc_day(db, room_result.finished_at).label("day")).where(
+        room_result.user_id == user_id, room_result.correct_count > 0, room_result.outcome != "left", room_review,
+    )
     queries = {
         "grammar": select(func.count(distinct(grammar.question_id))).join(question, question.id == grammar.question_id).where(
             grammar.user_id == user_id, grammar.is_correct.is_(True),
@@ -96,11 +110,7 @@ def progress(db: Session, user_id: int, groups=catalog.GROUPS) -> dict[str, int]
             flash.user_id == user_id, flash.mode == "test", flash.status == "completed",
             flash.result["total"].as_integer() >= 5, flash.result["accuracy"].as_integer() >= 80,
         ),
-        "minigame": select(func.count(distinct(_utc_day(db, receipt.finished_at)))).where(
-            receipt.user_id == user_id, receipt.finished_at > receipt.started_at,
-            receipt.result["status"].as_string().in_(("awarded", "capped", "daily_cap", "practice", "insufficient")),
-            verified_review,
-        ),
+        "minigame": select(func.count()).select_from(solo_days.union(room_days).subquery()),
         "placement": select(func.count(distinct(_utc_day(db, placement.confirmed_at)))).where(
             placement.user_id == user_id, placement.status == "completed", placement.confirmed_at.is_not(None),
             placement.assessment_mode.in_(("adaptive", "confirmation")),

@@ -15,6 +15,7 @@ import MistakeNotebook from './pages/MistakeNotebook'
 import LoadingSpinner from './components/LoadingSpinner'
 import SessionNotice from './components/SessionNotice'
 import GameHub from './pages/GameHub'
+import MinigameRoom from './pages/MinigameRoom'
 const MiniGame = lazy(() => import('./pages/MiniGame'))
 const PetShop = lazy(() => import('./pages/PetShop'))
 import Quiz from './pages/Quiz.jsx'
@@ -73,6 +74,7 @@ function App() {
         <Route path="/grammar/lessons/:lessonId" element={<GrammarLessons />} />
         <Route path="/library" element={<Library />} />
         <Route path="/games" element={<GameHub />} />
+        <Route path="/games/rooms" element={<MinigameRoom />} />
         <Route path="/games/kanji" element={<Navigate to="/kanji?mode=study" replace />} />
         <Route path="/games/:gameId" element={<Suspense fallback={<LoadingSpinner />}><MiniGame /></Suspense>} />
         <Route path="/quiz" element={<Quiz />} />

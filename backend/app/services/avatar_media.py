@@ -84,7 +84,7 @@ def sanitize(data: bytes | bytearray, x: float, y: float, zoom: float) -> bytes:
         raise HTTPException(422, detail="avatar_image_format") from error
 
 
-def lock_owner(db: Session, user_id: int) -> User:
+def lock_owner(db: Session, user_id: int, *, allow_fk_references: bool = False) -> User:
     if db.get_bind().dialect.name == "sqlite":
         # SQLite has no row-level SELECT FOR UPDATE. Take its write lock before
         # reading the state, without changing the general profile timestamp.
@@ -95,7 +95,7 @@ def lock_owner(db: Session, user_id: int) -> User:
             .execution_options(synchronize_session=False)
         )
     user = db.scalar(
-        select(User).where(User.id == user_id).with_for_update().execution_options(populate_existing=True)
+        select(User).where(User.id == user_id).with_for_update(key_share=allow_fk_references).execution_options(populate_existing=True)
     )
     if user is None:
         raise HTTPException(404, detail="User not found")

@@ -9,6 +9,12 @@ class Settings(BaseSettings):
     database_url: str = "postgresql://senpai:123456@localhost:5432/senpai_db"
     seed_bundled_grammar: bool = True
     minigame_daily_coin_cap: int = Field(default=100, ge=0, le=10000)
+    room_max_players: int = Field(8, ge=2, le=12)
+    room_rounds: int = Field(5, ge=1, le=10)
+    room_round_seconds: int = Field(15, ge=5, le=120)
+    room_disconnect_seconds: int = Field(60, ge=20, le=600)
+    room_idle_seconds: int = Field(7200, ge=60, le=86400)
+    room_grace_ms: int = Field(150, ge=0, le=500)
     shiritori_enabled: bool = True
     shiritori_practice_ai_enabled: bool = False
     pet_gold_charm_enabled: bool = False

@@ -7,6 +7,7 @@ import type { FallingQuestion } from '@games/falling'
 import { lastKana } from '@games/shiritori'
 import { useTheme } from '../../theme/ThemeProvider'
 import { AppText, Button, Card, Muted, styles } from '../ui'
+import { AnswerChoices, JapaneseWord, KanaLine } from './BoardParts'
 
 function FallingGlyph({ question, playing, selected, height, index, reduced, select }: { question: FallingQuestion; playing: boolean; selected: boolean; height: number; index: number; reduced: boolean; select: () => void }) {
   const progress = useRef(new Animated.Value(0)).current
@@ -44,11 +45,12 @@ export function GameBoard({ round, send, reduced }: { round: Round; send: (actio
         {round.falling.questions.map((q, index) => <FallingGlyph key={q.id} question={q} selected={q.id === active?.id} playing={playing} height={height} index={index} reduced={reduced} select={() => setSelected(q.id)} />)}
       </View>
       <Muted>{m(reduced ? 'minigames.reduced' : 'minigames.fallingTouch')}</Muted>
-      <View style={styles.row}>{active?.options.map(value => <View key={`${active.id}:${value}`} style={{ width: '48%' }}><Button key={`${active.id}:${value}`} title={value} disabled={!playing} onPress={() => send({ type: 'answer', id: active.id, value })} /></View>)}</View>
+      {!!active && <AnswerChoices key={active.id} options={active.options} disabled={!playing}
+        onChoose={value => send({ type: 'answer', id: active.id, value })} />}
     </View>
   }
   if (round.shiritori) return <Card>
-    <AppText style={{ fontSize: 30, lineHeight: 40 }}>{round.shiritori.current.word}</AppText><AppText>{round.shiritori.current.reading}</AppText>
+    <JapaneseWord word={round.shiritori.current.word} reading={round.shiritori.current.reading} />
     <Muted>{t('minigames.nextKana', { kana: lastKana(round.shiritori.current.reading) })}</Muted>
     <Muted>{t('minigames.chain', { count: round.session.chain })}</Muted>
     {previousChoices.current.choices.map(word => <View key={word.id} style={{ opacity: round.shiritori?.choices.some(item => item.id === word.id) ? 1 : .4 }}><Button secondary title={`${word.word} · ${word.reading}`} disabled={!playing || !round.shiritori?.choices.some(item => item.id === word.id)} onPress={() => send({ type: 'answer', value: word.id })} /></View>)}
@@ -57,7 +59,7 @@ export function GameBoard({ round, send, reduced }: { round: Round; send: (actio
     const cipher = round.cipher
     const values = cipher.plain.map((char, index) => cipher.revealed.includes(index) ? char : typed[index] || '＿')
     return <View style={{ gap: 12 }}>
-      <Card><Muted>{t('minigames.encryptedWord')}</Muted><AppText style={{ fontSize: 26, lineHeight: 36 }}>{cipher.encoded.join(' ')}</AppText><Muted>{t('minigames.decodedWord')}</Muted><AppText style={{ fontSize: 26, lineHeight: 36 }}>{values.join(' ')}</AppText></Card>
+      <Card><Muted>{t('minigames.encryptedWord')}</Muted><KanaLine text={cipher.encoded.join(' ')} /><Muted>{t('minigames.decodedWord')}</Muted><KanaLine text={values.join(' ')} /></Card>
       <Button title={t('minigames.check')} disabled={!playing || values.includes('＿')} onPress={() => send({ type: 'answer', value: values.join(''), questionId: cipherId })} />
       <View style={styles.row}><Button secondary title={t('minigames.hint')} disabled={!playing || cipher.revealed.length >= cipher.plain.length} onPress={() => send({ type: 'hint' })} /><Button secondary title={t('minigames.erase')} disabled={!playing || !typed.length} onPress={() => input(typed.slice(0, -1))} /><Button secondary title={m('minigames.undo')} disabled={!playing || !history.length} onPress={() => { setTyped(history[history.length - 1]); setHistory(history.slice(0, -1)) }} /></View>
       <Muted>{m('minigames.cipherTouch')}</Muted>

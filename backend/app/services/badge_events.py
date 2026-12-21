@@ -24,6 +24,7 @@ _SOURCES = {
     m.ListeningAttempt: (("listening",), lambda row: row.score >= 80),
     m.FlashcardAssessment: (("flashcard",), lambda row: row.status == "completed"),
     m.MinigameRewardRound: (("minigame",), lambda row: row.finished_at is not None),
+    m.MinigameRoomResult: (("minigame",), lambda row: row.correct_count > 0 and row.outcome != "left"),
     m.MinigameLearningEvent: (("minigame",), lambda row: row.action == "reviewed"),
     m.PlacementAttempt: (("placement",), lambda row: row.confirmed_at is not None),
     m.ChatHistory: (("chat", "library"), lambda row: bool(row.sources)),
