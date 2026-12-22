@@ -223,6 +223,18 @@ export default function GameFrame({ game, account, preferredLevel, onLearningSyn
   const ready = useMemo(() => availability(game, mission?.level||level, playDifficulty, playAnswerMode, playAlphabet), [game,level,mission?.level,playDifficulty,playAnswerMode,playAlphabet])
   const supported = useMemo(() => allowed.filter(candidate => availability(game, candidate, difficulty, mode, alphabet).enabled), [allowed, game, difficulty, mode, alphabet])
   const session = round?.session, GameComponent = gameComponents[game]
+  const roundControls = session?.status !== 'finished' && <>
+    <button type="button" className="mg-btn" onClick={() => dispatch({ type: session?.status === 'paused' ? 'resume' : 'pause' })}>
+      {session?.status === 'paused' ? <Play size={18} aria-hidden="true" /> : <Pause size={18} aria-hidden="true" />}
+      {t(session?.status === 'paused' ? 'minigames.resume' : 'minigames.pause')}
+    </button>
+    <button type="button" className="mg-btn" onClick={() => {
+      dispatch({ type: 'pause' })
+      void confirmDialog(t('minigames.confirmExit'), { title: t('minigames.quit'), confirmLabel: t('minigames.quit'), cancelLabel: t('dialogs.stay'), tone: 'warning' })
+        .then(confirmed => { if (confirmed) dispatch({ type: 'quit' }) })
+    }}>{t('minigames.quit')}</button>
+  </>
+  const cosmetic = <span className={`arcade-avatar arcade-avatar-${arcade.store.progress.cosmetic}`} aria-label={t(`arcadeLearning.cosmetics.${arcade.store.progress.cosmetic}`)}>✧</span>
   return <div className="mg-shell" data-kanji-lookup-blocked={session && session.status !== 'finished' ? 'true' : undefined}>
     {guide && <GameGuide gameId={game} name={t(`minigames.games.${game}.name`)} onClose={closeGuide} />}
     <button type="button" className="mg-btn" onClick={() => { dispatch({ type: 'pause' }); setGuide(true) }}><BookOpen size={18} aria-hidden="true" />{t('gameHelp.title')}</button>
@@ -254,8 +266,9 @@ export default function GameFrame({ game, account, preferredLevel, onLearningSyn
         </fieldset>}
         <button type="button" className="mg-btn mg-btn-primary" onClick={start} disabled={timedError||coins.busy||!ready.enabled||arcade.error&&playMode!=='free'||playMode==='daily'&&!mission}><Play size={18} aria-hidden="true" />{t(coins.busy?'minigameCoins.starting':'minigames.start')}</button>
       </> : <>
-        <div className="mg-hud"><div className="mg-hud-numbers"><span>{t('minigames.score')}<strong>{session!.score}</strong></span><span>{t('minigames.lives')}<strong><Heart size={17} style={{ display: 'inline' }} aria-hidden="true" /> {session!.lives}</strong></span>{!timed && <span>{t('minigames.best')}<strong>{Math.max(highScore, session!.score)}</strong></span>}</div><span className="mg-pill">{session!.level} · {t(`minigames.difficulties.${session!.difficulty}`)}</span><span className={`arcade-avatar arcade-avatar-${arcade.store.progress.cosmetic}`} aria-label={t(`arcadeLearning.cosmetics.${arcade.store.progress.cosmetic}`)}>✧</span></div>
+        {game !== 'battle' && <div className="mg-hud"><div className="mg-hud-numbers"><span>{t('minigames.score')}<strong>{session!.score}</strong></span><span>{t('minigames.lives')}<strong><Heart size={17} style={{ display: 'inline' }} aria-hidden="true" /> {session!.lives}</strong></span>{!timed && <span>{t('minigames.best')}<strong>{Math.max(highScore, session!.score)}</strong></span>}</div><span className="mg-pill">{session!.level} · {t(`minigames.difficulties.${session!.difficulty}`)}</span>{cosmetic}</div>}
         <div className="my-3"><p role="status">{t('arcadeLearning.questionProgress',{done:Math.min(session!.correct,run!.goal),total:run!.goal,remaining:Math.max(0,run!.goal-session!.correct)})}</p><progress className="mt-2 h-3 w-full accent-[color:var(--primary)]" value={Math.min(session!.correct,run!.goal)} max={run!.goal} aria-label={t('arcadeLearning.progressLabel')} />{run!.mission?.boss&&game==='battle'&&<p>{t('arcadeLearning.defeatBoss')}</p>}</div><p className="mg-muted">{t('arcadeLearning.adaptive',{difficulty:t(`minigames.difficulties.${run!.adaptive.difficulty}`)})}{run!.mission&&` · ${t('arcadeLearning.remaining',{seconds:Math.max(0,Math.ceil((run!.mission.limitMs-session!.elapsedMs)/1000))})}`}</p>{session!.chain>=3&&<p key={session!.chain} className="arcade-combo font-bold text-[color:var(--primary)]" role="status">{t('arcadeLearning.combo',{count:session!.chain})}</p>}
+        {game === 'battle' && <BattleGame key={session!.id} round={round} onAction={dispatch} highScore={timed ? undefined : highScore} controls={roundControls} badge={cosmetic} />}
         {session!.status === 'finished' ? <section aria-live="polite">
           <CoinReward state={coins.state} result={coins.result} timed={timed} retry={() => void coins.retry()} />
           <Trophy size={36} color="var(--primary)" aria-hidden="true" /><h2 style={{ fontSize: 24, fontWeight: 800, marginTop: 12 }}>{t('minigames.finished')}</h2><p className="mg-muted">{t(run!.mission&&session!.reason==='exhausted'&&session!.elapsedMs>=run!.mission.limitMs?'arcadeLearning.timeExpired':`minigames.endReasons.${session!.reason}`)}</p>
@@ -270,9 +283,9 @@ export default function GameFrame({ game, account, preferredLevel, onLearningSyn
             <p role="timer">{petText('minigameBuff.timedCountdown', { seconds: secondsLeft })}</p>
           </div>}
           {!!receipt?.pet_gold_bonus_max && <p className="mg-muted">{petText('shop.effects.minigame_gold', { amount: receipt.pet_gold_bonus_max })}</p>}
-          <div className="mg-actions" style={{ marginBottom: 16 }}><button type="button" className="mg-btn" onClick={() => dispatch({ type: session!.status === 'paused' ? 'resume' : 'pause' })}><Pause size={18} aria-hidden="true" />{t(session!.status === 'paused' ? 'minigames.resume' : 'minigames.pause')}</button><button type="button" className="mg-btn" onClick={() => { dispatch({ type: 'pause' }); void confirmDialog(t('minigames.confirmExit'), { title: t('minigames.quit'), confirmLabel: t('minigames.quit'), cancelLabel: t('dialogs.stay'), tone: 'warning' }).then(confirmed => { if (confirmed) dispatch({ type: 'quit' }) }) }}>{t('minigames.quit')}</button></div>
+          {game !== 'battle' && <div className="mg-actions" style={{ marginBottom: 16 }}>{roundControls}</div>}
           {session!.status === 'paused' && <div className="mg-paused" role="status"><h2>{t('minigames.paused')}</h2><p className="mg-muted">{t('minigames.pausedHelp')}</p><button type="button" className="mg-btn mg-btn-primary" onClick={() => dispatch({ type: 'resume' })}>{t('minigames.resume')}</button></div>}
-          <div className="mg-stage" hidden={session!.status === 'paused'&&!lookupActive}><GameComponent key={session!.id} round={round} onAction={dispatch} /></div>
+          {game !== 'battle' && <div className="mg-stage" hidden={session!.status === 'paused'&&!lookupActive}><GameComponent key={session!.id} round={round} onAction={dispatch} /></div>}
           <p className="mg-feedback" aria-live="polite">{round.feedback ? t(`minigames.feedback.${round.feedback}`) : ''}</p>
         </>}
       </>}

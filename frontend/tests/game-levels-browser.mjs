@@ -25,7 +25,7 @@ try{
   const options=await js(`Array.from(document.querySelector('select').options).map(o=>({level:o.value,disabled:o.disabled}))`)
   assert.deepEqual(options,levels.map((level,index)=>({level,disabled:index>2})))
   await js(`Array.from(document.querySelectorAll('button')).find(b=>b.textContent===window.tr('minigames.start')).click()`)
-  await wait(`document.querySelector('.mg-hud .mg-pill')?.textContent.includes('${level}')`)
+  await wait(`document.querySelector('.mg-hud .mg-pill, .battle-arena-actions .mg-pill')?.textContent.includes('${level}')`)
  }
  checks.push('All 18 N5/N4 web game setups start actual engine boards at the selected level (wallet API is a fixture)')
  await js(`window.show('cipher','N3')`);await wait('document.querySelector("[role=dialog]")')
