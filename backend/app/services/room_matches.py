@@ -2,6 +2,7 @@
 
 from base64 import b64encode
 from collections import defaultdict
+from copy import deepcopy
 from datetime import timedelta
 from io import BytesIO
 from secrets import choice
@@ -19,9 +20,9 @@ from ..models.database import (
     MinigameLearningEvent, MinigameRoom as Room, MinigameRoomAction as Action, MinigameRoomAnswer as Answer,
     MinigameRoomPlayer as Player, MinigameRoomResult as Result, MinigameRoomRound as Round, User,
 )
-from . import avatar_media, minigame_rooms as legacy, room_games
+from . import avatar_media, minigame_rooms as legacy, room_games, room_phase_a, room_phase_b, room_rules
 from .shiritori_lexicon import word_identity
-from .shiritori_rules import LEVELS, fold_kana, level_allowed
+from .shiritori_rules import LEVELS, level_allowed
 
 CODE_PATTERN = f"^[{legacy.ALPHABET}]{{6}}(?:[{legacy.ALPHABET}]{{2}})?$"
 COUNTDOWN = timedelta(seconds=3)
@@ -90,7 +91,11 @@ def match_rounds(db, room):
 
 
 def round_answers(db, round_id):
-    return db.scalars(select(Answer).where(Answer.round_id == round_id).order_by(Answer.received_at, Answer.id)).all()
+    answers = db.scalars(select(Answer).where(Answer.round_id == round_id).order_by(Answer.received_at, Answer.id)).all()
+    if any("correct_order" in answer.submission for answer in answers):
+        return sorted(answers, key=lambda answer: (utc(answer.received_at),
+                      answer.submission.get("correct_order", answer.id), answer.id))
+    return answers
 
 
 def touch(player, room, now):
@@ -117,6 +122,19 @@ def make_round(db, room, number, public, answer_key, opens):
                  answer_key=answer_key, starts_at=opens, deadline_at=deadline))
 
 
+def preview_start(row):
+    return utc(row.starts_at) - timedelta(milliseconds=row.answer_key.get("display_ms", 0))
+
+
+def survivors(db, row, players):
+    correct = {answer.player_id for answer in round_answers(db, row.id) if answer.correct}
+    return [player for player in active(players) if player.id in correct]
+
+
+def elapsed_ms(row, answer):
+    return max(0, (utc(answer.received_at) - utc(row.starts_at)).total_seconds() * 1000)
+
+
 def add_review(db, room, round_, answer):
     source = round_.answer_key.get("source")
     if not source or (answer.correct and "failed_text" not in answer.submission):
@@ -136,20 +154,40 @@ def settle(db, room, round_, players, now):
         return
     round_.ended_at = now
     position = 0
-    for answer in round_answers(db, round_.id):
+    for answer in ([] if room.game in room_phase_b.MODES else round_answers(db, round_.id)):
         if answer.correct:
-            if room.game == "shiritori":
-                answer.score = 100
-            else:
-                elapsed = (utc(answer.received_at) - utc(round_.starts_at)).total_seconds() * 1000
-                answer.score = room_games.race_score(position, max(0, elapsed), room.settings["seconds"] * 1000)
-                position += 1
+            answer.score = round_points(db, room, round_, answer, position)
+            position += 1
         player = next((row for row in players if row.id == answer.player_id), None)
         if player:
             player.score += answer.score
             add_review(db, room, round_, answer)
     update_version(room)
     room.wake_at = now + REVEAL
+
+
+def round_points(db, room, round_, answer, position):
+    elapsed = elapsed_ms(round_, answer)
+    duration = (utc(round_.deadline_at) - utc(round_.starts_at)).total_seconds() * 1000
+    if room.game == "memory":
+        return room_phase_a.memory_points(len(round_.answer_key["sequence"]))
+    if room.game == "missing":
+        return room_phase_a.missing_points(elapsed)
+    if room.game == "workshop":
+        return room_phase_a.workshop_points(len(round_.answer_key["solution"]), position)
+    if room.settings.get("score_version") != 2:
+        return 100 if room.game == "shiritori" else room_games.legacy_race_score(position, max(0, elapsed), duration)
+    if room.game == "shiritori":
+        chain = db.scalar(select(func.count(Answer.id)).join(Round, Round.id == Answer.round_id).where(
+            Answer.player_id == answer.player_id, Answer.correct.is_(True), Round.room_code == room.code,
+            Round.match_number == room.match_number, Round.number < round_.number,
+        ))
+        return room_rules.shiritori_points(chain)
+    if room.game == "cipher":
+        base = room_rules.cipher_points(len(round_.answer_key["solution"]), hints=0)
+    else:
+        base = room_rules.falling_points(elapsed, duration)
+    return room_rules.room_race_points(base, position)
 
 
 def finish(db, room, players, now, reason, winner=None):
@@ -166,14 +204,32 @@ def finish(db, room, players, now, reason, winner=None):
     room.finish_reason = reason
     update_version(room)
     correct_times = defaultdict(list)
+    last_submission = {}
     for row in rows[:room.current_round]:
         for answer in round_answers(db, row.id):
-            if answer.correct:
-                correct_times[answer.player_id].append(max(0, round((utc(answer.received_at) - utc(row.starts_at)).total_seconds() * 1000)))
+            last_submission[answer.player_id] = (-row.number, elapsed_ms(row, answer))
+            if room.game in room_phase_b.MODES:
+                correct_times[answer.player_id].extend(event["elapsed_ms"] for event in answer.submission["events"] if event["correct"])
+            elif answer.correct:
+                correct_times[answer.player_id].append(round(elapsed_ms(row, answer)))
+    fighters = current.answer_key.get("battle", {}).get("fighters", {})
+
     def order(player):
+        if room.game == "memory":
+            return (-player.score, *last_submission.get(player.id, (0, 0)), player.left_at is not None)
+        if room.game == "battle":
+            fighter = fighters.get(str(player.seat), {})
+            return (winner is not None and player.seat != winner, player.left_at is not None,
+                    -fighter.get("hp", 0), -fighter.get("damage", 0))
         return (winner is not None and player.seat != winner, player.left_at is not None, -player.score)
+
+    ranked = sorted(playing(players, room), key=order)
+    if room.game in ("memory", *room_phase_b.MODES) and winner is None and ranked and not ranked[0].left_at:
+        has_winner = len(ranked) == 1 or order(ranked[0]) != order(ranked[1])
+        if has_winner and (room.game != "battle" or fighters.get(str(ranked[0].seat), {}).get("hp", 0) > 0):
+            room.winner_seat = ranked[0].seat
     previous, rank = None, 0
-    for index, player in enumerate(sorted(playing(players, room), key=order), 1):
+    for index, player in enumerate(ranked, 1):
         key = order(player)
         if key != previous:
             previous, rank = key, index
@@ -187,7 +243,12 @@ def finish(db, room, players, now, reason, winner=None):
 
 def maintain_host(db, room, players, now):
     remaining = active(players)
-    if room.status == "playing" and len(remaining) <= 1:
+    if room.status == "playing" and room.game == "battle":
+        row = match_rounds(db, room)[room.current_round - 1]
+        contenders = living(row.answer_key["battle"], remaining)
+        if not remaining or (not row.ended_at and len(contenders) <= 1 and len(remaining) < len(playing(players, room))):
+            finish(db, room, players, now, "forfeit", contenders[0].seat if len(contenders) == 1 else None)
+    elif room.status == "playing" and (not remaining or len(remaining) == 1 and room.game not in ("memory", "wordsearch")):
         finish(db, room, players, now, "forfeit", remaining[0].seat if remaining else None)
     if not remaining:
         if room.status != "closed":
@@ -227,7 +288,10 @@ def advance_round(db, room, players):
     row = rows[room.current_round - 1]
     bound = utc(room.wake_at)
     grace = timedelta(milliseconds=room.settings["grace_ms"])
-    if bound == utc(row.starts_at):
+    if bound < utc(row.starts_at):
+        room.wake_at = row.starts_at
+        update_version(room)
+    elif bound == utc(row.starts_at):
         room.wake_at = utc(row.deadline_at) + grace
         update_version(room)
     elif not row.ended_at:
@@ -235,14 +299,16 @@ def advance_round(db, room, players):
             opponent = next((p.seat for p in active(players) if p.seat != row.public["turn_seat"]), None)
             finish(db, room, players, bound, "timeout", opponent)
         else:
+            if room.game in room_phase_b.MODES:
+                row.answer_key = {**row.answer_key, "timed_out": True}
             settle(db, room, row, players, bound)
     else:
-        if room.current_round >= len(rows):
-            finish(db, room, players, bound, "completed")
+        if room.current_round >= len(rows) or (room.game == "memory" and len(survivors(db, row, players)) <= 1):
+            finish(db, room, players, bound, "timeout" if row.answer_key.get("timed_out") else "completed")
         else:
             room.current_round += 1
             following = rows[room.current_round - 1]
-            room.wake_at = utc(following.deadline_at) + grace
+            room.wake_at = preview_start(following) if room.game == "memory" else utc(following.deadline_at) + grace
             update_version(room)
 
 
@@ -250,6 +316,8 @@ def phase_for(room, row, now):
     if room.status != "playing":
         return {"closed": "expired"}.get(room.status, room.status)
     if now < utc(row.starts_at):
+        if room.game == "memory" and now >= preview_start(row):
+            return "showing"
         return "countdown"
     return "reveal" if row.ended_at else "question"
 
@@ -261,18 +329,37 @@ def view(db, room, owner, players, now):
     deadline = room.wake_at if phase == "reveal" else None
     question = None
     if phase == "countdown":
-        deadline = current.starts_at
-    elif phase in ("question", "reveal"):
+        deadline = preview_start(current)
+    elif phase in ("showing", "question", "reveal"):
+        if phase == "showing":
+            deadline = current.starts_at
         if phase == "question":
             deadline = current.deadline_at
-        own = next((answer for answer in round_answers(db, current.id) if answer.player_id == owner.id), None)
+        answers = round_answers(db, current.id)
+        own = next((answer for answer in answers if answer.player_id == owner.id), None)
         question = {**current.public, "number": current.number,
                     "selection": own.submission.get("option") if own else None,
                     "attempts": own.attempts if own else 0}
+        if room.game == "memory":
+            previous = current.number - (1 if phase == "reveal" else 2)
+            eligible = previous < 0 or owner in survivors(db, rows[previous], players)
+            question["eliminated"] = not eligible
+            if phase == "showing" and eligible:
+                question["sequence"] = current.answer_key["sequence"]
+        if room.game == "wordsearch":
+            question["search"] = room_phase_b.project_search(current.answer_key["search"])
+        if room.game == "battle":
+            question["battle"] = room_phase_b.project_battle(current.answer_key["battle"])
+        if room.game in room_phase_b.MODES and own:
+            event = own.submission["events"][-1]
+            question["feedback"] = "correct" if event["correct"] else "wrong"
         if phase == "reveal":
             for field in ("correct", "solution", "verdict", "played"):
                 if field in current.answer_key:
                     question[field] = current.answer_key[field]
+            if room.game in ("missing", "workshop"):
+                first = next((answer.player_id for answer in answers if answer.correct), None)
+                question["first_correct"] = next((player.seat for player in players if player.id == first), None)
     roster = (active(players) if room.status == "lobby"
               else [player for player in players if player.active_slot == 1 or player.playing_match == room.match_number])
     results = []
@@ -289,14 +376,25 @@ def view(db, room, owner, players, now):
     else:
         stats = []
     stats_by_user = {result.user_id: result for result in stats}
+    battle = current.answer_key.get("battle") if current and room.game == "battle" else None
+    recipes = None
+    if room.game == "workshop" and room.status == "finished":
+        recipes = sorted(set(db.scalars(select(Answer.submission["recipe"].as_string()).join(
+            Round, Answer.round_id == Round.id).where(Answer.user_id == owner.user_id, Answer.correct.is_(True),
+            Round.ended_at.is_not(None), Answer.submission["recipe"].as_string().is_not(None))).all()))
     return {
         "code": room.code, "status": room.status, "phase": phase, "version": room.version, "game": room.game,
-        "mode": room.mode, "level": room.level, "settings": room.settings, "match": room.match_number,
+        "mode": room.mode, "level": room.level,
+        "settings": {key: value for key, value in room.settings.items() if key != "score_version"}, "match": room.match_number,
         "server_time_ms": legacy.timestamp(now), "deadline_ms": legacy.timestamp(utc(deadline)) if deadline else None,
         "rounds": room.settings["rounds"], "host": room.host_seat, "question": question, "results": results,
         "winner": room.winner_seat, "finish_reason": room.finish_reason,
+        **({"search_results": room_phase_b.project_search(current.answer_key["search"])["clues"]}
+           if current and room.status == "finished" and room.game == "wordsearch" else {}),
+        **({"recipes": recipes} if recipes is not None else {}),
         "players": [{"seat": p.seat, "you": p.id == owner.id, "score": p.score, "left": p.left_at is not None,
                      "name": p.display_name, "avatar": p.avatar, "ready": p.ready, "rank": p.rank,
+                     **battle_player(battle, p, owner),
                      **({"correct_count": stats_by_user[p.user_id].correct_count,
                          "average_ms": stats_by_user[p.user_id].average_ms} if p.user_id in stats_by_user else {})}
                     for p in roster],
@@ -342,8 +440,9 @@ def create_room(db, user, command, now):
     ceiling = profile_level(user)
     legacy.require(level_allowed(level, ceiling), 409, "level_locked")
     game = command.get("game") or "falling"
-    mode = command.get("mode") or {"falling": "reading", "cipher": "kana", "shiritori": "duel"}[game]
-    valid_mode = {"falling": ("reading", "meaning"), "cipher": ("kana",), "shiritori": ("duel",)}[game]
+    valid_mode = {**room_phase_a.MODES, **room_phase_b.MODES,
+                  "falling": ("reading", "meaning"), "cipher": ("kana",), "shiritori": ("duel",)}[game]
+    mode = command.get("mode") or valid_mode[0]
     legacy.require(mode in valid_mode, 422, "invalid_mode")
     rounds = command.get("rounds") or settings.room_rounds
     max_players = command.get("max_players") or settings.room_max_players
@@ -352,7 +451,22 @@ def create_room(db, user, command, now):
         max_players = 2
     legacy.require(max_players <= settings.room_max_players, 422, "invalid_settings")
     config = {"rounds": rounds, "seconds": command.get("seconds") or settings.room_round_seconds,
-              "max_players": max_players, "grace_ms": settings.room_grace_ms}
+              "max_players": max_players, "grace_ms": settings.room_grace_ms, "score_version": 2}
+    if game in room_phase_a.MODES:
+        limits = room_phase_a.CONFIG[game]
+        config.update(difficulty=command.get("difficulty") or room_phase_a.CONFIG["defaultDifficulty"], grace_ms=0,
+                      max_players=command.get("max_players") or min(max_players, limits["maxPlayers"]))
+        legacy.require(config["max_players"] <= limits["maxPlayers"]
+                       and limits["minRounds"] <= config["rounds"] <= limits["maxRounds"]
+                       and limits["minSeconds"] <= config["seconds"] <= limits["maxSeconds"], 422, "invalid_settings")
+    elif game in room_phase_b.MODES:
+        limits = room_phase_b.CONFIG[game]
+        config.update(difficulty=command.get("difficulty") or room_phase_b.CONFIG["defaultDifficulty"], grace_ms=0,
+                      seconds=command.get("seconds") or limits["defaultSeconds"],
+                      rounds=command.get("rounds") or limits["rounds"],
+                      max_players=command.get("max_players") or min(max_players, limits["maxPlayers"]))
+        legacy.require(config["max_players"] <= limits["maxPlayers"] and config["rounds"] == limits["rounds"]
+                       and limits["minSeconds"] <= config["seconds"] <= limits["maxSeconds"], 422, "invalid_settings")
     for _ in range(6):
         code = "".join(choice(legacy.ALPHABET) for _ in range(6))
         room = Room(code=code, created_at=now, questions=[], game=game, mode=mode, level=level, settings=config,
@@ -385,8 +499,15 @@ def start_match(db, room, players, now):
     for p in players:
         p.score, p.rank, p.playing_match = 0, None, room.match_number
     duration = timedelta(seconds=room.settings["seconds"]) + timedelta(milliseconds=room.settings["grace_ms"]) + REVEAL
+    opens = room.starts_at
     for index, (public, key) in enumerate(bank, 1):
-        make_round(db, room, index, public, key, room.starts_at + duration * (index - 1))
+        opens += timedelta(milliseconds=key.get("display_ms", 0))
+        if room.game == "battle":
+            board = key["battle"]
+            board["fighters"] = {str(player.seat): {"hp": board["max_hp"], "damage": 0, "combo": 0,
+                                                   "last_hit_ms": None, "cooldown_until_ms": 0} for player in players}
+        make_round(db, room, index, public, key, opens)
+        opens += duration
     room.current_round = 1
     room.wake_at = room.starts_at
     update_version(room)
@@ -395,10 +516,19 @@ def start_match(db, room, players, now):
 def answer_round(db, room, players, owner, command, received, now):
     legacy.require(room.status == "playing" and command["round"] == room.current_round
                    and command.get("match", 1) == room.match_number, 409, "round_closed")
-    row = match_rounds(db, room)[room.current_round - 1]
+    rows = match_rounds(db, room)
+    row = rows[room.current_round - 1]
     cutoff = utc(row.deadline_at) + timedelta(milliseconds=room.settings["grace_ms"])
     legacy.require(not row.ended_at and utc(row.starts_at) <= received < cutoff, 409, "round_closed")
     existing = db.scalar(select(Answer).where(Answer.round_id == row.id, Answer.player_id == owner.id))
+    if room.game in room_phase_b.MODES:
+        answer_phase_b(db, room, row, players, owner, command, existing, received, now)
+        return
+    if room.game in room_phase_a.MODES:
+        if room.game == "memory" and row.number > 1:
+            legacy.require(owner in survivors(db, rows[row.number - 2], players), 409, "not_your_turn")
+        answer_phase_a(db, room, row, owner, command, existing, received)
+        return
     cap = MAX_ATTEMPTS if room.game == "cipher" else 1
     legacy.require(existing is None or existing.attempts < cap, 409, "already_answered")
     word, verdict = None, None
@@ -412,7 +542,7 @@ def answer_round(db, room, players, owner, command, received, now):
         legacy.require(bool(value and value.strip()) and command.get("option") is None, 422, "invalid_answer")
         submission = {"text": value.strip()}
         if room.game == "cipher":
-            correct = fold_kana(value.strip()) == row.answer_key["solution"]
+            correct = room_rules.solve_cipher({"plain": row.answer_key["solution"]}, value)
         else:
             legacy.require(row.public["turn_seat"] == owner.seat, 409, "not_your_turn")
             word, verdict = room_games.check_word(db, room.level, row.public, row.answer_key, value)
@@ -445,6 +575,127 @@ def answer_round(db, room, players, owner, command, received, now):
         used = [*row.answer_key["used"], word.reading, word_identity(word.id)]
         public, key = room_games.shiritori_prompt(word, other.seat, used)
         make_round(db, room, row.number + 1, public, key, opens)
+
+
+def answer_phase_a(db, room, row, player, command, existing, received):
+    cap = room_phase_a.CONFIG["workshop"]["attempts"] if room.game == "workshop" else 1
+    legacy.require(existing is None or existing.attempts < cap, 409, "already_answered")
+    key = row.answer_key
+    if room.game == "memory":
+        sequence = command.get("sequence")
+        legacy.require(sequence is not None and len(sequence) == len(key["sequence"])
+                       and all(kana in row.public["memory_grid"] for kana in sequence), 422, "invalid_answer")
+        submission, correct = {"sequence": sequence}, room_phase_a.memory_matches(key["sequence"], sequence)
+    elif room.game == "missing":
+        option = command.get("option")
+        legacy.require(option is not None, 422, "invalid_answer")
+        submission, correct = {"option": option}, option == key["correct"]
+    else:
+        selected = command.get("cards")
+        cards = row.public["cards"]
+        legacy.require(selected is not None and len(selected) == row.public["answer_length"]
+                       and len(set(selected)) == len(selected) and max(selected) < len(cards), 422, "invalid_answer")
+        correct = room_phase_a.workshop_matches(key["solution"], cards, selected)
+        submission = {"cards": selected}
+        if correct and (existing is None or not existing.correct):
+            order = key.get("correct_count", 0) + 1
+            row.answer_key = {**key, "correct_count": order}
+            submission.update(recipe=key["recipe"], correct_order=order)
+    if existing:
+        tried = [*existing.submission.get("tried", [existing.submission["cards"]]), submission["cards"]]
+        existing.attempts += 1
+        if not existing.correct:
+            existing.submission, existing.received_at, existing.correct = submission, received, correct
+        existing.submission = {**existing.submission, "tried": tried}
+    else:
+        db.add(Answer(round_id=row.id, player_id=player.id, user_id=player.user_id, submission=submission,
+                      received_at=received, correct=correct, score=0, attempts=1))
+    update_version(room)
+
+
+def living(board, players):
+    return [player for player in players if board["fighters"].get(str(player.seat), {}).get("hp", 0) > 0]
+
+
+def battle_player(board, player, owner):
+    if not board or str(player.seat) not in board["fighters"]:
+        return {}
+    fighter = board["fighters"][str(player.seat)]
+    visible = {"hp": fighter["hp"], "max_hp": board["max_hp"], "damage": fighter["damage"]}
+    if player.id == owner.id:
+        visible.update(combo=fighter["combo"], cooldown_until_ms=fighter["cooldown_until_ms"])
+    return visible
+
+
+def answer_phase_b(db, room, row, players, player, command, existing, received, now):
+    stamp = legacy.timestamp(received)
+    elapsed = round((received - utc(row.starts_at)).total_seconds() * 1000)
+    previous = existing.submission["events"] if existing else []
+    if room.game == "wordsearch":
+        path = command.get("path")
+        legacy.require(path is not None, 422, "invalid_answer")
+        limits = room_phase_b.CONFIG["wordsearch"]
+        misses = sum(not event["correct"] and stamp - event["at_ms"] < limits["wrongWindowMs"] for event in previous)
+        legacy.require(misses < limits["wrongLimit"], 429, "rate_limited")
+        board = row.answer_key["search"]
+        kind, word = room_phase_b.search_match(board, [[cell["row"], cell["col"]] for cell in path])
+        legacy.require(kind != "ignored", 409, "already_answered")
+        points = room_phase_b.search_points(len(word["text"])) if word else 0
+        claims = {**board["claims"], **({str(word["id"]): player.seat} if word else {})}
+        if word:
+            row.answer_key = {**row.answer_key, "search": {**board, "claims": claims}}
+        complete = len(claims) == len(board["words"])
+        action = {"path": path}
+    else:
+        pair = command.get("pair")
+        legacy.require(pair is not None, 422, "invalid_answer")
+        board = deepcopy(row.answer_key["battle"])
+        alive = living(board, active(players))
+        legacy.require(player in alive, 409, "not_your_turn")
+        fighter = board["fighters"][str(player.seat)]
+        kind, matched = room_phase_b.battle_match(board["pairs"], pair["word_id"], pair["meaning_id"])
+        legacy.require(kind != "ignored", 409, "already_answered")
+        legacy.require(stamp >= fighter["cooldown_until_ms"], 429, "rate_limited")
+        points = 0
+        if matched:
+            prior = fighter["last_hit_ms"]
+            fighter["combo"] = room_phase_b.battle_combo(fighter["combo"], stamp - prior if prior is not None else None)
+            fighter["last_hit_ms"] = stamp if prior is None else max(prior, stamp)
+            damage = room_phase_b.battle_damage(fighter["combo"])
+            points = room_phase_b.battle_points(damage)
+            for opponent in alive:
+                if opponent.id != player.id:
+                    target = board["fighters"][str(opponent.seat)]
+                    applied = min(target["hp"], damage)
+                    target["hp"] -= applied
+                    fighter["damage"] += applied
+            board["pairs"].remove(matched)
+            board["words"] = [tile for tile in board["words"] if tile["id"] != pair["word_id"]]
+            board["meanings"] = [tile for tile in board["meanings"] if tile["id"] != pair["meaning_id"]]
+            if len(board["pairs"]) <= board["size"] - 2 and len(board["reserve"]) >= 2:
+                room_phase_b.battle_refill(board, 2, room_games.random)
+        else:
+            fighter["combo"], fighter["last_hit_ms"] = 0, None
+            fighter["cooldown_until_ms"] = stamp + room_phase_b.CONFIG["battle"]["wrongCooldownMs"]
+        row.answer_key = {**row.answer_key, "battle": board}
+        complete = len(living(board, alive)) <= 1 or (not board["pairs"] and len(board["reserve"]) < 2)
+        action = {"pair": pair}
+    event = {**action, "at_ms": stamp, "elapsed_ms": elapsed, "correct": points > 0, "score": points}
+    if existing:
+        if points and not existing.correct:
+            existing.received_at = received
+        existing.correct = existing.correct or points > 0
+        existing.attempts += 1
+        existing.score += points
+        existing.submission = {"events": [*previous, event]}
+    else:
+        db.add(Answer(round_id=row.id, player_id=player.id, user_id=player.user_id, submission={"events": [event]},
+                      received_at=received, correct=points > 0, score=points, attempts=1))
+    player.score += points
+    if complete:
+        settle(db, room, row, players, now)
+    else:
+        update_version(room)
 
 
 def change(db, user, command, received):
@@ -616,6 +867,20 @@ def delete_user_data(db, user_id):
         db.execute(delete(Answer).where(Answer.user_id == user_id))
         if owner.active_slot:
             leave_player(room, owner, now)
+        if room.game in room_phase_b.MODES:
+            for row in db.scalars(select(Round).where(Round.room_code == code)):
+                key = row.answer_key
+                if room.game == "wordsearch":
+                    board = key["search"]
+                    claims = {clue: None if seat == owner.seat else seat for clue, seat in board["claims"].items()}
+                    row.answer_key = {**key, "search": {**board, "claims": claims}}
+                else:
+                    board = key["battle"]
+                    fighters = {seat: state for seat, state in board["fighters"].items() if seat != str(owner.seat)}
+                    row.answer_key = {**key, "battle": {**board, "fighters": fighters}}
+            if room.winner_seat == owner.seat:
+                room.winner_seat = None
+            update_version(room)
         owner.playing_match = None
         maintain_host(db, room, players, now)
     db.flush()

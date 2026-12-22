@@ -3,11 +3,12 @@ import { useCallback, useEffect, useState, useSyncExternalStore } from 'react'
 import { AccessibilityInfo, Alert, AppState, Clipboard, Keyboard, Share, StyleSheet, View } from 'react-native'
 import * as Haptics from 'expo-haptics'
 import { useTranslation } from 'react-i18next'
-import type { RoomCommand } from '@games/room'
+import type { RoomAnswer, RoomCommand } from '@games/room'
 import { useAuth } from '../../src/auth/AuthProvider'
 import { RoomInput, RoomRound } from '../../src/components/minigames/RoomBoards'
 import { RoomCodeCard, RoomResults, RoomRoster, RoomSetup } from '../../src/components/minigames/RoomPresentation'
 import { AppText, Button, Card, ErrorNotice, Muted, Screen, Title } from '../../src/components/ui'
+import { arenaErrorKey } from '../../src/features/minigames/roomPhaseB'
 import {
   activeRoom, canStartRoom, createExpoRoomClient, createRoomCommand, firstCorrectOnReveal, initialRoomSettings, normalizeInviteCode, validInviteCode,
 } from '../../src/features/minigames/roomClient'
@@ -30,6 +31,7 @@ export default function MinigameRoomRoute() {
   const [feedback, setFeedback] = useState<'copied' | 'copyFailed' | 'shareFailed' | null>(null)
   const [reduced, setReduced] = useState(true)
   const [foreground, setForeground] = useState(AppState.currentState !== 'background' && AppState.currentState !== 'inactive')
+  const [scrollLocked, lockScroll] = useState(false)
 
   useEffect(() => client.disconnect, [client])
   useEffect(() => {
@@ -48,11 +50,12 @@ export default function MinigameRoomRoute() {
     const sync = (status: string) => {
       const active = status === 'active' && !expired
       setForeground(active)
+      if (!active) lockScroll(false)
       client.setForeground(active)
     }
     sync(AppState.currentState ?? 'active')
     const listener = AppState.addEventListener('change', sync)
-    return () => { listener.remove(); client.setForeground(false) }
+    return () => { listener.remove(); lockScroll(false); client.setForeground(false) }
   }, [client, expired]))
   useEffect(() => {
     let alive = true
@@ -82,6 +85,8 @@ export default function MinigameRoomRoute() {
   const blocked = busy || retry || !foreground || !!expired
   const connected = connection === 'live' || connection === 'polling'
   const roomBlocked = blocked || !connected
+  const arena = room?.game === 'wordsearch' || room?.game === 'battle'
+  const arenaError = arena && room.phase === 'question' ? arenaErrorKey(error) : undefined
   const self = room?.players.find(player => player.you)
   const isHost = self?.seat === room?.host
   const question = room?.question
@@ -93,6 +98,15 @@ export default function MinigameRoomRoute() {
       void Haptics.selectionAsync().catch(() => undefined)
     }
     return sent
+  }
+  const answer = (value: RoomAnswer) => {
+    const current = client.getState().room
+    if (!code || !room || !question || current?.phase !== 'question' || current.match !== room.match
+      || current.question?.number !== question.number || (current.deadline_ms != null
+        && client.estimateServerNow() >= current.deadline_ms + (current.settings?.grace_ms ?? 0))) return false
+    if ('pair' in value && (!current.question?.battle?.words.some(tile => tile.id === value.pair.word_id)
+      || !current.question?.battle?.meanings.some(tile => tile.id === value.pair.meaning_id))) return false
+    return !!run({ kind: 'answer', code, round: question.number, match: room.match, ...value })
   }
   const join = () => {
     if (blocked || !validInviteCode(joinCode)) return
@@ -131,9 +145,9 @@ export default function MinigameRoomRoute() {
 
   return <>
     <Stack.Screen options={{ headerBackButtonDisplayMode: 'minimal' }} />
-    <Screen>
+    <Screen scrollEnabled={!scrollLocked}>
       {!code && <Title>{m('title')}</Title>}
-      {error && <ErrorNotice message={t(`errors.${error}`)} retry={retry && !busy && foreground ? () => void client.retry() : undefined} />}
+      {error && !arenaError && <ErrorNotice message={t(`errors.${error}`)} retry={retry && !busy && foreground ? () => void client.retry() : undefined} />}
       {!error && connectionError && connectionError !== 'network' && <ErrorNotice message={t(`errors.${connectionError}`)} />}
       {busy && <AppText accessibilityLiveRegion="polite">{m('sending')}</AppText>}
       {!code && resumeOffer && <Card style={layout.stack}>
@@ -173,20 +187,23 @@ export default function MinigameRoomRoute() {
         {room?.phase === 'lobby' && <Card style={layout.stack}>
           <AppText accessibilityRole="header" style={layout.heading}>{t('phase.lobby')}</AppText>
           {room.game && <Muted>{t(`games.${room.game}`)} · {room.level}</Muted>}
+          {room.settings && (room.game === 'memory' || room.game === 'missing' || room.game === 'workshop') && <>
+            <Muted>{t('lobbyRounds', { count: room.settings.rounds, seconds: room.settings.seconds, max: room.settings.max_players })}</Muted>
+            {room.settings.difficulty && <Muted>{t('difficultyLabel')} · {t(`difficulty.${room.settings.difficulty}`)}</Muted>}
+          </>}
           <Muted>{t('lobbyHelp')}</Muted>
           {room.game && <Button title={t(self?.ready ? 'unready' : 'ready')} selected={self?.ready} disabled={roomBlocked}
             onPress={() => void run({ kind: 'ready', code, ready: !self?.ready })} />}
           {isHost && <Button title={t('start')} variant="primary" disabled={roomBlocked || !canStartRoom(room)}
             onPress={() => void run({ kind: 'start', code })} />}
         </Card>}
-        {room && (room.phase === 'countdown' || room.phase === 'question' || room.phase === 'reveal') &&
-          <RoomRound room={room} serverNow={state.serverNow} disabled={roomBlocked} motion={foreground && !reduced}
-            selected={selected} firstCorrect={firstCorrect} choose={option => {
-              if (question) void run({ kind: 'answer', code, round: question.number, match: room.match, option })
-            }} submit={text => {
-              if (question) void run({ kind: 'answer', code, round: question.number, match: room.match, text })
-            }} />}
-        {room && <RoomRoster room={room} kick={kick} disabled={roomBlocked} />}
+        {room && ['countdown', 'showing', 'question', 'reveal'].includes(room.phase) &&
+          <RoomRound room={room} serverNow={state.serverNow} estimateServerNow={client.estimateServerNow}
+            foreground={foreground} disabled={roomBlocked} motion={foreground && !reduced && (!arena || connected)}
+            arenaError={arenaError} pending={busy || retry} lockScroll={lockScroll}
+            selected={selected} firstCorrect={firstCorrect} choose={option => answer({ option })}
+            submit={text => answer({ text })} submitTiles={answer} />}
+        {room && <RoomRoster room={room} kick={kick} disabled={roomBlocked} motion={foreground && connected && !reduced} />}
         {room?.phase === 'finished' && <RoomResults room={room} disabled={roomBlocked} rematch={() => void run({ kind: 'rematch', code })} />}
         <View style={layout.row}>
           <Button title={t('leave')} disabled={blocked} onPress={() => leave('leave')} />

@@ -8,7 +8,8 @@ import tempfile
 
 import httpx
 from sqlalchemy import select
-from .data_health import BACKEND, PROJECT, read_json, migration_config, valid_vector
+from .data_health import BACKEND, read_json, migration_config, valid_vector
+from .minigame_assets import verify_bundle
 
 ORDER=('schema','kanji','vocabulary','library','grammar','placement','listening','minigames','index','audio')
 DEPENDENCIES={'kanji':['schema'],'vocabulary':['kanji'],'library':['schema'],'grammar':['library'],
@@ -162,11 +163,9 @@ def run_step(name,engine,settings,args):
         from alembic import command
         command.upgrade(migration_config(),'head');return {'migration':'head'}
     if name=='minigames':
-        path=PROJECT/'shared-games/catalog.json'
-        if not path.is_file():raise Skipped('shared-games/catalog.json not mounted in backend container; validate it on the host checkout.')
-        data=read_json(path)
-        if not data.get('kanji') or not data.get('words'):raise ValueError('Static minigame catalog is empty')
-        return {'kanji':len(data['kanji']),'words':len(data['words']),'action':'validated committed catalog; no rewrite'}
+        data=verify_bundle(BACKEND/'app/data')
+        return {'kanji':len(data['kanji']),'words':len(data['words']),'stroke_glyphs':len(data['strokeMetadata']),
+                'action':'validated committed backend bundle; no rewrite'}
     if name=='placement':raise Skipped('Import and review the placement question bank separately; data setup does not seed it or certify grammar examples as placement questions.')
     from sqlalchemy.orm import Session
     with Session(engine) as db:

@@ -2,9 +2,9 @@ import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from '
 import { ArrowLeft, Copy, DoorOpen, Share2, Users } from 'lucide-react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
-import { validRoomCode } from '../../../shared-games/room'
+import { validRoomCode, type RoomAnswer } from '../../../shared-games/room'
 import {
-  availableRoomLevel, canStartRoom, createRoomCommand, firstCorrectOnReveal, initialRoomSettings, normalizeInviteCode,
+  arenaErrorKey, availableRoomLevel, canStartRoom, createRoomCommand, firstCorrectOnReveal, initialRoomSettings, normalizeInviteCode,
 } from '../../../shared-games/room-play'
 import { RoomResults, RoomRoster, RoomRound, RoomSetup } from '../components/minigames/RoomPanels'
 import { activeBrowserRoom, createBrowserRoomClient, roomInviteUrl } from '../features/minigames/roomWeb'
@@ -36,6 +36,8 @@ export default function MinigameRoom() {
   const selected = question?.selection ?? (accepted?.round === question?.number ? accepted?.option ?? null : null)
   const disabled = busy || retry
   const roomDisabled = disabled || (connection !== 'live' && connection !== 'polling')
+  const arena = room?.game === 'wordsearch' || room?.game === 'battle'
+  const arenaError = arena && room.phase === 'question' ? arenaErrorKey(error) : undefined
 
   useEffect(() => {
     let previous = client.getState().room
@@ -65,11 +67,17 @@ export default function MinigameRoom() {
     return () => { alive = false }
   }, [code, busy])
 
-  const option = useCallback((value: number) => !!(code && question &&
-    client.act({ kind: 'answer', code, match: room?.match, round: question.number, option: value })),
-  [client, code, question, room?.match])
-  const answerText = (text: string) => !!(code && question &&
-    client.act({ kind: 'answer', code, match: room?.match, round: question.number, text }))
+  const answer = useCallback((value: RoomAnswer) => {
+    const current = client.getState()
+    const active = current.room
+    if (!code || current.code !== code || !question || active?.phase !== 'question' || active.match !== room?.match
+        || active.question?.number !== question.number || (current.connection !== 'live' && current.connection !== 'polling')
+        || (active.deadline_ms !== null && client.estimateServerNow() >= active.deadline_ms + (active.settings?.grace_ms ?? 0))) return false
+    if ('pair' in value && (!active.question.battle?.words.some(tile => tile.id === value.pair.word_id)
+      || !active.question.battle.meanings.some(tile => tile.id === value.pair.meaning_id))) return false
+    return !!client.act({ kind: 'answer', code, match: active.match, round: question.number, ...value })
+  }, [client, code, question, room?.match])
+  const option = useCallback((value: number) => answer({ option: value }), [answer])
 
   const leave = (kind: 'leave' | 'close') => {
     if (code && window.confirm(t(kind === 'leave' ? 'leaveConfirm' : 'closeConfirm'))) void client.act({ kind, code })
@@ -112,12 +120,18 @@ export default function MinigameRoom() {
     <Link className="room-battle-back" to="/games" onClick={event => {
       if (code && !event.metaKey && !event.ctrlKey && !event.altKey && !event.shiftKey && !window.confirm(t('exitConfirm'))) event.preventDefault()
     }}><ArrowLeft size={18} aria-hidden="true" />{t('back')}</Link>
-    <header className="room-battle-title">
-      <div><h1><Users aria-hidden="true" />{t('playWithFriends')}</h1><p>{t('description')}</p></div>
-      {code && <p className="room-battle-connection" data-connection={connection} role="status">{t(`connection.${connection}`)}</p>}
+    <header className="room-battle-header">
+      <div className="room-battle-title">
+        <div><h1><Users aria-hidden="true" />{t('playWithFriends')}</h1><p>{t('description')}</p></div>
+        {code && <p className="room-battle-connection" data-connection={connection} role="status">{t(`connection.${connection}`)}</p>}
+      </div>
+      {!code && <nav className="room-battle-switch" aria-label={t('playWithFriends')}>
+        <Link to="?mode=create" aria-current={entry === 'create' ? 'page' : undefined}>{t('create')}</Link>
+        <Link to="?mode=join" aria-current={entry === 'join' ? 'page' : undefined}>{t('enterCode')}</Link>
+      </nav>}
     </header>
-    {busy && <p role="status">{t('sending')}</p>}
-    {(error || (connectionError && connectionError !== 'network')) &&
+    {busy && !arena && <p role="status">{t('sending')}</p>}
+    {((error && !arenaError) || (connectionError && connectionError !== 'network')) &&
       <div className="room-battle-alert" role="alert">
         <p>{t(`errors.${error ?? connectionError}`)}</p>
         {retry && <button type="button" disabled={busy} onClick={() => void client.retry()}>{t('retry')}</button>}
@@ -131,10 +145,6 @@ export default function MinigameRoom() {
           setResumeOffer(null)
         }}>{t('resume')}</button>
       </section>}
-      <nav className="room-battle-switch" aria-label={t('playWithFriends')}>
-        <Link to="?mode=create" aria-current={entry === 'create' ? 'page' : undefined}>{t('create')}</Link>
-        <Link to="?mode=join" aria-current={entry === 'join' ? 'page' : undefined}>{t('enterCode')}</Link>
-      </nav>
       {entry === 'create' ? <RoomSetup settings={settings} ceiling={user?.current_jlpt_level} disabled={disabled} change={setSettings}
         submit={() => void client.act(createRoomCommand(settings, user?.current_jlpt_level))} />
         : <form className="room-battle-panel" onSubmit={event => {
@@ -176,6 +186,7 @@ export default function MinigameRoom() {
             {room.settings && <p>{t(room.game === 'shiritori' ? 'lobbyTurns' : 'lobbyRounds', {
               count: room.settings.rounds, seconds: room.settings.seconds, max: room.settings.max_players,
             })}</p>}
+            {room.settings?.difficulty && <p>{t('difficultyLabel')} · {t(`difficulty.${room.settings.difficulty}`)}</p>}
             <p>{t('lobbyHelp')}</p>
             <div className="room-battle-actions">
               {room.game && <button type="button" aria-pressed={self?.ready} disabled={roomDisabled}
@@ -185,8 +196,9 @@ export default function MinigameRoom() {
               {isHost && room.game && <button type="button" disabled={roomDisabled} onClick={() => leave('close')}>{t('closeRoom')}</button>}
             </div>
           </section>}
-          {(room.phase === 'countdown' || room.phase === 'question' || room.phase === 'reveal') && <RoomRound room={room} serverNow={serverNow}
-            disabled={roomDisabled} selected={selected} firstCorrect={firstCorrect} choose={option} submit={answerText} />}
+          {['countdown', 'showing', 'question', 'reveal'].includes(room.phase) && <RoomRound room={room} serverNow={serverNow}
+            estimateServerNow={client.estimateServerNow} pending={busy || retry} arenaError={arenaError}
+            disabled={roomDisabled} selected={selected} firstCorrect={firstCorrect} choose={option} submit={text => answer({ text })} submitTiles={answer} />}
           {room.phase === 'finished' && <RoomResults room={room} rematch={isHost && room.game && !roomDisabled
             ? () => void client.act({ kind: 'rematch', code }) : undefined} />}
           {room.phase === 'finished' && isHost && room.game && <button type="button" disabled={roomDisabled}

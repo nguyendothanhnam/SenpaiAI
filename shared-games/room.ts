@@ -1,18 +1,21 @@
-import type { Level } from './types'
+import type { Difficulty, Level } from './types'
+import type { Cell } from './wordsearch'
 
 export const roomPath = '/minigames/rooms'
 const roomCodePattern = /^[2-9A-HJ-NP-Z]{6}(?:[2-9A-HJ-NP-Z]{2})?$/
-export const roomGames = ['falling', 'cipher', 'shiritori'] as const
+export const roomGames = ['falling', 'cipher', 'shiritori', 'memory', 'missing', 'workshop', 'wordsearch', 'battle'] as const
 export type RoomGame = typeof roomGames[number]
-export type RoomMode = 'reading' | 'meaning' | 'kana' | 'duel'
+export type RoomMode = 'reading' | 'meaning' | 'kana' | 'duel' | 'hiragana' | 'katakana'
 type RoomStatus = 'lobby' | 'playing' | 'finished' | 'closed'
-type RoomPhase = 'lobby' | 'countdown' | 'question' | 'reveal' | 'finished' | 'expired'
+type RoomPhase = 'lobby' | 'countdown' | 'showing' | 'question' | 'reveal' | 'finished' | 'expired'
 
-export type RoomCommand = { kind: 'create'; game?: RoomGame; mode?: RoomMode; level?: Level; rounds?: number; seconds?: number; max_players?: number }
+export type RoomAnswer = { option: number } | { text: string } | { sequence: string[] } | { cards: number[] }
+  | { path: Cell[] } | { pair: { word_id: string; meaning_id: string } }
+export type RoomCommand = { kind: 'create'; game?: RoomGame; mode?: RoomMode; level?: Level; rounds?: number; seconds?: number; max_players?: number; difficulty?: Difficulty }
   | { kind: 'join' | 'start' | 'leave' | 'close' | 'rematch'; code: string }
   | { kind: 'ready'; code: string; ready: boolean }
   | { kind: 'kick'; code: string; seat: number }
-  | ({ kind: 'answer'; code: string; match?: number; round: number } & ({ option: number } | { text: string }))
+  | ({ kind: 'answer'; code: string; match?: number; round: number } & RoomAnswer)
 export type RoomRequest = RoomCommand & { request_id: string }
 
 export interface RoomPlayer {
@@ -26,7 +29,16 @@ export interface RoomPlayer {
   rank?: number | null
   correct_count?: number
   average_ms?: number | null
+  hp?: number
+  max_hp?: number
+  damage?: number
+  combo?: number
+  cooldown_until_ms?: number
 }
+
+export interface RoomSearchClue { id: string; meaning: string; length: number; claimed: boolean; seat: number | null }
+export interface RoomSearch { grid: string[][]; clues: RoomSearchClue[]; reverse: boolean }
+export interface RoomBattle { words: { id: string; word: string; reading: string }[]; meanings: { id: string; meaning: string }[] }
 
 export interface RoomQuestion {
   number: number
@@ -40,6 +52,16 @@ export interface RoomQuestion {
   required?: string
   turn_seat?: number
   correct?: number
+  first_correct?: number | null
+  sequence?: string[]
+  memory_grid?: string[]
+  answer_length?: number
+  eliminated?: boolean
+  cards?: string[]
+  stroke?: { view_box: string; paths: string[]; choices: string[] }
+  search?: RoomSearch
+  battle?: RoomBattle
+  feedback?: 'correct' | 'wrong'
   solution?: string
   played?: string | null
   verdict?: 'level_locked' | 'already_used' | 'wrong_initial' | 'ends_n' | 'unknown_word' | null
@@ -54,7 +76,7 @@ export interface RoomSnapshot {
   mode?: RoomMode
   level?: Level
   match?: number
-  settings?: { rounds: number; seconds: number; max_players: number; grace_ms: number }
+  settings?: { rounds: number; seconds: number; max_players: number; grace_ms: number; difficulty?: Difficulty }
   server_time_ms: number
   deadline_ms: number | null
   rounds: number
@@ -62,6 +84,8 @@ export interface RoomSnapshot {
   players: RoomPlayer[]
   question: RoomQuestion | null
   winner?: number | null
+  recipes?: string[]
+  search_results?: RoomSearchClue[]
   finish_reason?: 'completed' | 'timeout' | 'invalid_word' | 'forfeit' | null
   results?: (Pick<RoomQuestion, 'number' | 'prompt' | 'correct' | 'solution' | 'played' | 'verdict'>
     & { answers: { seat: number; correct: boolean; score: number; elapsed_ms: number }[] })[]
@@ -320,6 +344,7 @@ export function createRoomClient(transport: RoomTransport) {
       return () => { listeners.delete(listener) }
     },
     getState: () => state,
+    estimateServerNow: () => state.room ? Math.max(state.serverNow, transport.now() + offset) : state.serverNow,
     async resume(code?: string) {
       if (!foreground || state.code || state.busy) return
       if (code && validRoomCode(code)) {
@@ -338,7 +363,10 @@ export function createRoomClient(transport: RoomTransport) {
       foreground = active
       if (!active) {
         stopConnection()
-        if (state.code) update({ connection: 'paused' })
+        if (state.code) update({
+          connection: 'paused',
+          ...(state.room?.question?.sequence ? { room: { ...state.room, question: { ...state.room.question, sequence: undefined } } } : {}),
+        })
       } else if (state.code) {
         connect(state.code)
       }

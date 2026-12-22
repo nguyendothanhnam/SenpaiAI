@@ -119,6 +119,10 @@ test('both shared locales cover every game, phase and protocol error', () => {
     const { roomBattle } = JSON.parse(readFileSync(path, 'utf8'))
     for (const error of [...roomErrors, 'network']) assert.ok(roomBattle.errors[error], `${language}: ${error}`)
     for (const game of roomGames) assert.ok(roomBattle.games[game] && roomBattle.play[game])
-    assert.deepEqual(Object.keys(roomBattle.phase), ['lobby', 'countdown', 'question', 'reveal', 'finished', 'expired'])
+    assert.deepEqual(Object.keys(roomBattle.phase), ['lobby', 'countdown', 'showing', 'question', 'reveal', 'finished', 'expired'])
+    for (const key of ['difficultyLabel', 'alphabetLabel', 'emptySelection', 'undoTile', 'eliminated', 'missingGlyph',
+      'strokeOption', 'discoveredRecipes', 'memoryFinished', 'searchGrid', 'searchCell', 'searchClues', 'searchInstructions',
+      'searchReverse', 'wordLength', 'claimed', 'claimedBy', 'battleWords', 'battleMeanings', 'submitPair', 'health',
+      'healthOf', 'damage', 'combo', 'arenaCorrect', 'wrongPair', 'wrongPath', 'arenaTimeout']) assert.ok(roomBattle[key], `${language}: ${key}`)
   }
 })

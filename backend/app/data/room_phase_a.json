@@ -1,0 +1,7 @@
+{
+  "memory": { "maxPlayers": 6, "minRounds": 1, "maxRounds": 10, "minSeconds": 5, "maxSeconds": 120 },
+  "missing": { "maxPlayers": 8, "minRounds": 1, "maxRounds": 10, "minSeconds": 5, "maxSeconds": 120 },
+  "workshop": { "maxPlayers": 8, "minRounds": 1, "maxRounds": 10, "minSeconds": 5, "maxSeconds": 120, "attempts": 3, "placePenalty": 15, "minimumScore": 60 },
+  "difficulties": ["easy", "normal", "hard"],
+  "defaultDifficulty": "normal"
+}

@@ -84,8 +84,9 @@ class Command(BaseModel):
 
 class Create(Command):
     kind: Literal["create"]
-    game: Literal["falling", "cipher", "shiritori"] = "falling"
-    mode: Literal["reading", "meaning", "kana", "duel"] | None = None
+    game: Literal["falling", "cipher", "shiritori", "memory", "missing", "workshop", "wordsearch", "battle"] = "falling"
+    mode: Literal["reading", "meaning", "kana", "duel", "hiragana", "katakana"] | None = None
+    difficulty: Literal["easy", "normal", "hard"] | None = None
     level: Literal["N5", "N4", "N3", "N2", "N1"] = "N5"
     rounds: int | None = Field(default=None, strict=True, ge=1, le=10)
     seconds: int | None = Field(default=None, strict=True, ge=5, le=120)
@@ -110,16 +111,32 @@ class Kick(RoomCommand):
     seat: int = Field(strict=True, ge=1, le=2_147_483_647)
 
 
+class Cell(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    row: int = Field(strict=True, ge=0, le=9)
+    col: int = Field(strict=True, ge=0, le=9)
+
+
+class Pair(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    word_id: str = Field(pattern=r"^[0-9a-f]{24}$")
+    meaning_id: str = Field(pattern=r"^[0-9a-f]{24}$")
+
+
 class Answer(RoomCommand):
     kind: Literal["answer"]
     round: int = Field(strict=True, ge=1, le=20)
     match: int | None = Field(default=None, strict=True, ge=1, le=2_147_483_647)
     option: int | None = Field(default=None, strict=True, ge=0, le=3)
     text: str | None = Field(default=None, min_length=1, max_length=40)
+    sequence: list[Annotated[str, Field(min_length=1, max_length=1)]] | None = Field(default=None, min_length=2, max_length=11)
+    cards: list[Annotated[int, Field(strict=True, ge=0, le=63)]] | None = Field(default=None, min_length=2, max_length=32)
+    path: list[Cell] | None = Field(default=None, min_length=2, max_length=10)
+    pair: Pair | None = None
 
     @model_validator(mode="after")
     def one_answer(self):
-        if (self.option is None) == (self.text is None):
+        if sum(value is not None for value in (self.option, self.text, self.sequence, self.cards, self.path, self.pair)) != 1:
             raise ValueError("Supply one answer")
         return self
 

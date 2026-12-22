@@ -36,3 +36,5 @@ export function shiritoriChoices(current: WordItem, pool: WordItem[], used: stri
 export function shiritoriStart(pool: WordItem[], random: () => number): WordItem | undefined {
   return shuffle(pool, random).find(word => lastKana(word.reading) !== 'ん' && shiritoriChoices(word, pool, [word.id], random).length === 4)
 }
+
+export const shiritoriPoints = (chain: number) => 100 + Math.min(200, chain * 10)

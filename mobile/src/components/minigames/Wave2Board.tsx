@@ -1,16 +1,15 @@
 import { useEffect, useRef, useState } from 'react'
 import { Animated, View } from 'react-native'
-import Svg, { Path } from 'react-native-svg'
 import { useTranslation } from 'react-i18next'
 import type { Round, Action } from '@games/session'
 import { assembledWord } from '@games/workshop'
-import { useTheme } from '../../theme/ThemeProvider'
 import { AppText, Button, Card, Muted, Progress, styles } from '../ui'
 import { WordSearchBoard } from './WordSearchBoard'
 import { NinjaBoard } from './NinjaBoard'
+import { StrokeDiagram } from './BoardParts'
 
 export function Wave2Board({ round, send, reduced, lockScroll, readRound }: { round: Round; send: (action: Action) => void; reduced: boolean; lockScroll: (locked: boolean) => void; readRound: () => Round }) {
-  const { t } = useTranslation('common'), { t: m } = useTranslation('mobile'), { colors } = useTheme()
+  const { t } = useTranslation('common'), { t: m } = useTranslation('mobile')
   const [word, setWord] = useState<string>(), damage = useRef(new Animated.Value(1)).current
   const lastCorrect = useRef(0)
   useEffect(() => {
@@ -43,8 +42,14 @@ export function Wave2Board({ round, send, reduced, lockScroll, readRound }: { ro
   if (round.ninja) return <NinjaBoard round={round} send={send} readRound={readRound} reduced={reduced} lockScroll={lockScroll} />
   if (round.missing) {
     const board = round.missing
-    return <Card><Muted>{m('minigames.wave2.missingTouch')}</Muted><View style={{ alignItems: 'center' }}><Svg width={190} height={190} viewBox={board.glyph.viewBox} accessibilityLabel={board.glyph.id}>{board.glyph.paths.map((path, index) => <Path key={index} d={path} fill="none" stroke={colors.text} strokeWidth={index === board.hidden ? 1.8 : 3} strokeDasharray={index === board.hidden ? '3 5' : undefined} opacity={index === board.hidden ? .35 : 1} strokeLinecap="round" />)}</Svg></View>
-      <View style={styles.row}>{board.choices.map((choice, index) => <View key={choice.id} style={{ width: '47%', alignItems: 'center', borderWidth: 1, borderColor: colors.border, borderRadius: 12, padding: 6 }}><Svg width={88} height={88} viewBox={choice.viewBox}><Path d={choice.path} fill="none" stroke={colors.text} strokeWidth={3} strokeLinecap="round" /></Svg><Button title={m('minigames.wave2.strokeOption', { index: index + 1 })} disabled={disabled} onPress={() => send({ type: 'answer', value: choice.id, questionId: String(board.questionId) })} /></View>)}</View>
+    return <Card><Muted>{m('minigames.wave2.missingTouch')}</Muted><View style={{ alignItems: 'center' }}>
+      <StrokeDiagram size={190} viewBox={board.glyph.viewBox} paths={board.glyph.paths} dashedIndex={board.hidden} label={board.glyph.id} />
+    </View>
+      <View style={styles.row}>{board.choices.map((choice, index) => <View key={choice.id} style={{ width: '47%', alignItems: 'center' }}>
+        <StrokeDiagram size={88} viewBox={choice.viewBox} paths={[choice.path]} />
+        <Button title={m('minigames.wave2.strokeOption', { index: index + 1 })} disabled={disabled}
+          onPress={() => send({ type: 'answer', value: choice.id, questionId: String(board.questionId) })} />
+      </View>)}</View>
       <Muted>{m('minigames.wave2.license')}</Muted>
     </Card>
   }

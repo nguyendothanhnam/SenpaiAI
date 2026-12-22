@@ -6,6 +6,7 @@ import importlib.util
 import io
 import json
 from pathlib import Path
+from types import SimpleNamespace
 from uuid import uuid4
 from zipfile import ZipFile
 
@@ -119,6 +120,375 @@ def playing_question(sessions, code, number=1):
         return db.scalar(select(Round).where(Round.room_code == code, Round.number == number).order_by(Round.match_number.desc()))
 
 
+def start_with_three(client, **options):
+    code = create(client, **options)
+    for user in (2, 3):
+        success(action(client, user, "join", code=code))
+    ready(client, code, 1, 2, 3)
+    success(action(client, 1, "start", code=code))
+    return code
+
+
+def search_path(word, reverse=False):
+    cells = word["cells"][::-1] if reverse else word["cells"]
+    return [{"row": row, "col": col} for row, col in cells]
+
+
+def pair_payload(pair):
+    return {key: pair[key] for key in ("word_id", "meaning_id")}
+
+
+def test_wordsearch_shared_grid_atomic_claims_wrong_limit_and_account_cleanup(game):
+    client, sessions, clock = game
+    code = start(client, game="wordsearch", mode="katakana", difficulty="hard", seconds=30)
+    row = playing_question(sessions, code)
+    clock[0] = rooms.utc(row.starts_at)
+    board = row.answer_key["search"]
+    question = success(read(client, 1, code))["question"]
+    assert set(question["search"]) == {"grid", "reverse", "clues"}
+    assert all(set(clue) == {"id", "meaning", "length", "claimed", "seat"} for clue in question["search"]["clues"])
+    assert question["search"] == success(read(client, 2, code))["question"]["search"]
+    word = board["words"][0]
+    path = search_path(word, reverse=True)
+    keys = {user: str(uuid4()) for user in (1, 2)}
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        responses = dict(zip(keys, pool.map(lambda user: action(client, user, "answer", keys[user], code=code, round=1, path=path), keys)))
+    assert sorted(response.status_code for response in responses.values()) == [200, 409]
+    winner = next(user for user, response in responses.items() if response.status_code == 200)
+    other = 3 - winner
+    detail(responses[other], 409, "already_answered")
+    success(action(client, winner, "answer", keys[winner], code=code, round=1, path=path))
+    with client.websocket_connect(f"{PREFIX}/{code}/live") as socket:
+        socket.send_text(token(other))
+        update = socket.receive_json()
+        assert update["question"]["search"]["clues"][0]["seat"] == winner
+        assert update["players"][winner - 1]["score"] == 30 * len(word["text"])
+        assert "cells" not in update["question"] and "words" not in update["question"]["search"]
+    wrong = [{"row": 0, "col": 0}, {"row": 0, "col": 2}, {"row": 1, "col": 2}]
+    for _ in range(4):
+        result = success(action(client, other, "answer", code=code, round=1, path=wrong))["room"]
+        assert result["question"]["feedback"] == "wrong"
+    detail(action(client, other, "answer", code=code, round=1, path=search_path(board["words"][1])), 429, "rate_limited")
+    clock[0] += timedelta(seconds=8)
+    for target in board["words"][1:]:
+        result = success(action(client, other, "answer", code=code, round=1, path=search_path(target)))["room"]
+    assert result["phase"] == "reveal"
+    assert all(clue["claimed"] for clue in result["question"]["search"]["clues"])
+    clock[0] += rooms.REVEAL
+    result = success(read(client, winner, code))
+    assert result["phase"] == "finished"
+    assert result["players"][other - 1]["correct_count"] == len(board["words"]) - 1
+    assert result["search_results"][0]["seat"] == winner
+    exported = success(client.get("/api/auth/me/export", headers=auth(winner)))["minigame_rooms"]["answers"]
+    assert exported[0]["submission"]["events"][0]["path"] == path
+    assert client.delete("/api/auth/me", headers=auth(winner)).status_code == 204
+    result = success(read(client, other, code))
+    assert result["search_results"][0]["seat"] is None and result["search_results"][0]["claimed"]
+
+
+@pytest.mark.parametrize("solo", [False, True])
+def test_wordsearch_normal_reverse_leave_and_timeout(game, solo):
+    client, sessions, clock = game
+    code = start_with_three(client, game="wordsearch", difficulty="normal", seconds=15)
+    row = playing_question(sessions, code)
+    word = row.answer_key["search"]["words"][0]
+    clock[0] = rooms.utc(row.starts_at)
+    wrong = success(action(client, 1, "answer", code=code, round=1, path=search_path(word, reverse=True)))
+    assert wrong["room"]["question"]["feedback"] == "wrong"
+    assert success(action(client, 3, "leave", code=code))["room"] is None
+    assert success(read(client, 2, code))["phase"] == "question"
+    if solo:
+        assert success(action(client, 2, "leave", code=code))["room"] is None
+        assert success(read(client, 1, code))["phase"] == "question"
+    clock[0] = rooms.utc(row.deadline_at)
+    detail(action(client, 1, "answer", code=code, round=1, path=search_path(word)), 409, "round_closed")
+    clock[0] += rooms.REVEAL
+    final = success(read(client, 1, code))
+    assert final["finish_reason"] == "timeout"
+    assert final["winner"] == (1 if solo else None)
+    assert [player["rank"] for player in final["players"]] == ([1, 2, 2] if solo else [1, 1, 3])
+
+
+def test_battle_atomic_match_damage_to_all_refill_and_knockout(game, monkeypatch):
+    client, sessions, clock = game
+    monkeypatch.setitem(rooms.room_phase_b.CONFIG["battle"], "initialHp", 55)
+    code = start_with_three(client, game="battle", difficulty="hard", seconds=30)
+    row = playing_question(sessions, code)
+    clock[0] = rooms.utc(row.starts_at)
+    private = row.answer_key["battle"]
+    view = success(read(client, 1, code))["question"]["battle"]
+    assert set(view) == {"words", "meanings"}
+    assert not {tile["id"] for tile in view["words"]} & {tile["id"] for tile in view["meanings"]}
+    pair = pair_payload(private["pairs"][0])
+    keys = {user: str(uuid4()) for user in (1, 2)}
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        responses = dict(zip(keys, pool.map(lambda user: action(client, user, "answer", keys[user], code=code, round=1, pair=pair), keys)))
+    assert sorted(response.status_code for response in responses.values()) == [200, 409]
+    winner = next(user for user, response in responses.items() if response.status_code == 200)
+    success(action(client, winner, "answer", keys[winner], code=code, round=1, pair=pair))
+    result = success(read(client, winner, code))
+    assert [player["hp"] for player in result["players"]] == [55 if user == winner else 30 for user in (1, 2, 3)]
+    assert result["players"][winner - 1]["damage"] == 50
+    assert len(result["question"]["battle"]["words"]) == 4
+    assert pair["word_id"] not in {entry["id"] for entry in result["question"]["battle"]["words"]}
+    row = playing_question(sessions, code)
+    another = pair_payload(row.answer_key["battle"]["pairs"][0])
+    clock[0] += timedelta(milliseconds=1)
+    result = success(action(client, winner, "answer", code=code, round=1, pair=another))["room"]
+    assert result["phase"] == "reveal" and result["players"][winner - 1]["damage"] == 110
+    assert len(result["question"]["battle"]["words"]) == 5
+    assert len(playing_question(sessions, code).answer_key["battle"]["reserve"]) == len(private["reserve"]) - 2
+    clock[0] += rooms.REVEAL
+    final = success(read(client, winner, code))
+    assert final["winner"] == winner and final["finish_reason"] == "completed"
+    owner = final["players"][winner - 1]
+    assert owner["score"] == 220 and owner["correct_count"] == 2 and owner["hp"] == 55
+    with sessions() as db:
+        assert db.query(MinigameRewardRound).count() == db.query(PointTransaction).count() == 0
+
+
+def test_battle_cooldown_and_timeout_breaks_hp_tie_by_actual_damage(game):
+    client, sessions, clock = game
+    code = start_with_three(client, game="battle", seconds=30)
+    row = playing_question(sessions, code)
+    clock[0] = rooms.utc(row.starts_at)
+    pairs = row.answer_key["battle"]["pairs"]
+    success(action(client, 1, "answer", code=code, round=1, pair=pair_payload(pairs[0])))
+    wrong = {"word_id": pairs[1]["word_id"], "meaning_id": pairs[2]["meaning_id"]}
+    snapshot = success(action(client, 1, "answer", code=code, round=1, pair=wrong))["room"]
+    assert snapshot["question"]["feedback"] == "wrong" and snapshot["players"][0]["combo"] == 0
+    detail(action(client, 1, "answer", code=code, round=1, pair=pair_payload(pairs[1])), 429, "rate_limited")
+    clock[0] += timedelta(seconds=1)
+    # Each player deals 25+25+30+35 damage to the other. Player 1 lands more damage on player 3.
+    for _ in range(3):
+        pair = playing_question(sessions, code).answer_key["battle"]["pairs"][0]
+        success(action(client, 1, "answer", code=code, round=1, pair=pair_payload(pair)))
+    for i in range(4):
+        if i == 1:
+            clock[0] += timedelta(milliseconds=5001)
+        pair = playing_question(sessions, code).answer_key["battle"]["pairs"][0]
+        response = success(action(client, 2, "answer", code=code, round=1, pair=pair_payload(pair)))
+    assert [p["hp"] for p in response["room"]["players"]] == [35, 35, 0]
+    detail(action(client, 3, "answer", code=code, round=1, pair=pair_payload(pair)), 409, "not_your_turn")
+    clock[0] = rooms.utc(row.deadline_at) + rooms.REVEAL
+    final = success(read(client, 1, code))
+    assert final["finish_reason"] == "timeout" and final["winner"] == 1
+    assert [p["damage"] for p in final["players"]] == [230, 150, 0]
+
+
+def test_battle_disconnect_keeps_eliminated_players_out_and_finishes(game, monkeypatch):
+    client, sessions, clock = game
+    monkeypatch.setitem(rooms.room_phase_b.CONFIG["battle"], "initialHp", 45)
+    monkeypatch.setattr(rooms.settings, "room_disconnect_seconds", 10)
+    code = start_with_three(client, game="battle", seconds=30)
+    row = playing_question(sessions, code)
+    clock[0] = rooms.utc(row.starts_at)
+    for user in (1, 2):
+        pair = playing_question(sessions, code).answer_key["battle"]["pairs"][0]
+        success(action(client, user, "answer", code=code, round=1, pair=pair_payload(pair)))
+    clock[0] += timedelta(seconds=5)
+    assert success(read(client, 3, code))["players"][2]["hp"] == 0
+    success(read(client, 1, code))
+    clock[0] += timedelta(seconds=5)
+    final = success(read(client, 1, code))
+    assert final["winner"] == 1 and final["finish_reason"] == "forfeit"
+    assert final["players"][1]["left"]
+
+
+def test_battle_exact_health_damage_tie_and_round_exports(game):
+    client, sessions, clock = game
+    code = start(client, game="battle", seconds=15)
+    row = playing_question(sessions, code)
+    clock[0] = rooms.utc(row.starts_at)
+    for user, pair in enumerate(row.answer_key["battle"]["pairs"][:2], 1):
+        success(action(client, user, "answer", code=code, round=1, pair=pair_payload(pair)))
+    before = success(client.get("/api/auth/me/export", headers=auth(1)))["minigame_rooms"]["answers"]
+    assert before[0]["submission"] is None and before[0]["score"] is None
+    clock[0] = rooms.utc(row.deadline_at) + rooms.REVEAL
+    finished = success(read(client, 1, code))
+    assert finished["winner"] is None
+    assert [(player["rank"], player["hp"], player["damage"]) for player in finished["players"]] == [(1, 125, 25), (1, 125, 25)]
+    after = success(client.get("/api/auth/me/export", headers=auth(1)))["minigame_rooms"]["answers"]
+    assert len(after) == 1 and after[0]["submission"]["events"][0]["score"] == 100
+    assert client.delete("/api/auth/me", headers=auth(1)).status_code == 204
+    with sessions() as db:
+        stored = db.get(Round, row.id)
+        assert set(stored.answer_key["battle"]["fighters"]) == {"2"}
+
+
+@pytest.mark.parametrize("game_name", ["wordsearch", "battle"])
+def test_phase_b_rejects_empty_level(game, game_name):
+    client, sessions, _ = game
+    with sessions.begin() as db:
+        db.get(User, 1).current_jlpt_level = "N2"
+    detail(action(client, 1, "create", game=game_name, level="N2"), 409, "level_unavailable")
+
+
+@pytest.mark.parametrize("game_name", ["memory", "missing", "workshop"])
+def test_phase_a_rejects_empty_level(game, game_name):
+    client, sessions, _ = game
+    with sessions.begin() as db:
+        db.get(User, 1).current_jlpt_level = "N2"
+    detail(action(client, 1, "create", game=game_name, level="N2"), 409, "level_unavailable")
+
+
+def test_memory_preview_locks_input_eliminates_and_resumes(game):
+    client, sessions, clock = game
+    code = create(client, game="memory", mode="katakana", difficulty="hard", rounds=2, seconds=5)
+    for user in (2, 3):
+        success(action(client, user, "join", code=code))
+    ready(client, code, 1, 2, 3)
+    assert success(action(client, 1, "start", code=code))["room"]["question"] is None
+    first = playing_question(sessions, code)
+    first_sequence = first.answer_key["sequence"]
+    assert len(first_sequence) == 2
+    clock[0] = rooms.preview_start(first)
+    showing = success(read(client, 2, code))
+    assert showing["phase"] == "showing" and showing["question"]["sequence"] == first_sequence
+    with client.websocket_connect(f"{PREFIX}/{code}/live") as socket:
+        socket.send_text(token(2))
+        assert socket.receive_json()["question"]["sequence"] == first_sequence
+    detail(action(client, 1, "answer", code=code, round=1, sequence=first_sequence), 409, "round_closed")
+    clock[0] = rooms.utc(first.starts_at)
+    question = success(read(client, 2, code, since=showing["version"], wait=1))
+    assert question["phase"] == "question" and question["version"] > showing["version"]
+    assert not {"sequence", "solution"} & question["question"].keys()
+    with client.websocket_connect(f"{PREFIX}/{code}/live") as socket:
+        socket.send_text(token(2))
+        assert "sequence" not in socket.receive_json()["question"]
+    key = str(uuid4())
+    for user in (1, 2):
+        answer = success(action(client, user, "answer", key if user == 1 else None, code=code, round=1,
+                                sequence=first_sequence))["room"]
+        assert answer["question"]["attempts"] == 1 and answer["players"][user - 1]["score"] == 0
+    success(action(client, 1, "answer", key, code=code, round=1, sequence=first_sequence))
+    detail(action(client, 1, "answer", code=code, round=1, sequence=first_sequence), 409, "already_answered")
+    # The third player misses the deadline and can still watch after reconnecting.
+    clock[0] = rooms.utc(first.deadline_at)
+    detail(action(client, 3, "answer", code=code, round=1, sequence=first_sequence), 409, "round_closed")
+    reveal = success(read(client, 3, code))
+    assert reveal["question"]["eliminated"] and reveal["question"]["solution"] == " ".join(first_sequence)
+    second = playing_question(sessions, code, 2)
+    assert second.answer_key["sequence"][:2] == first_sequence
+    clock[0] = rooms.preview_start(second)
+    assert "sequence" not in success(read(client, 3, code))["question"]
+    assert success(read(client, 1, code))["question"]["sequence"] == second.answer_key["sequence"]
+    clock[0] = rooms.utc(second.starts_at)
+    detail(action(client, 3, "answer", code=code, round=2, sequence=second.answer_key["sequence"]), 409, "not_your_turn")
+    success(action(client, 2, "answer", code=code, round=2, sequence=second.answer_key["sequence"]))
+    clock[0] += timedelta(milliseconds=1)
+    success(action(client, 1, "answer", code=code, round=2, sequence=second.answer_key["sequence"]))
+    clock[0] = rooms.utc(second.deadline_at) + rooms.REVEAL
+    final = success(read(client, 1, code))
+    assert final["winner"] == 2
+    assert [(player["rank"], player["score"]) for player in final["players"]] == [(2, 130), (1, 130), (3, 0)]
+
+
+def test_memory_exact_tie_and_disconnect(game, monkeypatch):
+    client, sessions, clock = game
+    monkeypatch.setattr(rooms.settings, "room_disconnect_seconds", 12)
+    code = create(client, game="memory", difficulty="easy", rounds=1, seconds=10)
+    for user in (3, 2):
+        success(action(client, user, "join", code=code))
+    ready(client, code, 1, 2, 3)
+    success(action(client, 1, "start", code=code))
+    row = playing_question(sessions, code)
+    clock[0] = rooms.utc(row.starts_at) + timedelta(seconds=2)
+    for user in (1, 2):
+        success(action(client, user, "answer", code=code, round=1, sequence=row.answer_key["sequence"]))
+    clock[0] += timedelta(seconds=8)
+    reveal = success(read(client, 1, code))
+    assert reveal["players"][1]["left"]  # User 3 joined second.
+    success(read(client, 2, code))
+    clock[0] += rooms.REVEAL
+    result = success(read(client, 1, code))
+    assert result["winner"] is None
+    assert [player["rank"] for player in result["players"]] == [1, 3, 1]
+
+
+def test_memory_wrong_submission_ends_match_with_one_survivor_and_keeps_future_sequence_private(game):
+    client, sessions, clock = game
+    code = start(client, game="memory", rounds=3, seconds=5)
+    row = playing_question(sessions, code)
+    expected = row.answer_key["sequence"]
+    wrong = [next(kana for kana in row.public["memory_grid"] if kana != expected[0]), expected[1]]
+    clock[0] = rooms.utc(row.starts_at)
+    receipt = success(action(client, 2, "answer", code=code, round=1, sequence=wrong))["room"]
+    assert not receipt["question"]["eliminated"]
+    success(action(client, 1, "answer", code=code, round=1, sequence=expected))
+    clock[0] = rooms.utc(row.deadline_at) + rooms.REVEAL
+    finished = success(read(client, 2, code))
+    assert finished["phase"] == "finished" and finished["winner"] == 1
+    assert [result["number"] for result in finished["results"]] == [1]
+    assert [player["score"] for player in finished["players"]] == [40, 0]
+    assert finished["question"] is None
+
+
+def test_missing_stroke_hides_index_uses_server_time_and_caps_submission(game):
+    client, sessions, clock = game
+    code = start(client, game="missing", rounds=1, difficulty="hard", seconds=20)
+    row = playing_question(sessions, code)
+    index = row.answer_key["correct"]
+    clock[0] = rooms.utc(row.starts_at) + timedelta(milliseconds=80)
+    preview = success(read(client, 1, code))["question"]
+    assert preview["prompt"] == "" and not {"correct", "solution", "first_correct"} & preview.keys()
+    assert len(preview["stroke"]["choices"]) == 4 and preview["stroke"]["paths"]
+    assert success(action(client, 1, "answer", code=code, round=1, option=index))["room"]["players"][0]["score"] == 0
+    detail(action(client, 1, "answer", code=code, round=1, option=index), 409, "already_answered")
+    clock[0] = rooms.utc(row.starts_at) + timedelta(seconds=15)
+    success(action(client, 2, "answer", code=code, round=1, option=index))
+    clock[0] = rooms.utc(row.deadline_at)
+    detail(action(client, 2, "answer", code=code, round=1, option=index), 409, "round_closed")
+    reveal = success(read(client, 2, code))
+    assert reveal["question"]["correct"] == index and reveal["question"]["first_correct"] == 1
+    assert [player["score"] for player in reveal["players"]] == [199, 30]
+
+
+def test_workshop_simultaneous_placement_attempts_recipes_and_privacy(game):
+    client, sessions, clock = game
+    code = start(client, game="workshop", rounds=1, seconds=5)
+    row = playing_question(sessions, code)
+    clock[0] = rooms.utc(row.starts_at)
+    cards = row.public["cards"]
+    selected = []
+    for char in row.answer_key["solution"]:
+        selected.append(next(index for index, tile in enumerate(cards) if tile == char and index not in selected))
+    wrong = [*selected[:-1], next(index for index in range(len(cards)) if index not in selected)]
+    detail(action(client, 1, "answer", code=code, round=1, cards=[selected[0]] * len(selected)), 422, "invalid_answer")
+    key = str(uuid4())
+    for request_id in (key, key):
+        response = success(action(client, 1, "answer", request_id, code=code, round=1, cards=wrong))
+        assert response["room"]["question"]["attempts"] == 1
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        responses = list(pool.map(lambda user: action(client, user, "answer", code=code, round=1, cards=selected), (1, 2)))
+    for response in responses:
+        question = success(response)["room"]["question"]
+        assert not {"correct", "solution", "recipe", "first_correct"} & question.keys()
+    success(action(client, 1, "answer", code=code, round=1, cards=wrong))
+    detail(action(client, 1, "answer", code=code, round=1, cards=selected), 409, "already_answered")
+    export = success(client.get("/api/auth/me/export", headers=auth(1)))["minigame_rooms"]["answers"]
+    assert export[0]["submission"] is None
+    clock[0] = rooms.utc(row.deadline_at)
+    detail(action(client, 2, "answer", code=code, round=1, cards=selected), 409, "round_closed")
+    reveal = success(read(client, 2, code))
+    assert reveal["question"]["solution"] == row.answer_key["solution"]
+    first = reveal["question"]["first_correct"]
+    with sessions() as db:
+        winner = next(answer for answer in rooms.round_answers(db, row.id) if answer.submission["correct_order"] == 1)
+        assert first == winner.user_id
+    assert reveal["players"][first - 1]["score"] > reveal["players"][2 - first]["score"]
+    clock[0] += rooms.REVEAL
+    final = success(read(client, 1, code))
+    assert final["recipes"] == [row.answer_key["recipe"]]
+    export = success(client.get("/api/auth/me/export", headers=auth(1)))["minigame_rooms"]["answers"]
+    assert export[0]["submission"]["recipe"] == final["recipes"][0]
+    with sessions() as db:
+        assert db.query(MinigameRewardRound).count() == db.query(PointTransaction).count() == 0
+    assert client.delete("/api/auth/me", headers=auth(1)).status_code == 204
+    with sessions() as db:
+        assert db.query(Answer).filter_by(user_id=1).count() == 0
+
+
 def test_lobby_membership_permissions_readiness_and_codes(game, monkeypatch):
     client, _, _ = game
     key = str(uuid4())
@@ -159,6 +529,7 @@ def test_answer_race_timing_ties_review_badges_and_wallet_isolation(game):
     success(action(client, 3, "join", code=code))
     ready(client, code, 1, 2, 3)
     countdown = success(action(client, 1, "start", code=code))["room"]
+    assert "score_version" not in countdown["settings"]
     first = playing_question(sessions, code)
     correct = first.answer_key["correct"]
     assert countdown["phase"] == "countdown" and countdown["question"] is None
@@ -178,7 +549,7 @@ def test_answer_race_timing_ties_review_badges_and_wallet_isolation(game):
     detail(action(client, 3, "answer", code=code, round=1, option=correct), 409, "round_closed")
     reveal = success(read(client, 3, code))
     assert reveal["phase"] == "reveal" and reveal["question"]["correct"] == correct
-    assert [row["score"] for row in reveal["players"]] == [90, 150, 0]
+    assert [row["score"] for row in reveal["players"]] == [90, 205, 0]
     second = playing_question(sessions, code, 2)
     clock[0] = rooms.utc(second.starts_at)
     success(action(client, 1, "answer", code=code, round=2, option=(second.answer_key["correct"] + 1) % 4))
@@ -208,6 +579,20 @@ def test_answer_race_timing_ties_review_badges_and_wallet_isolation(game):
         assert db.query(Result).count() == 6
 
 
+def test_preexisting_room_uses_previous_points(game):
+    client, sessions, clock = game
+    code = start(client, rounds=1, seconds=5)
+    with sessions.begin() as db:
+        room = db.get(Room, code)
+        room.settings = {key: value for key, value in room.settings.items() if key != "score_version"}
+    row = playing_question(sessions, code)
+    clock[0] = rooms.utc(row.starts_at)
+    success(action(client, 1, "answer", code=code, round=1, option=row.answer_key["correct"]))
+    clock[0] = rooms.utc(row.deadline_at) + timedelta(milliseconds=150)
+    snapshot = success(read(client, 1, code))
+    assert snapshot["players"][0]["score"] == 150
+
+
 def test_cipher_limits_attempts_without_grading_feedback_or_export_leaks(game):
     client, sessions, clock = game
     code = start(client, game="cipher", rounds=1)
@@ -229,7 +614,9 @@ def test_cipher_limits_attempts_without_grading_feedback_or_export_leaks(game):
         assert len(owned) == 1 and owned[0]["user_id"] == 1
         assert all(owned[0][key] is None for key in ("correct", "score", "submission", "received_at"))
     clock[0] = rooms.utc(row.deadline_at) + timedelta(milliseconds=150)
-    assert success(read(client, 1, code))["question"]["solution"] == text
+    reveal = success(read(client, 1, code))
+    assert reveal["question"]["solution"] == text
+    assert [player["score"] for player in reveal["players"]] == [len(text) * 40 + 55, len(text) * 40 + 40]
     assert success(client.get("/api/auth/me/export", headers=auth(1)))["minigame_rooms"]["answers"][0]["correct"] is True
     assert client.delete("/api/auth/me", headers=auth(1)).status_code == 204
     with sessions() as db:
@@ -252,16 +639,37 @@ def test_shiritori_turns_forfeit_and_dictionary_rules(game):
         word = get_lexicon(db).continuations("N5", row.public["required"], set(row.answer_key["used"]), safe=True)[0]
         assert last_kana("コーヒー") == "い"
         assert last_kana("きゃ") == "や"
-        assert room_games.link_error("きゃ", "N5", "N5", "き", set()) is None
-        assert room_games.link_error("みかん", "N5", "N5", "み", set()) == "ends_n"
-        assert room_games.link_error("ねこ", "N5", "N5", "ね", {"ねこ"}) == "already_used"
+        assert rooms.room_rules.room_shiritori_error("きゃ", "N5", "N5", "き", False) is None
+        assert rooms.room_rules.room_shiritori_error("みかん", "N5", "N5", "み", False) == "ends_n"
+        assert rooms.room_rules.room_shiritori_error("ねこ", "N5", "N5", "ね", True) == "already_used"
     reveal = success(action(client, 1, "answer", code=code, round=1, text=word.reading))["room"]
     assert reveal["phase"] == "reveal" and reveal["question"]["played"] == word.word
+    assert reveal["players"][0]["score"] == 100
     second = playing_question(sessions, code, 2)
     clock[0] = rooms.utc(second.starts_at)
     assert success(read(client, 2, code))["question"]["turn_seat"] == 2
     final = success(action(client, 2, "answer", code=code, round=2, text="unknown"))["room"]
     assert final["finish_reason"] == "invalid_word" and final["winner"] == 1
+
+
+def test_shiritori_points_follow_each_players_chain(game, monkeypatch):
+    client, sessions, clock = game
+    # Pin legal continuations to exercise four turns without relying on random openers.
+    words = iter(("ねこ", "こども", "もり", "りす", "すし"))
+
+    def next_word():
+        reading = next(words)
+        return SimpleNamespace(id=reading, word=reading, reading=reading, level="N5")
+
+    opener = next_word()
+    monkeypatch.setattr(room_games, "shiritori_openers", lambda *_: [opener])
+    monkeypatch.setattr(room_games, "get_lexicon", lambda _: SimpleNamespace(resolve=lambda answer: [next_word()]))
+    code = start(client, game="shiritori", rounds=2, seconds=5)
+    for number in range(1, 5):
+        row = playing_question(sessions, code, number)
+        clock[0] = rooms.utc(row.starts_at)
+        snapshot = success(action(client, row.public["turn_seat"], "answer", code=code, round=number, text="あ"))["room"]
+    assert [player["score"] for player in snapshot["players"]] == [210, 210]
 
 
 def test_rate_limits_are_independent_per_account_and_address(game, monkeypatch):

@@ -10,6 +10,7 @@ from alembic.config import Config
 from alembic.runtime.migration import MigrationContext
 from alembic.script import ScriptDirectory
 import sqlalchemy as sa
+from .minigame_assets import verify_bundle
 
 BACKEND = Path(__file__).resolve().parents[2]
 PROJECT = BACKEND.parent
@@ -120,13 +121,16 @@ def diagnostic(engine,vector_dir,media_dir,quick=False):
         if metadata.get('bootstrap_embedding_model')=='nomic-embed-text' and valid_vector(record.get('vector')):
             verified[doc['jlpt_level']]+=1;verified_ids.add(str(doc['id']))
     sections['index']={'total':len(vectors),'library_records':sum(indexed.values()),'verified_real_embeddings':len(verified_ids),'by_level':{k:indexed[k] for k in LEVELS},'stale_records':stale,'ready':bool(documents) and len(verified_ids)==len(documents),'status':'ready' if documents and len(verified_ids)==len(documents) else 'missing_or_unverified','command':'python scripts/setup_data.py --groups index --external','message':'Existing hash fallback vectors are not certified as real embeddings.'}
-    catalog=PROJECT/'shared-games/catalog.json'
-    if catalog.is_file():
-        data=asset(catalog,{}); words=data.get('words',[]); kana=data.get('kanji',[])
+    try:
+        data=verify_bundle(BACKEND/'app/data')
+    except (OSError, ValueError, KeyError) as error:
+        status='missing_files' if isinstance(error, FileNotFoundError) else 'invalid_files'
+        sections['minigames']={'status':status,'ready':False,'command':'python scripts/sync_minigame_catalog.py --verify-bundled','message':str(error)}
+    else:
+        words=data['words']; kana=data['kanji']
         levels={k:{'kanji':sum(r.get('level')==k for r in kana),'words':sum(r.get('level')==k for r in words)} for k in LEVELS}
         missing=[k for k,value in levels.items() if value['kanji'] and not value['words']]
-        sections['minigames']={'status':'partial' if missing or not kana else 'ready','ready':bool(kana and words) and not missing,'kanji':len(kana),'words':len(words),'by_level':levels,'missing_word_levels':missing,'command':'python ../scripts/build_minigame_catalog.py --audit','message':'Static shared catalog, not database vocabulary. Missing word pools require reviewed dictionary examples; per-game minimums still apply.'}
-    else: sections['minigames']={'status':'missing_files','ready':False,'command':'python scripts/build_minigame_catalog.py','message':'Run on host checkout; shared-games is outside the backend Docker build context.'}
+        sections['minigames']={'status':'partial' if missing else 'ready','ready':not missing,'kanji':len(kana),'words':len(words),'stroke_glyphs':len(data['strokeMetadata']),'by_level':levels,'missing_word_levels':missing,'command':'python scripts/sync_minigame_catalog.py --verify-bundled','message':'Verified backend minigame package. Per-game minimums still apply.'}
     result['ready']=result['migration']['ready'] and all(s.get('ready',False) for s in sections.values())
     return result
 

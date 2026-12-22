@@ -1,43 +1,33 @@
 """Server adapters for the bundled Japanese minigame rules."""
 
 from functools import lru_cache
-from secrets import SystemRandom
+from secrets import SystemRandom, token_hex
 
 from fastapi import HTTPException
 
-from .kanji_dictionary_service import kanji_dictionary_service as dictionary
+from . import room_phase_a, room_phase_b, room_rules as rules
+from .minigame_assets import minigame_catalog
 from .minigame_learning import words
 from .shiritori_lexicon import get_lexicon, word_identity
-from .shiritori_rules import fold_kana, level_allowed, link_error, normalize_reading
+from .shiritori_rules import fold_kana, level_allowed
 
 random = SystemRandom()
-KANA = "あいうえおかきくけこさしすせそたちつてとなにぬねのはひふへほまみむめもやゆよらりるれろわをん"
 
 
 @lru_cache(maxsize=10)
 def falling_bank(level, mode):
-    entries, _ = dictionary.list_entries(jlpt=level, limit=6000)
-    rows = []
-    for row in entries:
-        if mode == "reading":
-            readings = (*row["onyomi"], *row["kunyomi"])
-            answers = list(dict.fromkeys(fold_kana(reading).strip() for reading in readings if reading.strip()))
-        else:
-            answers = [row["meaning_vi"].strip()] if row.get("meaning_vi") else []
-        if answers:
-            rows.append((row["kanji"], answers))
-    candidates = {answers[0] for _, answers in rows}
-    return [(label, answers[0], sorted(candidates.difference(answers))) for label, answers in rows
-            if len(candidates.difference(answers)) >= 3]
+    pool = [item for item in minigame_catalog()["kanji"] if item["level"] == level and rules.falling_answer(item, mode)]
+    return [(item, distractors) for item in pool
+            if len(distractors := rules.falling_distractors(pool, item, mode)) >= 3]
 
 
 def falling_questions(level, mode, count):
     bank = falling_bank(level, mode)
     require_bank(bank, count)
     questions = []
-    for label, correct, distractors in random.sample(bank, count):
-        options = random.sample(distractors, 3) + [correct]
-        random.shuffle(options)
+    for item, distractors in random.sample(bank, count):
+        label = item["id"]
+        correct, options = rules.falling_question(item, mode, distractors, random)
         questions.append(({"prompt": label, "options": options},
                           {"correct": options.index(correct), "source": ["kanji", label, level]}))
     return questions
@@ -45,30 +35,27 @@ def falling_questions(level, mode, count):
 
 def cipher_bank(level):
     unique = {}
-    for row in words().values():
-        reading = normalize_reading(row["reading"])
-        if row["level"] == level and 3 <= len(reading) <= 6:
-            unique.setdefault(reading, row)
-    return unique
+    pool = [row for row in words().values() if row["level"] == level]
+    for row in rules.cipher_candidates(pool, "normal"):
+        unique.setdefault(fold_kana(row["reading"]), row)
+    return list(unique.values())
 
 
 def cipher_questions(level, count):
     bank = cipher_bank(level)
     require_bank(bank, count)
     questions = []
-    for reading in random.sample(sorted(bank), count):
-        row = bank[reading]
-        symbols = list(dict.fromkeys(KANA + reading))
-        random.shuffle(symbols)
-        shift = random.randrange(1, len(symbols))
-        table = dict(zip(symbols, symbols[shift:] + symbols[:shift]))
-        encoded = [table[char] for char in reading]
-        # Give a short kana hint and an existing lexical clue. The complete
-        # substitution table would disclose the solution to the current puzzle.
-        hint = random.randrange(len(encoded))
+    for round_index in range(count):
+        # All players receive the same board. The room uses rounds as the
+        # progression counter and never asks clients for their solo progress.
+        row = random.choice(rules.cipher_pool_for_progress(bank, "normal", round_index))
+        bank.remove(row)
+        cipher = rules.create_cipher(row, "hiragana", "normal", random)
+        encoded = cipher["encoded"]
+        hints = [{"index": i, "kana": cipher["plain"][i]} for i in cipher["revealed"]]
         questions.append(({"prompt": "".join(encoded), "encoded": encoded, "options": [],
-                           "clue": row.get("meaning"), "hints": [{"index": hint, "kana": reading[hint]}]},
-                          {"solution": reading, "source": ["word", row["id"], level]}))
+                           "clue": row.get("meaning"), "hints": hints},
+                          {"solution": "".join(cipher["plain"]), "source": ["word", row["id"], level]}))
     return questions
 
 
@@ -78,25 +65,57 @@ def require_bank(bank, count):
 
 
 def validate_bank(db, room):
-    if room.game == "falling":
+    if room.game == "wordsearch":
+        if not room_phase_b.search_can_start(room.level, room.mode, room.settings["difficulty"]):
+            raise HTTPException(409, "level_unavailable")
+    elif room.game == "battle":
+        limit = room_phase_b.battle_rules(room.level, room.settings["difficulty"], 1)["pairs"]
+        require_bank(room_phase_b.pair_bank(room.level), limit)
+    elif room.game in room_phase_a.MODES:
+        count = 4 if room.game == "memory" else room.settings["rounds"]
+        available = room_phase_a.available_count(room.game, room.level, room.mode, room.settings["difficulty"])
+        require_bank(range(available), count)
+        if room.game == "missing" and not room_phase_a.missing_can_start(room.level, room.settings["difficulty"], count):
+            raise HTTPException(409, "level_unavailable")
+    elif room.game == "falling":
         require_bank(falling_bank(room.level, room.mode), room.settings["rounds"])
     elif room.game == "cipher":
         require_bank(cipher_bank(room.level), room.settings["rounds"])
     else:
-        require_bank(get_lexicon(db).openers[room.level], 1)
+        require_bank(shiritori_openers(db, room.level), 1)
+
+
+def shiritori_openers(db, level):
+    return [word for word in get_lexicon(db).openers[level] if rules.last_kana(word.reading)]
 
 
 def questions(db, room, first_seat):
+    if room.game in room_phase_b.MODES:
+        validate_bank(db, room)
+        if room.game == "wordsearch":
+            board = room_phase_b.create_search(room_phase_b.search_bank(room.level), room.mode,
+                                               room.settings["difficulty"], random)
+            if board is None:
+                raise HTTPException(409, "level_unavailable")
+            board["words"] = [{**word, "id": token_hex(12)} for word in board["words"]]
+            return [({"prompt": "", "options": []}, {"search": board})]
+        return [({"prompt": "", "options": []},
+                 {"battle": room_phase_b.create_battle(room.level, room.settings["difficulty"], random)})]
+    if room.game in room_phase_a.MODES:
+        validate_bank(db, room)
+        result = room_phase_a.questions(room, random)
+        require_bank(result, room.settings["rounds"])
+        return result
     if room.game == "falling":
         return falling_questions(room.level, room.mode, room.settings["rounds"])
     if room.game == "cipher":
         return cipher_questions(room.level, room.settings["rounds"])
-    word = random.choice(get_lexicon(db).openers[room.level])
+    word = random.choice(shiritori_openers(db, room.level))
     return [shiritori_prompt(word, first_seat, [word.reading, word_identity(word.id)])]
 
 
 def shiritori_prompt(word, turn_seat, used):
-    return ({"prompt": word.word, "reading": word.reading, "required": word.last, "turn_seat": turn_seat, "options": []},
+    return ({"prompt": word.word, "reading": word.reading, "required": rules.last_kana(word.reading), "turn_seat": turn_seat, "options": []},
             {"used": used, "source": ["word", word.id, word.level]})
 
 
@@ -106,11 +125,12 @@ def check_word(db, level, public, key, answer):
     if not eligible:
         return None, "level_locked" if candidates else "unknown_word"
     used = set(key["used"])
-    results = [(word, "already_used" if word_identity(word.id) in used
-                else link_error(word.reading, word.level, level, public["required"], used)) for word in eligible]
+    results = [(word, rules.room_shiritori_error(word.reading, word.level, level, public["required"],
+                                               word.reading in used or word_identity(word.id) in used))
+               for word in eligible]
     return next(((word, error) for word, error in results if error is None),
                 next(((word, error) for word, error in results if error == "ends_n"), results[0]))
 
 
-def race_score(position, elapsed_ms, duration_ms):
+def legacy_race_score(position, elapsed_ms, duration_ms):
     return 50 + max(0, 55 - position * 15) + round(45 * max(0, 1 - elapsed_ms / duration_ms))

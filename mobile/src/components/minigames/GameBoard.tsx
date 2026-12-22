@@ -7,7 +7,7 @@ import type { FallingQuestion } from '@games/falling'
 import { lastKana } from '@games/shiritori'
 import { useTheme } from '../../theme/ThemeProvider'
 import { AppText, Button, Card, Muted, styles } from '../ui'
-import { AnswerChoices, JapaneseWord, KanaLine } from './BoardParts'
+import { AnswerChoices, JapaneseWord, KanaLine, KanaPad } from './BoardParts'
 
 function FallingGlyph({ question, playing, selected, height, index, reduced, select }: { question: FallingQuestion; playing: boolean; selected: boolean; height: number; index: number; reduced: boolean; select: () => void }) {
   const progress = useRef(new Animated.Value(0)).current
@@ -71,7 +71,8 @@ export function GameBoard({ round, send, reduced }: { round: Round; send: (actio
     const memory = round.memory, index = Math.floor(memory.showingMs / memory.durationMs) - 1
     const active = memory.phase === 'showing' && memory.showingMs % memory.durationMs < memory.durationMs * .72 ? memory.sequence[index] : undefined
     return <Card><AppText accessibilityLiveRegion="polite">{t(memory.phase === 'showing' ? 'minigames.watch' : 'minigames.repeat')}</AppText><Muted>{t('minigames.memoryProgress', { length: memory.sequence.length, entered: memory.entered })}</Muted>
-      <View style={styles.row}>{memory.grid.map(kana => <View key={kana} style={{ width: '30%', borderWidth: 3, borderRadius: 14, borderColor: active === kana ? colors.text : colors.border, opacity: memory.phase === 'showing' && active !== kana ? .4 : 1 }}><Button title={kana} secondary={active !== kana} disabled={!playing || memory.phase !== 'input'} onPress={() => send({ type: 'answer', value: kana })} /></View>)}</View>
+      <KanaPad grid={memory.grid} active={active} disabled={!playing || memory.phase !== 'input'}
+        select={index => send({ type: 'answer', value: memory.grid[index] })} />
     </Card>
   }
   return null

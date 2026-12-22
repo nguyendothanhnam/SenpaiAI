@@ -15,7 +15,16 @@
   justify-content: space-between;
   gap: .65rem;
 }
-.room-battle-title { padding-block: .4rem .65rem; }
+.room-battle-header {
+  display: grid;
+  gap: 1rem;
+  padding: clamp(1rem, 3vw, 1.6rem);
+  background: var(--card-glass, var(--card));
+  border: 1px solid var(--border);
+  border-radius: 1rem;
+  backdrop-filter: blur(12px);
+}
+.room-battle-title p { margin-block-start: .25rem; }
 .room-battle h1 { display: flex; align-items: center; gap: .65rem; font-size: clamp(1.65rem, 4vw, 2.6rem); font-weight: 800; }
 .room-battle h1 svg { flex: none; color: var(--primary); }
 .room-battle-title p, .room-battle-panel p, .room-battle small { color: var(--text-muted); }
@@ -61,14 +70,96 @@
 .room-battle button:disabled:not([aria-pressed="true"]) { cursor: not-allowed; opacity: .58; }
 .room-battle button.room-battle-primary { border-color: var(--primary); background: var(--primary); color: var(--primary-contrast); }
 .room-battle button.room-battle-primary:not(:disabled):hover { background: var(--primary); filter: brightness(.94); }
-.room-battle-settings { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .75rem; }
-.room-battle-settings label { display: grid; gap: .25rem; align-content: start; min-width: 0; }
+.room-setup-layout { display: grid; grid-template-columns: minmax(0, 1fr) minmax(16rem, 21rem); gap: 1rem; align-items: start; }
+.room-setup-config { gap: 1.2rem; }
+.room-setup-config h2 { display: flex; align-items: center; gap: .55rem; }
+.room-setup-config h2 svg, .room-setup-metrics svg { color: var(--primary); flex: none; }
+.room-setup-fieldset { min-inline-size: 0; margin: 0; padding: 0; border: 0; }
+.room-setup-fieldset legend { margin-block-end: .5rem; font-weight: 700; }
+.room-setup-game-grid, .room-setup-pill-fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .65rem; }
+.room-setup-choice { display: grid; position: relative; min-width: 0; }
+.room-battle .room-setup-choice input {
+  position: absolute; inline-size: 1px; block-size: 1px; min-height: 0; padding: 0; border: 0;
+  clip-path: inset(50%); overflow: hidden; white-space: nowrap;
+}
+.room-setup-choice-surface {
+  display: flex; align-items: center; gap: .6rem; min-height: 44px;
+  padding: .55rem .7rem; background: var(--card); border: 1px solid var(--border); border-radius: .7rem;
+  cursor: pointer; transition: background-color 120ms ease, border-color 120ms ease;
+}
+.room-setup-choice input:checked + .room-setup-choice-surface { background: var(--bg); border-color: var(--primary); box-shadow: 0 0 0 1px var(--primary); }
+.room-setup-choice input:not(:disabled):not(:checked) + .room-setup-choice-surface:hover { background: var(--accent); border-color: var(--primary); }
+.room-setup-choice input:focus-visible + .room-setup-choice-surface { outline: 2px solid var(--primary); outline-offset: 3px; }
+.room-setup-choice input:disabled + .room-setup-choice-surface { cursor: not-allowed; opacity: .6; }
+.room-setup-game-grid strong, .room-setup-game-grid small { display: block; overflow-wrap: anywhere; }
+.room-setup-game-grid strong { line-height: 1.25; }
+.room-setup-game-grid small { margin-block-start: .2rem; line-height: 1.3; }
+.room-setup-icon {
+  display: inline-grid; place-items: center; align-self: center; flex: none; width: 2.5rem; height: 2.5rem;
+  border-radius: .65rem; background: var(--accent); color: var(--primary);
+}
+.room-setup-pills { display: flex; flex-wrap: wrap; gap: .4rem; }
+.room-setup-pills .room-setup-choice-surface { border-radius: 999px; padding: .4rem .68rem; gap: .25rem; }
+.room-setup-steppers { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .65rem; }
+.room-setup-stepper {
+  display: grid; gap: .45rem; padding: .62rem; min-width: 0; border: 1px solid var(--border);
+  border-radius: .75rem; background: var(--bg);
+}
+.room-setup-stepper > span { font-size: .9rem; font-weight: 650; }
+.room-setup-stepper > div { display: grid; grid-template-columns: 44px minmax(1.65rem, 1fr) 44px; align-items: center; }
+.room-setup-stepper button { width: 44px; padding: 0; background: var(--card); }
+.room-setup-stepper output { text-align: center; font-weight: 750; font-variant-numeric: tabular-nums; }
+.room-setup-summary { position: sticky; top: 1rem; gap: 1rem; box-shadow: var(--shadow-card); }
+.room-setup-summary-game { display: flex; gap: .65rem; align-items: center; padding: .7rem; border-radius: .75rem; background: var(--bg); }
+.room-setup-summary-game .room-setup-icon { width: 3rem; height: 3rem; }
+.room-setup-badges { display: flex; flex-wrap: wrap; gap: .35rem; margin-block-start: .3rem; }
+.room-setup-badges span { border-radius: 999px; padding: .1rem .55rem; background: var(--accent); font-size: .82rem; }
+.room-setup-metrics { display: grid; gap: .65rem; margin: 0; }
+.room-setup-metrics > div { display: flex; gap: .5rem; justify-content: space-between; align-items: start; }
+.room-setup-metrics dt, .room-setup-submit p { display: flex; gap: .4rem; align-items: center; }
+.room-setup-metrics dd { margin: 0; font-weight: 750; text-align: end; }
+.room-setup-submit { display: grid; gap: .55rem; border-top: 1px solid var(--border); padding-block-start: .9rem; }
+.room-setup-submit button { width: 100%; min-height: 48px; }
+.room-setup-submit p { justify-content: center; text-align: center; font-size: .84rem; }
+.room-setup-submit p svg { flex: none; }
+.room-battle-tiles { display: grid; gap: .65rem; }
+.room-battle-tiles .room-battle-actions { justify-content: start; }
+.room-battle-glyph { width: min(100%, 10rem); margin-inline: auto; padding: .35rem; border: 1px dashed var(--border); border-radius: .75rem; }
+.room-battle-glyph svg, .room-battle-strokes svg { display: block; width: 100%; }
+.room-battle-strokes svg { width: clamp(2rem, 10vw, 4.5rem); }
+.room-battle-shared-board, .room-battle-vitals { display: grid; gap: .5rem; min-width: 0; }
+.room-battle-word-grid { display: grid; gap: .15rem; width: min(100%, 34rem); margin-inline: auto; touch-action: none; user-select: none; }
+.room-battle .room-battle-word-grid button {
+  width: 100%; min-height: 0; aspect-ratio: 1; padding: 0; border-radius: .25rem; font-size: clamp(.85rem, 2.8vw, 1.4rem);
+}
+.room-battle-word-grid button[data-claimed="true"], .room-battle-clues li[data-claimed="true"] {
+  background: var(--accent); border-color: var(--primary);
+}
+.room-battle-clues li { border-inline-start: 3px solid var(--border); padding: .25rem .45rem; }
+.room-battle-memory-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .5rem; width: min(100%, 27rem); margin-inline: auto; }
+.room-battle-memory-grid button { width: 100%; min-height: 58px; justify-content: space-between; font-size: 1.35rem; }
+.room-battle-memory-grid button[aria-pressed="true"] { background: var(--primary); color: var(--primary-contrast); }
+.room-battle-tiles kbd { font-size: .75rem; }
+.room-battle-cue { min-height: 1.5em; }
+.room-battle-tray { padding: .55rem; min-height: 2.65rem; background: var(--bg-elevated); border: 1px solid var(--border); border-radius: .5rem; }
+.room-battle-finish-order { margin-top: .4rem; font-weight: 400; }
+.room-battle-finish-order ol { list-style: decimal; padding-inline-start: 1.3rem; }
+.room-battle-clues { display: grid; gap: .3rem; }
+.room-battle-clues strong { margin-inline-start: .4rem; }
+.room-battle-pairs { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .6rem; }
+.room-battle-pairs > div { display: grid; align-content: start; gap: .4rem; }
+.room-battle-pairs button { width: 100%; }
+.room-battle-slot { min-height: 44px; }
+.room-battle-slot button { height: 100%; animation: room-tile-in 120ms ease-out both; }
+@keyframes room-tile-in { from { opacity: .55; } to { opacity: 1; } }
+.room-battle-vitals meter { width: 100%; accent-color: var(--primary); }
 .room-battle-switch { display: flex; flex-wrap: wrap; gap: .5rem; }
 .room-battle-switch a {
   display: inline-flex; align-items: center; min-height: 44px; padding: .45rem .85rem;
   border: 1px solid var(--border); border-radius: .6rem; font-weight: 700;
 }
-.room-battle-switch a[aria-current="page"] { background: var(--accent); border-color: var(--primary); }
+.room-battle-switch a { background: var(--card); }
+.room-battle-switch a[aria-current="page"] { background: var(--accent); border-color: var(--primary); box-shadow: inset 0 -2px var(--primary); }
 .room-battle-join { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: end; gap: .5rem; }
 .room-battle-join label { grid-column: 1 / -1; font-weight: 650; }
 .room-battle-join input { background: var(--card); }
@@ -115,10 +206,19 @@
 @keyframes room-question-in { from { opacity: .75; transform: translateY(3px); } to { opacity: 1; transform: none; } }
 @media (max-width: 850px) {
   .room-battle-grid { grid-template-columns: minmax(0, 1fr); }
-  .room-battle-settings { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .room-setup-layout { grid-template-columns: minmax(0, 1fr); }
+  .room-setup-summary { position: static; }
+}
+@media (max-width: 540px) {
+  .room-battle-switch { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .room-battle-switch a { justify-content: center; text-align: center; }
+  .room-setup-pill-fields, .room-setup-steppers { grid-template-columns: minmax(0, 1fr); }
+  .room-setup-stepper { grid-template-columns: minmax(0, 1fr) auto; align-items: center; }
+  .room-setup-game-grid .room-setup-choice-surface { flex-direction: column; align-items: flex-start; }
+  .room-setup-game-grid .room-setup-icon { align-self: flex-start; }
 }
 @media (max-width: 460px) {
-  .room-battle-invite, .room-battle-settings { grid-template-columns: minmax(0, 1fr); }
+  .room-battle-invite { grid-template-columns: minmax(0, 1fr); }
 }
 @media (max-width: 355px) {
   .room-battle-join, .room-battle-options { grid-template-columns: minmax(0, 1fr); }

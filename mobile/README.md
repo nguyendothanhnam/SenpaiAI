@@ -4,9 +4,23 @@
 
 Vào **Minigame → Chơi cùng bạn**, chọn **Tạo phòng** hoặc **Nhập mã phòng**. Chủ phòng chọn đua Kanji (cách đọc hoặc nghĩa), đua giải mật mã kana hoặc đấu lượt Shiritori. Trình độ khóa theo hồ sơ hiện tại. Số vòng và thời gian có thể chỉnh, còn Shiritori luôn có hai người. Dùng mã sáu ký tự để mời bạn bè qua nút **Sao chép** hoặc bảng chia sẻ của hệ điều hành.
 
+### Đợt 2, Phần A
+
+Ba trò có số vòng, thời gian và độ khó riêng. **Đấu trí nhớ** có tối đa 6 người và cho chọn hiragana hoặc katakana. **Đua kanji mất nét** và **Đua ghép từ** có tối đa 8 người. Màn sảnh hiển thị cài đặt nhận từ máy chủ.
+
+- **Trí nhớ**. Quan sát từng ô sáng lên theo giờ máy chủ rồi chạm các ô để nhập lại chuỗi. App tự nộp một lần khi đủ kana. Nếu hết giờ lúc nhập dở, máy chủ tính là hết lượt. Bảng người chơi báo ai còn trong cuộc sau khi máy chủ chốt vòng. Trở lại giữa pha hiển thị chỉ thấy vị trí hiện tại trong nhịp. App dừng hẹn giờ hiển thị khi xuống nền.
+- **Kanji mất nét**. Chạm trực tiếp hình xem trước để chọn. Khung nét đứt đánh dấu chữ chưa hoàn chỉnh. API gửi các nét còn lại và những nét để chọn. Sau khi máy chủ công bố chỉ số đúng, app mới vẽ nét đúng bằng nét đứt trên chữ.
+- **Ghép từ**. Chọn thẻ theo thứ tự vào vùng ghép, có thể bỏ thẻ cuối hoặc xóa cả vùng. App hiển thị số lần thử còn lại. Pha công bố nhận người về nhất từ máy chủ. Bảng kết quả từng vòng hiển thị đầy đủ thứ tự nộp đúng.
+
 Điểm, đồng hồ và kết quả dùng trạng thái có phiên bản của máy chủ. Trận đối kháng không cộng vàng hay điểm ví. Expo dùng JWT từ SecureStore cho WebSocket và chuyển sang HTTP hỏi lại khi cần. Khi xuống nền, màn phòng dừng kết nối và hoạt ảnh. Khi trở lại, ứng dụng lấy ảnh chụp mới trước khi mở thao tác. Nếu còn chỗ trong một phòng, app đề nghị vào lại. Nút Back hoặc cử chỉ quay lại hỏi trước khi thoát màn hình. Nút **Rời phòng** có xác nhận riêng và gửi lệnh rời lên máy chủ.
 
 API hiện chỉ cho biết người chơi đang có mặt trong danh sách hoặc đã rời, chưa có trạng thái đường truyền của từng người. Với trò đua, khi đã nhận được bảng điểm trước và sau khi chốt **cùng một vòng**, app có thể hiển thị người đúng đầu tiên từ chênh lệch điểm do máy chủ cấp. Nếu mở app giữa lúc công bố và thiếu ảnh chụp trước đó, xem người đúng đầu tiên trong kết quả từng vòng. Giới hạn cài đặt của máy chủ chưa có điểm cuối tra cứu; nếu cấu hình thấp hơn giá trị đã chọn, màn hình hiển thị lỗi của máy chủ.
+
+### Đợt 2, Phần B
+
+- **Săn từ.** Vuốt trên lưới kana tự co theo màn hình. Đường chọn tự khớp ngang, dọc hoặc chéo. Trang ngừng cuộn khi cử chỉ vuốt bắt đầu và mở lại khi thả, hủy hoặc rời màn hình. Cũng có thể chạm hai đầu rồi bấm **Nộp đáp án**. Chú thích tô màu theo người chiếm, kèm tên để đọc được khi không phân biệt màu. API giữ kín tọa độ và chỉ trả về người chiếm. Lưới chỉ giữ dấu cho đường chính máy này đã nộp và máy chủ đã xác nhận trong vòng hiện tại.
+- **Đấu quái.** Chạm một từ và một nghĩa theo thứ tự bất kỳ để ghép. Trong khi chờ xác nhận, app khóa thao tác. Máu, sát thương và chuỗi đúng chỉ thay đổi theo ảnh chụp máy chủ. Thẻ đã bị lấy giữ vị trí trong lúc mờ dần, không nhận chạm. Hoạt ảnh dừng khi app xuống nền hoặc khi bật Giảm chuyển động. Người bị hạ vẫn có thể xem thanh máu và kết quả.
+- **Kiểm tra hiệu năng.** Lưới có tối đa 100 ô và bàn quái có tối đa 5 vị trí mỗi cột. Ô dùng thành phần ghi nhớ kết quả render. Hiệu ứng HP, chuỗi đúng và xóa thẻ dùng thay đổi opacity qua native driver. Cần đo độ mượt của từng trò trên điện thoại tầm trung trong lượt kiểm tra bên dưới. Bundle Metro và máy chủ giả không đo FPS thiết bị.
 
 ### Kiểm tra bằng hai điện thoại
 
@@ -15,6 +29,9 @@ API hiện chỉ cho biết người chơi đang có mặt trong danh sách ho�
 3. Chơi đủ một lượt của mỗi dạng. Kiểm tra khóa nộp khi chạm nhanh, đồng hồ, công bố đáp án, giới hạn thử kana, nhập tiếng Nhật và lý do Shiritori từ chối từ. So sánh bảng điểm hai máy và đối chiếu ví sau trận.
 4. Dùng mạng cô lập máy khách Wi-Fi hoặc hai mạng khác nhau để xác nhận điện thoại chỉ cần truy cập được backend. Tại một proxy thử nghiệm, chặn riêng WebSocket Upgrade và vẫn cho GET/POST để kiểm tra dòng **đang cập nhật định kỳ**. Chặn toàn bộ đường tới backend sẽ làm cả WebSocket lẫn HTTP mất kết nối.
 5. Đưa một máy xuống nền hoặc ngắt mạng ngắn, rồi quay lại trong ngưỡng giữ chỗ của backend. Kiểm tra app về đúng vòng, bỏ dữ liệu cũ và không nộp thêm lượt. Thử màn nhỏ, sáng/tối, cỡ chữ lớn, VoiceOver/TalkBack và chế độ Giảm chuyển động.
+6. Với ba trò Phần A, thử rời nền giữa pha chiếu trí nhớ, nhập một phần rồi hết giờ, chạm nhanh hai phương án nét và xóa thẻ trước khi nộp từ. So sánh bảng trạng thái loại và thứ tự về đích trên hai máy.
+7. Với Săn từ, thử vuốt ngang, dọc, chéo và ngược ở chế độ Khó. Vuốt ra mép, hủy cử chỉ hoặc đưa app xuống nền giữa đường rồi kiểm tra cuộn đã mở lại. Hai máy chọn cùng một từ và so màu, tên người chiếm và thông báo giới hạn sau nhiều lượt sai.
+8. Với Đấu quái, hai máy ghép cùng cặp, thử mạng chậm, ghép sai, xuống 0 máu và đổi Giảm chuyển động. So kết quả theo ảnh chụp máy chủ. Ghi riêng độ mượt của lưới khi vuốt và độ mượt của thẻ, thanh máu khi nhiều cập nhật đến nhanh. Lặp lại trên mạng cô lập ở bước 4.
 
 Test bằng máy chủ giả nằm ở `tests/rooms.test.ts`. Kiểm tra từ PC đã dùng hai tài khoản với router thật trên cơ sở dữ liệu cô lập. Hướng dẫn hai điện thoại ở trên là checklist thiết bị.
 

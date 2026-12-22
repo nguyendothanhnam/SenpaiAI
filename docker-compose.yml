@@ -109,6 +109,7 @@ services:
       retries: 3
     command: >
       sh -c "
+        python scripts/sync_minigame_catalog.py --verify-bundled &&
         echo 'Waiting for services...' &&
         sleep 10 &&
         echo 'Pulling Gemma model...' &&

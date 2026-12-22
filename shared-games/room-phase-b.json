@@ -1,0 +1,5 @@
+{
+  "wordsearch": { "maxPlayers": 8, "rounds": 1, "minSeconds": 15, "defaultSeconds": 60, "maxSeconds": 120, "wrongLimit": 4, "wrongWindowMs": 8000 },
+  "battle": { "maxPlayers": 6, "rounds": 1, "minSeconds": 15, "defaultSeconds": 60, "maxSeconds": 120, "initialHp": 150, "wrongCooldownMs": 1000 },
+  "defaultDifficulty": "normal"
+}

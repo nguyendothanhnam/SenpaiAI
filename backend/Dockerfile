@@ -21,6 +21,8 @@ RUN pip install --no-cache-dir -r requirements.txt
 # Copy application code
 COPY . .
 
+RUN python scripts/sync_minigame_catalog.py --verify-bundled
+
 # Create directory for ChromaDB
 RUN mkdir -p /app/chroma_db /app/models /app/media/audio
 

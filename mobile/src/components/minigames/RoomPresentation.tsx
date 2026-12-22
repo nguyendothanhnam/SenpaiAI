@@ -1,22 +1,27 @@
 import { StyleSheet, View } from 'react-native'
 import { useTranslation } from 'react-i18next'
 import { roomAvatarPhoto, roomGames, roomStandings, type RoomSnapshot } from '@games/room'
+import { roomDefaultDifficulty, roomDifficulties, roomLimits, roomRecipeWords, roomSettingsForGame } from '@games/room-play'
 import { LEVELS } from '@games/types'
 import { availableRoomLevel, firstCorrectSeat, type RoomSettings } from '../../features/minigames/roomClient'
+import { memoryPlayerStatus } from '../../features/minigames/roomPhaseA'
 import { useTheme } from '../../theme/ThemeProvider'
 import ProfileAvatar from '../ProfileAvatar'
 import { AppText, Button, Card, IconButton, Muted } from '../ui'
+import { BattleHealth, RoomSearchClues } from './RoomArenaBoards'
 
 export function RoomSetup({ settings, ceiling, disabled, change, create }: {
   settings: RoomSettings; ceiling?: string; disabled: boolean; change: (settings: RoomSettings) => void; create: () => void
 }) {
   const { t } = useTranslation('common', { keyPrefix: 'roomBattle' })
   const { t: m } = useTranslation('mobile', { keyPrefix: 'battleRooms' })
+  const limits = roomLimits(settings.game)
+  const maximum = limits?.maxPlayers ?? 8
   return <Card style={layout.stack}>
     <AppText accessibilityRole="header" style={layout.heading}>{t('create')}</AppText>
     <AppText>{t('gameLabel')}</AppText>
     <View style={layout.row}>{roomGames.map(game => <Button key={game} title={t(`games.${game}`)}
-      selected={game === settings.game} disabled={disabled} onPress={() => change({ ...settings, game })} />)}</View>
+      selected={game === settings.game} disabled={disabled} onPress={() => change(roomSettingsForGame(settings, game))} />)}</View>
     <AppText>{t('levelLabel')}</AppText>
     <View style={layout.row}>{LEVELS.map(level => {
       const allowed = availableRoomLevel(level, ceiling)
@@ -28,11 +33,19 @@ export function RoomSetup({ settings, ceiling, disabled, change, create }: {
       <Button title={t('reading')} disabled={disabled} selected={!settings.meaning} onPress={() => change({ ...settings, meaning: false })} />
       <Button title={t('meaning')} disabled={disabled} selected={settings.meaning} onPress={() => change({ ...settings, meaning: true })} />
     </View>}
-    <Stepper label={m(settings.game === 'shiritori' ? 'turnPairs' : 'roundCount')} value={settings.rounds} min={1} max={10}
-      disabled={disabled} change={rounds => change({ ...settings, rounds })} />
-    <Stepper label={m(settings.game === 'shiritori' ? 'secondsPerTurn' : 'secondsPerRound')} value={settings.seconds} min={5} max={120} step={5}
+    {limits && <><AppText>{t('difficultyLabel')}</AppText>
+      <View style={layout.row}>{roomDifficulties.map(difficulty => <Button key={difficulty} title={t(`difficulty.${difficulty}`)}
+        selected={difficulty === (settings.difficulty ?? roomDefaultDifficulty)} disabled={disabled}
+        onPress={() => change({ ...settings, difficulty })} />)}</View></>}
+    {(settings.game === 'memory' || settings.game === 'wordsearch') && <><AppText>{t('alphabetLabel')}</AppText>
+      <View style={layout.row}>{(['hiragana', 'katakana'] as const).map(alphabet => <Button key={alphabet}
+        title={t(`alphabet.${alphabet}`)} selected={alphabet === (settings.alphabet ?? 'hiragana')} disabled={disabled}
+        onPress={() => change({ ...settings, alphabet })} />)}</View></>}
+    <Stepper label={m(settings.game === 'shiritori' ? 'turnPairs' : 'roundCount')} value={settings.rounds} min={limits?.minRounds ?? 1} max={limits?.maxRounds ?? 10}
+      disabled={disabled || (limits?.minRounds === 1 && limits.maxRounds === 1)} change={rounds => change({ ...settings, rounds })} />
+    <Stepper label={m(settings.game === 'shiritori' ? 'secondsPerTurn' : 'secondsPerRound')} value={settings.seconds} min={limits?.minSeconds ?? 5} max={limits?.maxSeconds ?? 120} step={5}
       disabled={disabled} change={seconds => change({ ...settings, seconds })} />
-    <Stepper label={m('maxPlayers')} value={settings.game === 'shiritori' ? 2 : settings.max_players} min={2} max={8}
+    <Stepper label={m('maxPlayers')} value={settings.game === 'shiritori' ? 2 : Math.min(settings.max_players, maximum)} min={2} max={maximum}
       disabled={disabled || settings.game === 'shiritori'} change={max_players => change({ ...settings, max_players })} />
     <Button title={t('create')} icon="people-outline" variant="primary" disabled={disabled} onPress={create} />
   </Card>
@@ -69,7 +82,9 @@ export function RoomCodeCard({ code, copy, share }: { code: string; copy: () => 
   </Card>
 }
 
-export function RoomRoster({ room, kick, disabled }: { room: RoomSnapshot; kick: (seat: number, name: string) => void; disabled: boolean }) {
+export function RoomRoster({ room, kick, disabled, motion = false }: {
+  room: RoomSnapshot; kick: (seat: number, name: string) => void; disabled: boolean; motion?: boolean
+}) {
   const { colors } = useTheme()
   const { t } = useTranslation('common', { keyPrefix: 'roomBattle' })
   const { t: m } = useTranslation('mobile', { keyPrefix: 'battleRooms' })
@@ -79,6 +94,7 @@ export function RoomRoster({ room, kick, disabled }: { room: RoomSnapshot; kick:
     <AppText accessibilityRole="header" style={layout.heading}>{t(room.phase === 'finished' ? 'results' : 'players')}</AppText>
     {roomStandings(room.players).map(player => {
       const name = player.name || t('player', { number: player.seat })
+      const memoryStatus = memoryPlayerStatus(room, player)
       return <View key={player.seat} style={[layout.player, { borderColor: colors.border }]}>
         <ProfileAvatar size={36} decorative photo={roomAvatarPhoto(player.avatar)}
           user={{ username: name, avatar_type: player.avatar?.type, avatar_code: player.avatar?.code, avatar_color: player.avatar?.color }} />
@@ -91,6 +107,11 @@ export function RoomRoster({ room, kick, disabled }: { room: RoomSnapshot; kick:
           </View>
         </View>
         {room.phase !== 'lobby' && <AppText>{room.phase === 'finished' ? t('rankScore', player) : t('score', player)}</AppText>}
+        {memoryStatus && <View style={[layout.memoryStatus, { backgroundColor: memoryStatus === 'memoryOut' ? colors.bgElevated : colors.accent }]}>
+          <Muted>{t(memoryStatus)}</Muted>
+        </View>}
+        {player.hp !== undefined && <BattleHealth key={room.match} hp={player.hp} max={player.max_hp ?? 0}
+          damage={player.damage ?? 0} name={name} motion={motion && room.phase === 'question'} />}
         {canKick && !player.you && !player.left && <IconButton icon="person-remove-outline" label={m('kickPlayer', { name })}
           disabled={disabled} onPress={() => kick(player.seat, name)} />}
       </View>
@@ -108,8 +129,14 @@ export function RoomResults({ room, rematch, disabled }: { room: RoomSnapshot; r
 
   return <Card style={layout.stack}>
     <Muted>{m('noGold')}</Muted>
+    {!!room.recipes?.length && <AppText>{t('discoveredRecipes')} <AppText accessibilityLanguage="ja">
+      {roomRecipeWords(room.recipes).map(word => word.word).join(' · ')}
+    </AppText></AppText>}
+    {room.search_results && <RoomSearchClues clues={room.search_results} room={room} />}
     {room.winner != null && <AppText>{m('winner', { name: playerName(room.winner) })}</AppText>}
-    {room.finish_reason && <Muted>{m(`finish.${room.finish_reason}`)}</Muted>}
+    {room.finish_reason && <Muted>{room.game === 'memory' && room.finish_reason === 'completed'
+      ? t('memoryFinished') : (room.game === 'battle' || room.game === 'wordsearch') && room.finish_reason === 'timeout'
+        ? t('arenaTimeout') : m(`finish.${room.finish_reason}`)}</Muted>}
     {!!last?.verdict && <AppText accessibilityRole="alert">{m(`verdict.${last.verdict}`)}</AppText>}
     <AppText accessibilityRole="header" style={layout.heading}>{m('yourStats')}</AppText>
     {self?.correct_count !== undefined && <AppText>{t('correctCount', { count: self.correct_count })}</AppText>}
@@ -117,9 +144,16 @@ export function RoomResults({ room, rematch, disabled }: { room: RoomSnapshot; r
     {!!room.results?.length && <AppText accessibilityRole="header" style={layout.heading}>{m('roundScores')}</AppText>}
     {room.results?.map(round => {
       const first = firstCorrectSeat(room, round.number)
+      const finishers = room.game === 'workshop' ? round.answers.filter(answer => answer.correct) : []
       return <View key={round.number} style={layout.round}>
         <AppText style={layout.name}>{m('roundHeading', { number: round.number, prompt: round.prompt })}</AppText>
-        {first !== undefined && <Muted>{m('firstCorrect', { name: playerName(first) })}</Muted>}
+        {room.game !== 'workshop' && first !== undefined && <Muted>{m('firstCorrect', { name: playerName(first) })}</Muted>}
+        {!!finishers.length && <View style={layout.round}>
+          <AppText accessibilityRole="header">{t('finishOrder')}</AppText>
+          {finishers.map((finisher, index) => <Muted key={finisher.seat}>
+            {t('finishPlace', { position: index + 1, name: playerName(finisher.seat) })}
+          </Muted>)}
+        </View>}
         {room.players.map(player => {
           const result = round.answers.find(answer => answer.seat === player.seat)
           return <AppText key={player.seat}>{result ? m('playerRoundScore', { name: playerName(player.seat), score: result.score })
@@ -132,6 +166,7 @@ export function RoomResults({ room, rematch, disabled }: { room: RoomSnapshot; r
 }
 
 const layout = StyleSheet.create({
+  memoryStatus: { borderRadius: 8, paddingHorizontal: 8, paddingVertical: 4 },
   stack: { gap: 12 },
   row: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, alignItems: 'center' },
   setting: { justifyContent: 'space-between' },

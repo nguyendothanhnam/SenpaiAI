@@ -1,8 +1,8 @@
 import { poolFor } from './pool'
 import { compoundsFor, pairsFor, searchWordsFor } from './phase2-data'
-import { battleDamage, battleMatch, battleRules, createBattle } from './battle'
-import { createWorkshop, selectWorkshopCard, validRecipe } from './workshop'
-import { checkSearchPath, createWordSearch } from './wordsearch'
+import { battleCombo, battleDamage, battleMatch, battlePoints, battleRules, createBattle } from './battle'
+import { createWorkshop, selectWorkshopCard, validRecipe, workshopPoints } from './workshop'
+import { checkSearchPath, createWordSearch, searchPoints } from './wordsearch'
 import { createNinja, newNinjaWave, slashNinja, tickNinja } from './ninja'
 import { createMissingStroke, missingPoints } from './missing-stroke'
 import { award, finish, loseLife } from './lifecycle'
@@ -43,9 +43,9 @@ export function stepWave2(round: Round, action: Action, random: Random): void {
     const result = battleMatch(round.battle, action.wordId, action.meaningId)
     if (result === 'ignored') return
     if (result === 'wrong') { round.session = loseLife(round.session); round.feedback = 'wrong'; round.battle = { ...round.battle, combo: 0 }; return }
-    const combo = round.battle.comboMs <= 5000 ? round.battle.combo + 1 : 1, damage = battleDamage(combo)
+    const combo = battleCombo(round.battle.combo, round.battle.comboMs), damage = battleDamage(combo)
     const board = { ...round.battle, combo, comboMs: 0, lastDamage: damage, hp: Math.max(0, round.battle.hp - damage), matched: [...round.battle.matched, action.wordId] }
-    round.session = award(round.session, damage * 4); round.feedback = 'correct'; round.battle = board
+    round.session = award(round.session, battlePoints(damage)); round.feedback = 'correct'; round.battle = board
     if (!board.hp && board.stage >= 5) round.session = finish(round.session, 'completed')
     else if (!board.hp || board.matched.length === board.pairs.length) {
       const next = createBattle(pairsFor(level, round.pool), level, difficulty, board.hp ? board.stage : board.stage + 1, random.next, board.boardId + 1)
@@ -60,7 +60,7 @@ export function stepWave2(round: Round, action: Action, random: Random): void {
       if (round.workshop.selected.length !== round.workshop.target.word.length) return
       if (!validRecipe(round.workshop, compoundsFor(level, round.pool))) { round.session = loseLife(round.session); round.feedback = 'wrong'; return }
       const board = round.workshop, discovered = [...new Set([...board.discovered, board.target.id])], used = [...board.used, board.target.id]
-      round.session = award(round.session, board.target.word.length * 60); round.feedback = 'correct'
+      round.session = award(round.session, workshopPoints(board.target.word.length)); round.feedback = 'correct'
       round.workshop = { ...board, discovered, used }
       if (round.session.correct >= 8) round.session = finish(round.session, 'completed')
       else {
@@ -75,7 +75,7 @@ export function stepWave2(round: Round, action: Action, random: Random): void {
     if (result.kind === 'wrong') { round.session = loseLife(round.session); round.feedback = 'wrong' }
     if (result.kind === 'found' && result.id) {
       const word = round.wordsearch.words.find(word => word.item.id === result.id)!
-      round.session = award(round.session, word.text.length * 30); round.feedback = 'correct'
+      round.session = award(round.session, searchPoints(word.text.length)); round.feedback = 'correct'
       round.wordsearch = { ...round.wordsearch, found: [...round.wordsearch.found, result.id] }
       if (round.wordsearch.found.length === round.wordsearch.words.length) round.session = finish(round.session, 'completed')
     }

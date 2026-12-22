@@ -1,15 +1,14 @@
-import json,re
+import re
 from functools import lru_cache
-from pathlib import Path
 from sqlalchemy import func,case
 from ..models.database import MinigameLearningEvent, Vocabulary
 from .kanji_dictionary_service import kanji_dictionary_service
+from .minigame_assets import minigame_catalog
 GAMES=('falling','shiritori','cipher','memory','battle','workshop','wordsearch','ninja','missing')
 
 @lru_cache(maxsize=1)
 def words():
-    data=json.loads((Path(__file__).resolve().parents[1]/'data/minigame_words.json').read_text(encoding='utf-8'))
-    return {w['id']:w for w in data['words']}
+    return {w['id']:w for w in minigame_catalog()['words']}
 
 @lru_cache(maxsize=2048)
 def canonical(kind,key):

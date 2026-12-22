@@ -4,7 +4,7 @@ import { Random, pick } from './random'
 import { poolFor, type RoundPool } from './pool'
 import { availability } from './availability'
 import { fallingPoints, fallingRules, question, type FallingQuestion } from './falling'
-import { firstKana, lastKana, shiritoriChoices, shiritoriStart } from './shiritori'
+import { firstKana, lastKana, shiritoriChoices, shiritoriPoints, shiritoriStart } from './shiritori'
 import { cipherCandidates, cipherPoolForProgress, cipherPoints, createCipher, revealCipher, solveCipher, type Cipher } from './cipher'
 import { createMemory, extendMemory, memoryInput, memoryPoints, type Memory } from './memory'
 import { award, finish, loseLife } from './lifecycle'
@@ -101,7 +101,7 @@ export function reduceRound(state: Round, action: Action): Round {
         round.session = loseLife(round.session); round.feedback = 'wrong'
         round.shiritori = { ...board, choices: board.choices.filter(word => word.id !== chosen.id) }
       } else {
-        round.session = award(round.session, 100 + Math.min(200, round.session.chain * 10)); round.feedback = 'correct'
+        round.session = award(round.session, shiritoriPoints(round.session.chain)); round.feedback = 'correct'
         const used = [...board.used, chosen.id], choices = shiritoriChoices(chosen, poolFor(level, round.pool).words, used, random.next)
         round.shiritori = { current: chosen, used, choices }
         if (!choices.length) round.session = finish(round.session, 'exhausted')

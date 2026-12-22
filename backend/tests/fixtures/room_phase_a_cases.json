@@ -1,0 +1,57 @@
+{
+  "memory": {
+    "words": [
+      {"id":"fish","word":"魚","reading":"さかな","level":"N5"},
+      {"id":"coffee","word":"珈琲","reading":"コーヒー","level":"N5"},
+      {"id":"rice","word":"御飯","reading":"ごはん","level":"N5"}
+    ],
+    "alphabets": [
+      {"alphabet":"hiragana","grid":["さ","か","な","こ","ひ","ご","は","ん"]},
+      {"alphabet":"katakana","grid":["サ","カ","ナ","コ","ヒ","ゴ","ハ","ン"]}
+    ],
+    "timings": [
+      {"level":"N5","difficulty":"easy","expected":900},
+      {"level":"N3","difficulty":"normal","expected":620},
+      {"level":"N1","difficulty":"hard","expected":340}
+    ],
+    "answers": [
+      {"sequence":["な","な","さ"],"entered":["な","な","さ"],"correct":true},
+      {"sequence":["な","な","さ"],"entered":["な","さ","な"],"correct":false},
+      {"sequence":["な","な","さ"],"entered":["な","な"],"correct":false}
+    ],
+    "points":[{"length":2,"expected":40},{"length":3,"expected":90},{"length":11,"expected":1210}]
+  },
+  "missing": {
+    "eligibility": [
+      {"count":1,"difficulty":"easy","expected":false},
+      {"count":2,"difficulty":"normal","expected":true},
+      {"count":8,"difficulty":"easy","expected":true},
+      {"count":9,"difficulty":"easy","expected":false},
+      {"count":14,"difficulty":"normal","expected":true},
+      {"count":15,"difficulty":"normal","expected":false},
+      {"count":5,"difficulty":"hard","expected":false},
+      {"count":40,"difficulty":"hard","expected":true},
+      {"count":41,"difficulty":"hard","expected":false}
+    ],
+    "shapes": [
+      {"left":"M0 0 L10 0","right":"m10 0 h-10","expected":0},
+      {"left":"M0 0 L10 0","right":"M0 5 L10 5","expected":5},
+      {"left":"M0 0 C0 0 5 0 10 0 S15 0 20 0","right":"M0 3 Q5 3 10 3 T20 3","expected":3}
+    ],
+    "points":[{"age":-50,"expected":200},{"age":79,"expected":200},{"age":80,"expected":199},{"age":13520,"expected":31},{"age":13600,"expected":30},{"age":50000,"expected":30}]
+  },
+  "workshop": {
+    "words": [
+      {"id":"people","word":"人人","reading":"ひとびと","meaning":"người","level":"N5"},
+      {"id":"person","word":"大人","reading":"おとな","meaning":"người","level":"N5"},
+      {"id":"kana","word":"か人","reading":"かじん","meaning":"người","level":"N5"},
+      {"id":"unknown","word":"宇人","reading":"うじん","meaning":"người","level":"N5"}
+    ],
+    "kanji":[{"id":"人","level":"N5"},{"id":"大","level":"N5"},{"id":"字","level":"N5"},{"id":"山","level":"N5"}],
+    "cards":["人","大","字","人"],
+    "target":"人人",
+    "valid_ids":["people","person"],
+    "answers":[{"selected":[0,3],"correct":true},{"selected":[0,0],"correct":false},{"selected":[1,0],"correct":false},{"selected":[0,9],"correct":false}],
+    "points":[{"length":2,"position":0,"expected":120},{"length":2,"position":1,"expected":105},{"length":2,"position":7,"expected":60},{"length":4,"position":2,"expected":210}]
+  }
+}

@@ -50,7 +50,8 @@ def test_health_does_not_create_files_or_modify_schema(db,tmp_path):
     assert state['sections']['placement']['status']=='requires_bank_review'
     assert not state['sections']['placement']['ready']
     assert state['sections']['strokes']['by_level']['N4']==166
-    assert state['sections']['minigames']['missing_word_levels']==['N5','N4']
+    assert state['sections']['minigames']['missing_word_levels']==[]
+    assert state['sections']['minigames']['stroke_glyphs']==612
     assert state['sections']['index']['verified_real_embeddings']==0
 
 
@@ -60,7 +61,15 @@ def test_missing_files_reported_instead_of_claiming_ready(db,tmp_path,monkeypatc
     monkeypatch.setattr(health,'revisions',lambda:(None,['test']))
     result=health.diagnostic(db.bind,tmp_path/'vectors',tmp_path/'audio')
     assert result['sections']['dictionary']['status']=='missing_files'
+    assert result['sections']['minigames']['status']=='missing_files'
     assert result['file_issues'] and not result['ready']
+
+
+def test_minigame_status_and_setup_work_without_shared_games_mount(db, tmp_path, monkeypatch):
+    monkeypatch.setattr(health, 'PROJECT', tmp_path)
+    status = health.diagnostic(db.bind, tmp_path/'vectors', tmp_path/'audio')['sections']['minigames']
+    assert status['ready'] and status['words'] == 512
+    assert setup.run_step('minigames', db.bind, None, None)['stroke_glyphs'] == 612
 
 
 def test_index_skips_unavailable_provider_without_fake_vectors(db,tmp_path,monkeypatch):
@@ -98,9 +107,9 @@ def test_index_failure_does_not_replace_existing_file(db,tmp_path,monkeypatch):
 
 def test_inventory_covers_every_script_and_migration():
     report=health.inventory()
-    assert report['heads']==['0031']
-    assert len(report['migrations'])==31
-    assert report['migrations'][-1]['parent']=='0030'
+    assert report['heads']==['0043']
+    assert len(report['migrations'])==len(list((health.BACKEND/'alembic/versions').glob('[0-9]*.py')))
+    assert report['migrations'][-1]['parent']=='0042'
     assert next(row for row in report['migrations'] if row['revision']=='0014')['file']=='0014_placement.py'
     assert any(row['path']=='backend/populate_data.py' and row['repeatability']=='unsafe_to_repeat' for row in report['scripts'])
     assert len(report['scripts'])==len(list((health.BACKEND/'scripts').glob('*.py')))+len(list((health.PROJECT/'scripts').glob('*.py')))+1
