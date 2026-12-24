@@ -100,7 +100,9 @@ def ensure_knowledge_base_seeded():
             if rec_id not in existing:
                 docs_to_add.append(item)
         if docs_to_add:
-            chroma_service.add_documents(docs_to_add)
+            from .ai_gateway import ai_scope
+            with ai_scope("cv_reference_index", system=True):
+                chroma_service.add_documents(docs_to_add)
             logger.info("[CVService] Seeded %d technical standards into ChromaDB", len(docs_to_add))
     except Exception as exc:
         logger.warning("[CVService] Error seeding technical knowledge base: %s", exc)

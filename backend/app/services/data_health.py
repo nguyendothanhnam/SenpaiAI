@@ -46,6 +46,7 @@ def grouped(connection,table_name,level='jlpt_level'):
 
 
 def diagnostic(engine,vector_dir,media_dir,quick=False):
+    from ..core.config import settings
     _,heads=revisions()
     result={'database':engine.url.database,'migration':{'current':[],'latest':heads},'sections':{}}
     sections=result['sections']
@@ -118,7 +119,7 @@ def diagnostic(engine,vector_dir,media_dir,quick=False):
         metadata=record.get('metadata',{})
         if record.get('content')!=doc['content'] or metadata.get('title')!=doc['title']: stale+=1;continue
         indexed[doc['jlpt_level']]+=1
-        if metadata.get('bootstrap_embedding_model')=='nomic-embed-text' and valid_vector(record.get('vector')):
+        if metadata.get('bootstrap_embedding_model')==settings.ollama_embedding_model and valid_vector(record.get('vector')):
             verified[doc['jlpt_level']]+=1;verified_ids.add(str(doc['id']))
     sections['index']={'total':len(vectors),'library_records':sum(indexed.values()),'verified_real_embeddings':len(verified_ids),'by_level':{k:indexed[k] for k in LEVELS},'stale_records':stale,'ready':bool(documents) and len(verified_ids)==len(documents),'status':'ready' if documents and len(verified_ids)==len(documents) else 'missing_or_unverified','command':'python scripts/setup_data.py --groups index --external','message':'Existing hash fallback vectors are not certified as real embeddings.'}
     try:
@@ -165,6 +166,9 @@ KNOWN={
  'merge_kanji_n3.py':('idempotent_default','local JSON; --overwrite changes existing entries; backups by default'),
  'repair_kanji_n5_n4.py':('dry_run_default','local supplementary files; --write changes main dictionary'),
  'generate_vapid_keys.py':('manual_only','generates secrets; never part of data setup'),
+ 'promote_admin.py':('manual_only','requires verified ownership of existing accounts; never part of data setup'),
+ 'report_ai_usage.py':('read_only','queries the admin AI API with an admin access token; optional new report file'),
+ 'report_ai_usage.py':('read_only','queries the admin AI API with an admin access token; optional new report file'),
 }
 
 

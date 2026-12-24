@@ -1,6 +1,7 @@
-import { Routes, Route, Navigate } from 'react-router-dom'
+import { Routes, Route, Navigate, useLocation } from 'react-router-dom'
 import { lazy, Suspense } from 'react'
 import { useAuth } from './services/auth'
+import { AiPolicyNotice } from './components/AiPlansPanel'
 import Layout from './components/Layout'
 import Placement from './pages/Placement'
 import PlacementGate from './components/placement/PlacementGate'
@@ -18,6 +19,7 @@ import GameHub from './pages/GameHub'
 import MinigameRoom from './pages/MinigameRoom'
 const MiniGame = lazy(() => import('./pages/MiniGame'))
 const PetShop = lazy(() => import('./pages/PetShop'))
+const AdminEntry = lazy(() => import('./features/adminAi/AdminEntry'))
 import Quiz from './pages/Quiz.jsx'
 import Kanji from './pages/Kanji.jsx'
 import QuizManual from './pages/QuizManual.jsx'
@@ -41,6 +43,13 @@ import KanjiLookupScope from './components/kanji/KanjiLookupScope'
 
 function App() {
   const { user, isLoading } = useAuth()
+  const { pathname } = useLocation()
+
+  if (pathname === '/admin' || pathname.startsWith('/admin/')) {
+    return <Suspense fallback={<LoadingSpinner size="lg" />}>
+      <AdminEntry />
+    </Suspense>
+  }
 
   if (isLoading) {
     return (
@@ -60,7 +69,7 @@ function App() {
   }
 
   return (
-    <><SessionNotice /><PlacementGate><Layout><KanjiLookupScope>
+    <><SessionNotice /><AiPolicyNotice key={user.id} userId={user.id} /><PlacementGate><Layout><KanjiLookupScope>
       <Routes>
         <Route path="/placement" element={<Placement />} />
         <Route path="/" element={<Navigate to="/today" replace />} />

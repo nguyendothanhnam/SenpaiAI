@@ -87,7 +87,7 @@ def test_strict_index_protocol_atomic_idempotent_and_preserves_unrelated(db,tmp_
     calls=[]
     def embedding(settings,text):calls.append(text);return [1.0]*768
     monkeypatch.setattr(setup,'real_embedding',embedding)
-    settings=SimpleNamespace(chroma_persist_directory=str(tmp_path))
+    settings=SimpleNamespace(chroma_persist_directory=str(tmp_path), ollama_embedding_model='test-embedding')
     assert setup.index_library(db,settings)['indexed']==113
     assert setup.index_library(db,settings)['indexed']==0
     assert len(calls)==113
@@ -107,11 +107,12 @@ def test_index_failure_does_not_replace_existing_file(db,tmp_path,monkeypatch):
 
 def test_inventory_covers_every_script_and_migration():
     report=health.inventory()
-    assert report['heads']==['0043']
+    assert report['heads']==['0049']
     assert len(report['migrations'])==len(list((health.BACKEND/'alembic/versions').glob('[0-9]*.py')))
-    assert report['migrations'][-1]['parent']=='0042'
+    assert report['migrations'][-1]['parent']=='0048'
     assert next(row for row in report['migrations'] if row['revision']=='0014')['file']=='0014_placement.py'
     assert any(row['path']=='backend/populate_data.py' and row['repeatability']=='unsafe_to_repeat' for row in report['scripts'])
+    assert any(row['path']=='backend/scripts/promote_admin.py' and row['repeatability']=='manual_only' for row in report['scripts'])
     assert len(report['scripts'])==len(list((health.BACKEND/'scripts').glob('*.py')))+len(list((health.PROJECT/'scripts').glob('*.py')))+1
 
 

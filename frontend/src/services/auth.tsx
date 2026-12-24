@@ -7,6 +7,7 @@ interface User extends UserAvatar {
   email: string
   username: string
   is_active: boolean
+  role?: 'user' | 'admin'
   current_jlpt_level: string
   learning_goals: string[]
   exercise_points: number
@@ -80,6 +81,18 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     window.addEventListener('storage', changed)
     return () => window.removeEventListener('storage', changed)
   }, [queryClient, fetchUser])
+
+  useEffect(() => {
+    function learningSignedOut() {
+      ++generation.current
+      void queryClient.cancelQueries()
+      queryClient.clear()
+      setUser(null)
+      setIsLoading(false)
+    }
+    window.addEventListener('senpai-learning-signed-out', learningSignedOut)
+    return () => window.removeEventListener('senpai-learning-signed-out', learningSignedOut)
+  }, [queryClient])
 
   useEffect(() => {
     const tick = () => { void maintainSession() }

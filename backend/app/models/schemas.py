@@ -69,6 +69,7 @@ class AvatarCatalog(BaseModel):
 
 class User(UserBase, UserAvatar):
     id: int
+    role: Literal["user", "admin"] = "user"
     is_active: bool
     current_jlpt_level: Optional[str] = "N5"
     learning_goals: Optional[List[str]] = Field(default_factory=list)

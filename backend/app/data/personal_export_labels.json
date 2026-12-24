@@ -1,5 +1,13 @@
 {
   "tables": {
+    "ai_quota_entries": "Sổ hạn mức sử dụng AI",
+    "ai_package_assignments": "Lịch sử gán gói AI",
+    "ai_package_limit_overrides": "Hạn mức AI riêng của tài khoản",
+    "ai_usage_events": "Lượt gọi mô hình AI",
+    "ai_usage_daily": "Tổng hợp sử dụng AI theo ngày",
+    "ai_admins": "Quyền quản trị gói AI",
+    "ai_plan_assignments": "Gói AI được gán",
+    "ai_token_usage": "Lượt sử dụng token AI",
     "users": "Hồ sơ",
     "user_badges": "Huy hiệu học tập",
     "weekly_learning_goals": "Mục tiêu tuần",
@@ -55,6 +63,33 @@
     "minigame_reward_rounds": "Lượt chơi và thưởng xu minigame"
   },
   "columns": {
+    "settled": "Đã đối soát",
+    "violation": "Mã vi phạm hạn mức AI",
+    "package_code": "Mã gói AI",
+    "pinned_version": "Số phiên bản được gán cố định",
+    "starts_at": "Thời điểm bắt đầu hiệu lực",
+    "ends_at": "Thời điểm kết thúc hiệu lực",
+    "value": "Giá trị hạn mức",
+    "role": "Vai trò tài khoản",
+    "ai_locked": "Cờ khóa AI",
+    "day": "Ngày theo múi giờ ứng dụng",
+    "feature": "Tính năng",
+    "model": "Mô hình",
+    "estimated": "Có số liệu ước lượng",
+    "error_type": "Loại lỗi",
+    "calls": "Số lượt gọi",
+    "failures": "Số lượt lỗi",
+    "timeouts": "Số lượt quá thời gian",
+    "estimates": "Số lượt có số liệu ước lượng",
+    "period": "Kỳ tính hạn mức (UTC)",
+    "plan_code": "Mã gói AI",
+    "plan_version": "Phiên bản gói AI",
+    "assigned_at": "Thời điểm gán gói",
+    "provider": "Nhà cung cấp mô hình",
+    "reserved_tokens": "Token giữ chỗ",
+    "input_tokens": "Token đầu vào",
+    "output_tokens": "Token đầu ra",
+    "charged_tokens": "Token tính vào hạn mức",
     "display_name": "Tên hiển thị lúc vào phòng",
     "avatar": "Ảnh đại diện lúc vào phòng (JSON)",
     "ready": "Đã sẵn sàng",
@@ -342,7 +377,8 @@
     "mistakes": "Mục sai nhiều (tối đa 5)",
     "recent": "Phiên học gần đây (tối đa 5)",
     "limitations": "Chỉ thống kê dữ liệu máy chủ. Chưa có điểm phát âm/nói được chấm chuẩn; không tổng hợp bộ học ngoại tuyến. Điểm nghe và viết là điểm trung bình theo kỹ năng; tiến độ thẻ dựa trên kết quả tự đánh giá. Mục sai dựa trên study_item_stats; hoạt động gần đây lấy tối đa 5 mục từ các lịch sử học và trò chuyện. Tài liệu không có chủ sở hữu và tệp gốc không được xuất. In hoặc lưu PDF bằng chức năng In của trình duyệt.",
-    "writing_score": "Điểm luyện viết kanji trung bình (0–100)"
+    "writing_score": "Điểm luyện viết kanji trung bình (0–100)",
+    "ai_usage_summary": "Kỳ {period} theo múi giờ ứng dụng · Đã ghi nhận {used} token"
   },
   "en": {
     "title": "SenpaiAI learning report",
@@ -357,9 +393,14 @@
     "mistakes": "Most missed items (up to 5)",
     "recent": "Recent study sessions (up to 5)",
     "limitations": "Server data only. No standardized speaking/pronunciation score; offline study is not aggregated. Listening and writing show average skill scores; flashcard progress uses self-assessment. Mistakes use study_item_stats; recent activity shows up to 5 entries across study and chat histories. Unowned documents and original uploads are excluded. Use browser Print to print or save as PDF.",
-    "writing_score": "Average kanji writing score (0–100)"
+    "writing_score": "Average kanji writing score (0–100)",
+    "ai_usage_summary": "Period {period} in the application time zone · {used} tokens recorded"
   },
   "table_columns": {
+    "ai_usage_events": {
+      "outcome": "Trạng thái lượt gọi mô hình",
+      "duration_ms": "Độ trễ lượt gọi (mili giây)"
+    },
     "user_pets": {
       "enabled": "Đã bật tính năng linh thú",
       "level": "Cấp linh thú"
@@ -373,6 +414,14 @@
     }
   },
   "en_tables": {
+    "ai_quota_entries": "AI quota entries",
+    "ai_package_assignments": "AI package assignment history",
+    "ai_package_limit_overrides": "Personal AI limit overrides",
+    "ai_usage_events": "AI model calls",
+    "ai_usage_daily": "Daily AI usage",
+    "ai_admins": "AI plan administration access",
+    "ai_plan_assignments": "AI plan assignment",
+    "ai_token_usage": "AI token usage",
     "user_badges": "Learning badges",
     "users": "Users",
     "weekly_learning_goals": "Weekly learning goals",

@@ -6,6 +6,7 @@ import { RecordingPresets, requestRecordingPermissionsAsync, setAudioModeAsync, 
 import * as Speech from 'expo-speech'
 import * as FileSystem from 'expo-file-system/legacy'
 import { useTranslation } from 'react-i18next'
+import { aiPolicyNotice } from '../../../shared-games/ai-plans'
 import { api } from '../api/services'
 import { useAuth } from '../auth/AuthProvider'
 import { KeyboardInput } from '../components/KeyboardLayout'
@@ -20,7 +21,16 @@ export function VoiceScreen(){
  const scenarios=useQuery(['voice-scenarios'],()=>api.get<{id:string;name:string;opening:string}[]>('/voice/scenarios').then(r=>r.data))
  const saved=useQuery(['voice-history',user?.id,id],()=>api.get<{items:{id:number;question:string;answer:string}[]}>(`/chat/conversations/${id}/messages`,{params:{limit:100}}).then(r=>r.data),{enabled:!!id})
  const create=useMutation(()=>api.post<{id:string;opening_text:string}>('/voice/conversations',{scenario_id:scenario,jlpt_level:level}).then(r=>r.data),{retry:false,onSuccess:value=>{setTurns([]);setEnded(false);setSummary('');setOpening(value.opening_text);router.replace({pathname:'/voice',params:{id:value.id}});void cache.invalidateQueries(['chat-list',user?.id])}})
- const send=useMutation(()=>api.post<{chat_id:number;reply:string}>(`/voice/conversations/${id}/turn`,{text:text.trim()},{timeout:120000}).then(r=>r.data),{retry:false,onSuccess:value=>{setTurns(rows=>[...rows,{...value,question:text}]);setText('');void cache.invalidateQueries(['chat-list',user?.id])},onError:(err:unknown)=>{const failure=err as {response?:{status?:number;data?:{detail?:string}}};if(failure.response?.data?.detail==='conversation_ended')setEnded(true);else setUncertain(true)},onSettled:()=>{lock.current=false}})
+ const send=useMutation(()=>api.post<{chat_id:number;reply:string}>(`/voice/conversations/${id}/turn`,{text:text.trim()},{timeout:120000}).then(r=>r.data),{
+  retry:false,
+  onSuccess:value=>{setTurns(rows=>[...rows,{...value,question:text}]);setText('');void cache.invalidateQueries(['chat-list',user?.id])},
+  onError:(err:unknown)=>{
+   const response=(err as {response?:{data?:{detail?:unknown}}})?.response
+   if(response?.data?.detail==='conversation_ended')setEnded(true)
+   else if (!aiPolicyNotice(response)) setUncertain(true)
+  },
+  onSettled:()=>{lock.current=false},
+ })
  const end=useMutation(()=>api.post<{summary:{summary_vi:string}}>(`/voice/conversations/${id}/end`).then(r=>r.data),{retry:false,onSuccess:value=>{setEnded(true);setSummary(value.summary.summary_vi);void cache.invalidateQueries(['learning',user?.id]);void cache.invalidateQueries(['chat-list',user?.id])}})
  const assessment=useMutation((chatId:number)=>api.post<Feedback>(`/voice/turns/${chatId}/feedback`).then(r=>r.data),{onSuccess:(value,chatId)=>setFeedback(rows=>({...rows,[chatId]:value}))})
  const transcribe=useMutation(async()=>{

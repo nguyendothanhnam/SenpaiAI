@@ -104,14 +104,22 @@ async def create_session(body: SessionRequest, current_user: User = Depends(get_
     elif body.mode == 'bank' and ids is None: constraints['source_mode'] = 'bank'
     selection = select_for_user(db,current_user.id,body.jlpt_level,'grammar',body.count,'grammar',constraints)
     generation = None
+    policy_error = None
     if body.mode in ('ai','mixed') and ids is None and (body.mode == 'ai' or len(selection.items)<body.count):
         from ..services.grammar_generation import generate_many
+        from ..services.ai_quota import AiPolicyError
         rules = db.query(GrammarRule).filter(GrammarRule.jlpt_level==body.jlpt_level)
         if body.grammar_rule_id: rules=rules.filter(GrammarRule.id==body.grammar_rule_id)
         rules = rules.order_by(GrammarRule.id).all()
         target = body.count if body.mode=='ai' else body.count-len(selection.items)
         if rules:
-            generation = await generate_many(db,current_user.id,body.jlpt_level,body.question_types,target,rules=rules)
+            try:
+                generation = await generate_many(db,current_user.id,body.jlpt_level,body.question_types,target,
+                                                 rules=rules,allow_bank=True)
+            except AiPolicyError as error:
+                if not error.fallback:
+                    raise
+                policy_error = error
         else:
             generation = {'requested':target,'saved':0,'rejected':target,'question_ids':[],
                 'error_code':'no_rule','rejections':[{'index':i+1,'code':'no_rule'} for i in range(target)]}
@@ -126,7 +134,14 @@ async def create_session(body: SessionRequest, current_user: User = Depends(get_
         report['reasons'].append('filtered_pool')
     if fallback: report['reasons'].append('ai_fallback')
     if not selection.items:
+        if policy_error:
+            raise policy_error
         raise HTTPException(404,detail={'code':'grammar_no_questions','selection_report':report,'generation':generation})
+    if policy_error:
+        from ..services.ai_gateway import use_fallback
+        code = use_fallback(policy_error)
+        generation = {'requested':target,'saved':0,'rejected':target,'question_ids':[],'error_code':code,
+                      'rejections':[{'index':i+1,'code':code} for i in range(target)]}
     selected = [item.value for item in selection.items]
     import random
     session = LearningSession(user_id=current_user.id,session_type='grammar',

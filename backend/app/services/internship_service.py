@@ -10,6 +10,8 @@ from ..models.database import InternshipProfile, InternshipSession, User
 from .chat_language import answer_needs_revision
 from .internship_data import BUSINESS_HANDBOOK, INDUSTRIES
 from .llm_service import japanese_service
+from .ai_gateway import use_fallback
+from .ai_quota import AiPolicyError
 from .rewards_service import award_points
 from .cv_service import (
     index_cv_into_rag,
@@ -337,6 +339,9 @@ async def _compact_interview_score(question: str, criteria: Any, answer: str, se
             "npc_reaction": "happy",
             "details": _build_details(ling, prep, None),
         }
+    except AiPolicyError as exc:
+        use_fallback(exc)
+        return None
     except Exception as exc:
         logger.info("Compact interview evaluation unavailable (%s)", type(exc).__name__)
         return None
@@ -440,6 +445,8 @@ async def evaluate_turn_with_ai(
             raise ValueError("invalid improvement")
         if data.get("corrected_sentence") is not None and not isinstance(data.get("corrected_sentence"), str):
             raise ValueError("invalid correction")
+    except AiPolicyError:
+        raise
     except Exception as exc:
         reason = str(exc) if type(exc) is ValueError else type(exc).__name__
         logger.warning("Interview evaluation unavailable (%s)", reason)

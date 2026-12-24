@@ -66,3 +66,15 @@ test('a delayed response cannot overwrite a later login or replay its request as
   assert.equal(app.values.get('access_token'),'other-user')
   assert.equal(app.values.get('refresh_token'),'other-refresh')
 })
+
+test('the previous learning session for the admin account is cleared without touching the admin session', async () => {
+  const app = setup()
+  app.values.set('senpai-admin-access', 'separate-session')
+  app.api.defaults.adapter = config => Promise.reject(new axios.AxiosError('Forbidden', 'ERR_BAD_REQUEST', config,
+    undefined, { status: 403, data: { detail: 'admin_learning_disabled' }, headers: {}, config }))
+  await assert.rejects(app.api.get('/auth/me'))
+  assert.equal(app.values.has('access_token'), false)
+  assert.equal(app.values.has('refresh_token'), false)
+  assert.equal(app.values.get('senpai-admin-access'), 'separate-session')
+  assert.deepEqual(app.events, ['senpai-learning-signed-out'])
+})

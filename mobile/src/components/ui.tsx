@@ -120,10 +120,10 @@ export function Badge({ children }: PropsWithChildren) {
   return <View style={{ alignSelf: 'flex-start', borderRadius: 30, backgroundColor: colors.accent, paddingHorizontal: 12, paddingVertical: 4 }}><AppText style={{ color: colors.text, fontSize: 12, fontWeight: '600', lineHeight: 18 }}>{children}</AppText></View>
 }
 
-export function Progress({ current, total }: { current: number; total: number }) {
+export function Progress({ current, total, label }: { current: number; total: number; label?: string }) {
   const { colors } = useTheme()
   const percentage = total > 0 ? Math.min(100, Math.max(0, current / total * 100)) : 0
-  return <View accessibilityRole="progressbar" accessibilityValue={{ min: 0, max: total, now: current }} style={{ height: 9, borderRadius: 9, overflow: 'hidden', backgroundColor: colors.accent }}><View style={{ height: 9, width: `${percentage}%`, backgroundColor: colors.primary, borderRadius: 9 }} /></View>
+  return <View accessibilityRole="progressbar" accessibilityLabel={label} accessibilityValue={{ min: 0, max: total, now: current }} style={{ height: 9, borderRadius: 9, overflow: 'hidden', backgroundColor: colors.accent }}><View style={{ height: 9, width: `${percentage}%`, backgroundColor: colors.primary, borderRadius: 9 }} /></View>
 }
 
 export const styles = StyleSheet.create({

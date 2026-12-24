@@ -8,12 +8,20 @@ from pathlib import Path
 
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]))
 from app.core.config import settings
+from app.services.ai_gateway import gateway
+from app.services.ai_usage import system_usage
 
 
 def request(path, payload=None):
     raw=json.dumps(payload).encode() if payload is not None else None
     req=urllib.request.Request(settings.ollama_base_url.rstrip('/')+path,data=raw,
                                headers={'Content-Type':'application/json'})
+    if path == '/api/chat':
+        with gateway.observe("ollama", payload["model"], payload["messages"]) as usage:
+            with urllib.request.urlopen(req,timeout=180) as response:
+                data = json.load(response)
+            gateway.metadata(usage.ollama, data)
+            return data
     with urllib.request.urlopen(req,timeout=180) as response:return json.load(response)
 
 
@@ -58,6 +66,8 @@ def profile():
 
 if __name__=='__main__':
     parser=argparse.ArgumentParser();parser.add_argument('--output',type=Path,required=True)
-    args=parser.parse_args();data=profile()
+    args=parser.parse_args()
+    with system_usage("profile_chat_context"):
+        data=profile()
     args.output.write_text(json.dumps(data,ensure_ascii=False,indent=2)+'\n',encoding='utf-8')
     print('Measured configurations:',len(data['measurements']),'default unchanged:',data['default_unchanged'])

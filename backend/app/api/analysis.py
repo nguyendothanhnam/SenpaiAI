@@ -67,10 +67,10 @@ async def analyze_grammar(
         raise
     except RuntimeError as exc:
         raise HTTPException(status_code=503, detail='grammar_analysis_failed') from exc
-    except Exception as e:
+    except Exception:
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail=f"Error analyzing grammar: {str(e)}"
+            detail="grammar_analysis_unavailable"
         )
 
 @router.post("/translate", response_model=TranslationResponse)
@@ -110,11 +110,10 @@ async def translate_text(
             confidence=translation_result["confidence"]
         )
         
+    except HTTPException:
+        raise
     except Exception as e:
-        raise HTTPException(
-            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail=f"Error translating text: {str(e)}"
-        )
+        raise HTTPException(status_code=503, detail="ai_service_unavailable") from e
 
 @router.post("/jlpt-level", response_model=dict)
 async def predict_jlpt_level(
@@ -133,9 +132,8 @@ async def predict_jlpt_level(
             "is_appropriate": jlpt_level == current_user.current_jlpt_level
         }
         
+    except HTTPException:
+        raise
     except Exception as e:
-        raise HTTPException(
-            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail=f"Error predicting JLPT level: {str(e)}"
-        )
+        raise HTTPException(status_code=503, detail="ai_service_unavailable") from e
 

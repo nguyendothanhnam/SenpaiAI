@@ -10,6 +10,8 @@ from ..models.database import GrammarQuestion, GrammarGeneratedSet, User
 from .grammar_practice_service import GeneratedQuestion, is_duplicate_question
 from .exercise_content import grammar_content, similar_content
 from .exercise_catalog import lock_question_bank
+from .ai_gateway import use_fallback
+from .ai_quota import AiPolicyError
 
 
 def parse_detailed(raw, level, kind):
@@ -49,25 +51,41 @@ def output_schema(level, kind, count):
     return {'type':'object','required':['questions'],'properties':{'questions':{'type':'array','minItems':1,'maxItems':count,'items':item}}}
 
 
-async def generate_batch(db, user_id, level, kind, count, rule=None, document=None, timeout=None):
-    db.query(User.id).filter_by(id=user_id).with_for_update().one()
+def hourly_remaining(db, user_id):
     used = db.query(func.count(GrammarQuestion.id)).filter(GrammarQuestion.source=='ai',
         GrammarQuestion.created_by_user_id==user_id,
         GrammarQuestion.created_at>=datetime.now(timezone.utc)-timedelta(hours=1)).scalar() or 0
-    allowed = min(count, max(0, settings.grammar_ai_hourly_limit-used))
-    issues = [{'index':i+1,'code':'rate_limit'} for i in range(allowed,count)]
-    if not allowed: return {'requested':count,'saved':0,'rejected':count,'limited':True,'question_ids':[],'rejections':issues}
+    return max(0, settings.grammar_ai_hourly_limit-used)
+
+
+async def collect_batch(level, kind, allowed, rule, document, timeout):
     from .grammar_practice_service import generate_raw_questions, generate_raw_questions_from_document
     try:
         work = generate_raw_questions_from_document(level,kind,allowed,document.content[:6000]) if document else generate_raw_questions(level,rule.rule_name,kind,allowed)
         raw = await asyncio.wait_for(work, timeout=timeout or min(30,settings.grammar_ai_timeout_seconds))
+    except AiPolicyError as exc:
+        return None, exc
     except (asyncio.TimeoutError, TimeoutError):
-        return {'requested':count,'saved':0,'rejected':count,'limited':False,'question_ids':[],
-                'error_code':'ai_timeout','rejections':[{'index':i+1,'code':'ai_timeout'} for i in range(count)]}
+        return None, "ai_timeout"
     except Exception:
-        return {'requested':count,'saved':0,'rejected':count,'limited':False,'question_ids':[],
-                'error_code':'ai_unavailable','rejections':[{'index':i+1,'code':'ai_unavailable'} for i in range(count)]}
+        return None, "ai_unavailable"
+    return raw, None
+
+
+def lock_generation(db, user_id):
+    if db.get_bind().dialect.name == "sqlite":
+        from .ai_quota import account_lock
+        account_lock(db, user_id)
+    else:
+        db.query(User.id).filter_by(id=user_id).with_for_update(key_share=True).one()
+
+
+def save_batch(db, user_id, level, kind, count, allowed, raw, rule, document):
+    issues = [{'index': i + 1, 'code': 'rate_limit'} for i in range(allowed, count)]
+    if not allowed:
+        return {'requested':count,'saved':0,'rejected':count,'limited':True,'question_ids':[],'rejections':issues}
     candidates, invalid = parse_detailed(raw,level,kind)
+    invalid = [issue for issue in invalid if issue['index'] <= allowed]
     issues.extend(invalid)
     lock_question_bank(db)
     # The existing database has a global (type, prompt) uniqueness constraint.
@@ -94,6 +112,21 @@ async def generate_batch(db, user_id, level, kind, count, rule=None, document=No
             'question_ids':ids,'rejections':issues}
 
 
+async def generate_batch(db, user_id, level, kind, count, rule=None, document=None, timeout=None):
+    allowed = min(count, hourly_remaining(db, user_id))
+    if allowed:
+        raw, error = await collect_batch(level, kind, allowed, rule, document, timeout)
+        if error:
+            code = use_fallback(error) if isinstance(error, AiPolicyError) else error
+            return {'requested':count,'saved':0,'rejected':count,'limited':False,'question_ids':[],
+                    'error_code':code,'rejections':[{'index':i+1,'code':code} for i in range(count)]}
+        lock_generation(db, user_id)
+        allowed = min(allowed, hourly_remaining(db, user_id))
+    else:
+        raw = None
+    return save_batch(db, user_id, level, kind, count, allowed, raw, rule, document)
+
+
 def save_set(db,user_id,level,ids,types,report,title=None):
     if not ids:return None
     row=GrammarGeneratedSet(user_id=user_id,title=(title or f'AI · {level}')[:120],jlpt_level=level,
@@ -101,10 +134,12 @@ def save_set(db,user_id,level,ids,types,report,title=None):
     db.add(row);db.flush();return row
 
 
-async def generate_many(db,user_id,level,kinds,count,rules=(),document=None,title=None):
+async def generate_many(db,user_id,level,kinds,count,rules=(),document=None,title=None, *, allow_bank=False):
     deadline=time.monotonic()+settings.grammar_ai_timeout_seconds
     ids,issues=[],[]
     error_code=None;limited=False
+    pending = []
+    capacity = hourly_remaining(db, user_id)
     # Bound work by requested slots, not by saved count: repeated rejections cannot loop forever.
     for offset in range(0,count,5):
         batch=min(5,count-offset);remaining=deadline-time.monotonic()
@@ -112,11 +147,31 @@ async def generate_many(db,user_id,level,kinds,count,rules=(),document=None,titl
             issues.extend({'index':i+1,'code':'ai_timeout'} for i in range(offset,count));error_code='ai_timeout';break
         kind=kinds[(offset//5)%len(kinds)]
         rule=rules[(offset//5)%len(rules)] if rules else None
-        result=await generate_batch(db,user_id,level,kind,batch,rule,document,min(30,remaining))
+        allowed = min(batch, capacity)
+        if not allowed:
+            limited = True
+            issues.extend({'index':i+1,'code':'rate_limit'} for i in range(offset,count))
+            break
+        raw,error = await collect_batch(level,kind,allowed,rule,document,min(30,remaining))
+        if error:
+            if isinstance(error, AiPolicyError) and (not allow_bank or not pending):
+                raise error
+            error_code = use_fallback(error) if isinstance(error, AiPolicyError) else error
+            issues.extend({'index':i+1,'code':error_code} for i in range(offset,count))
+            break
+        pending.append((offset, batch, allowed, kind, rule, raw))
+        capacity -= min(allowed, len(parse_detailed(raw, level, kind)[0]))
+        if allowed < batch:
+            limited = True
+            issues.extend({'index':i+1,'code':'rate_limit'} for i in range(offset+batch,count))
+            break
+    # All model attempts settle before this transaction writes generated rows.
+    if pending:
+        lock_generation(db, user_id)
+    for offset, batch, allowed, kind, rule, raw in pending:
+        result = save_batch(db,user_id,level,kind,batch,min(allowed,hourly_remaining(db,user_id)),raw,rule,document)
         ids.extend(result['question_ids']);issues.extend({**issue,'index':offset+issue['index']} for issue in result['rejections'])
-        error_code=result.get('error_code') or error_code;limited=limited or result['limited']
-        if error_code or limited:
-            issues.extend({'index':i+1,'code':'rate_limit' if limited else error_code} for i in range(offset+batch,count));break
+        limited=limited or result['limited']
     report={'requested':count,'saved':len(ids),'rejected':len(issues),'question_ids':ids,
         'rejections':issues,'limited':limited,'error_code':error_code}
     row=save_set(db,user_id,level,ids,kinds,report,title)

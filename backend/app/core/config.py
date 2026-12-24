@@ -1,6 +1,6 @@
 from pydantic_settings import BaseSettings
-from pydantic import Field
-from typing import Optional
+from pydantic import Field, SecretStr
+from typing import Literal, Optional
 from pathlib import Path
 import os
 
@@ -22,6 +22,9 @@ class Settings(BaseSettings):
     
     # Security
     secret_key: str = "your-secret-key-change-in-production"
+    app_environment: Literal["development", "test", "production"] = "development"
+    auth_address_limit: int = Field(30, ge=1)
+    auth_account_limit: int = Field(10, ge=1)
     algorithm: str = "HS256"
     access_token_expire_minutes: int = Field(default=30, ge=2)
     refresh_token_expire_days: int = Field(default=14, ge=1)
@@ -34,10 +37,54 @@ class Settings(BaseSettings):
     daily_item_weights: dict[str, int] = {"grammar": 3, "kanji": 2, "vocab": 3, "flashcard": 1, "listening": 1}
 
     # LLM Configuration
-    llm_provider: str = "ollama"  # "openai" or "ollama"
-    openai_api_key: Optional[str] = None
+    llm_provider: Literal["ollama", "openai", "compatible"] = "ollama"
+    ai_admin_emails: str = ""  # Comma-separated; read only by the explicit promotion CLI.
+    ai_quota_mode: Literal["off", "observe", "enforce"] = "observe"
+    ai_package_ollama_models: str = ""  # Extra configured model names, comma-separated.
+    ai_package_openai_models: str = ""  # Extra configured model names, comma-separated.
+    openai_model: str = ""
+    openai_base_url: str = "https://api.openai.com/v1"
+    compatible_ai_base_url: str = ""
+    compatible_ai_model: str = ""
+    compatible_ai_models: str = ""
+    ai_external_features: list[str] = Field(default_factory=list)
+    ai_external_completion_token_models: list[str] = Field(default_factory=list)
+    ai_external_context_tokens: int = Field(16000, ge=256, le=200000)
+    ai_fallback_models: dict[str, list[str]] = Field(default_factory=dict)
+    ai_provider_timeout_seconds: float = Field(15, ge=0.1, le=90)
+    ai_provider_retries: int = Field(2, ge=0, le=3)
+    ai_circuit_failures: int = Field(3, ge=1)
+    ai_circuit_seconds: int = Field(30, ge=1)
+    ai_prices_file: Path = Path(__file__).resolve().parents[1] / "data" / "ai_prices.json"
+    ai_monthly_budget_microusd: int | None = Field(None, ge=0)
+    ai_budget_alert_percent: list[int] = Field(default_factory=lambda: [50, 80, 100])
+    ai_abuse_tokens_per_hour: int = Field(50000, ge=1)
+    ai_new_user_quota_tokens: int | None = Field(5000, ge=1)
+    ai_new_user_days: int = Field(2, ge=1)
+    ai_input_bytes: dict[str, int] = Field(default_factory=lambda: {
+        "default": 65536, "chat": 32000, "analysis_grammar": 16000, "analysis_translate": 16000,
+        "analysis_jlpt_level": 16000, "dictionary": 4096, "shiritori": 4096,
+        "voice": 65536, "listening": 100000, "grammar_practice": 32000, "internship": 65536,
+    })
+    ai_http_body_bytes: dict[str, int] = Field(default_factory=lambda: {
+        "chat": 65536, "analysis_grammar": 65536, "analysis_translate": 65536, "analysis_jlpt_level": 65536,
+        "grammar_practice": 65536, "voice": 65536, "dictionary": 16384, "shiritori": 16384,
+        "listening": 262144, "internship": 262144, "auth": 16384,
+    })
+    ai_public_cache_seconds: int = Field(300, ge=0, le=3600)
     ollama_base_url: str = "http://localhost:11434"
     ollama_model: str = "qwen2.5:3b"  # Qwen 2.5 3B - high-accuracy multilingual model optimized with 6-thread & token capping
+    ollama_embedding_model: str = "nomic-embed-text"
+
+    @property
+    def openai_api_key(self) -> SecretStr | None:
+        value = os.environ.get("OPENAI_API_KEY")
+        return SecretStr(value) if value else None
+
+    @property
+    def compatible_ai_api_key(self) -> SecretStr | None:
+        value = os.environ.get("COMPATIBLE_AI_API_KEY")
+        return SecretStr(value) if value else None
     
     # ChromaDB
     chroma_persist_directory: str = "./chroma_db"

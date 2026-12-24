@@ -9,6 +9,8 @@ from time import monotonic
 from typing import Literal
 
 import httpx
+from .ai_gateway import use_fallback
+from .ai_quota import AiPolicyError
 from pydantic import BaseModel, ConfigDict, Field
 
 from ..core.config import settings
@@ -44,15 +46,14 @@ def available():
 
 
 async def _generate(value):
+    from .ai_gateway import gateway
     async with httpx.AsyncClient(timeout=httpx.Timeout(TIMEOUT, connect=1.0)) as client:
-        response = await client.post(settings.ollama_base_url.rstrip("/") + "/api/chat", json={
+        payload = await gateway.ollama_http_async(client, settings.ollama_base_url.rstrip("/") + "/api/chat", {
             "model": settings.ollama_model, "stream": False, "format": Result.model_json_schema(),
             "messages": [{"role": "system", "content": SYSTEM},
                          {"role": "user", "content": json.dumps({"word": value}, ensure_ascii=False)}],
             "options": {"temperature": 0, "num_ctx": 1024, "num_predict": 180},
         })
-        response.raise_for_status()
-        payload = response.json()
     if not isinstance(payload, dict) or payload.get("done") is not True or payload.get("done_reason") == "length":
         raise ValueError("Incomplete result")
     return payload["message"]["content"]
@@ -96,6 +97,9 @@ async def check(value):
             if len(_cache) > 512:
                 _cache.popitem(last=False)
         return outcome
+    except AiPolicyError as exc:
+        use_fallback(exc)
+        return {"code": "model_unavailable"}
     except (TimeoutError, httpx.HTTPError, ValueError, TypeError, KeyError):
         with _lock:
             _retry_at = monotonic() + ERROR_COOLDOWN

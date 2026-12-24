@@ -12,6 +12,7 @@ from ..core.config import settings
 from ..core.database import get_db
 from ..models.database import ShiritoriAction, User
 from ..services import shiritori_matches as game, shiritori_model_check as model
+from ..services.ai_quota import AiPolicyError
 from ..services.shiritori_lexicon import get_lexicon
 from ..services.shiritori_rules import LEVELS, level_allowed
 
@@ -94,7 +95,11 @@ async def check_word(match_id: UUID, body: WordRequest, user: User = Owner, db: 
     ready = await run_in_threadpool(game.reserve_check, db, owner, key, body, bank)
     if ready is not None:
         return ready
-    result = await model.check(body.word)
+    try:
+        result = await model.check(body.word)
+    except AiPolicyError:
+        await run_in_threadpool(game.complete_check, db, owner, key, body, {"code": "model_unavailable"})
+        raise
     return await run_in_threadpool(game.complete_check, db, owner, key, body, result)
 
 

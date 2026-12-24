@@ -3,6 +3,7 @@ import asyncio
 from fastapi import APIRouter, Depends, HTTPException, Request, Response, status, Query
 from starlette.concurrency import run_in_threadpool
 from sqlalchemy.orm import Session
+from sqlalchemy import func
 from datetime import timedelta, datetime
 from typing import Literal
 
@@ -13,11 +14,16 @@ from ..core.auth import (
     verify_password,
     get_password_hash,
     create_access_token,
-    get_current_active_user
+    get_current_active_user,
+    AI_ADMIN_EMAIL,
+    is_ai_admin_email,
 )
 from ..core.config import settings
 from ..models.database import (
-    GrammarTranslationReport, MinigameRewardRound, ShiritoriAction, ShiritoriMatch, User as UserDB, UserBadge,
+    AdminAction, AdminReadWindow, AiAdmin, AiPackageAssignment, AiPackageLimitOverride, AiPackageVersion,
+    AiPlanAssignment, AiQuotaEntry, AiTokenUsage, AiUsageDaily, AiUsageEvent,
+    GrammarTranslationReport, MinigameRewardRound,
+    ShiritoriAction, ShiritoriMatch, User as UserDB, UserBadge,
 )
 from ..models.schemas import (
     AvatarCatalog,
@@ -34,6 +40,7 @@ router = APIRouter(prefix="/auth", tags=["authentication"])
 
 from pydantic import BaseModel, Field
 from ..services.auth_sessions import start_session, rotate_session, revoke_session
+from ..services.auth_throttle import account_windows, apply as throttle_auth
 
 
 class RefreshRequest(BaseModel):
@@ -52,11 +59,14 @@ def logout_session(payload: RefreshRequest, db: Session = Depends(get_db)):
 
 
 @router.post("/register", response_model=User, status_code=status.HTTP_201_CREATED)
-async def register(user: UserCreate, db: Session = Depends(get_db)):
+async def register(user: UserCreate, request: Request, db: Session = Depends(get_db)):
     """Register a new user."""
+    await run_in_threadpool(throttle_auth, db, request, "register", user.email)
     try:
         # Check if user already exists
-        db_user = db.query(UserDB).filter(UserDB.email == user.email).first()
+        email = AI_ADMIN_EMAIL if is_ai_admin_email(user.email) else user.email
+        condition = func.lower(UserDB.email) == email if email == AI_ADMIN_EMAIL else UserDB.email == email
+        db_user = db.query(UserDB).filter(condition).first()
         if db_user:
             raise HTTPException(
                 status_code=status.HTTP_400_BAD_REQUEST,
@@ -72,9 +82,9 @@ async def register(user: UserCreate, db: Session = Depends(get_db)):
             )
 
         # Create new user
-        hashed_password = get_password_hash(user.password)
+        hashed_password = await run_in_threadpool(get_password_hash, user.password)
         db_user = UserDB(
-            email=user.email,
+            email=email,
             username=user.username,
             hashed_password=hashed_password,
             current_jlpt_level="N5",
@@ -97,15 +107,16 @@ async def register(user: UserCreate, db: Session = Depends(get_db)):
 
 
 @router.post("/login", response_model=Token)
-async def login(user_credentials: UserLogin, db: Session = Depends(get_db)):
+async def login(user_credentials: UserLogin, request: Request, db: Session = Depends(get_db)):
     """Login user and return access token."""
 
+    await run_in_threadpool(throttle_auth, db, request, "login", user_credentials.email)
     # Authenticate user by email or username
     user = db.query(UserDB).filter(
         (UserDB.email == user_credentials.email) | (UserDB.username == user_credentials.email)
     ).first()
 
-    if not user or not verify_password(user_credentials.password, user.hashed_password):
+    if not user or not await run_in_threadpool(verify_password, user_credentials.password, user.hashed_password):
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="Incorrect email or password",
@@ -314,6 +325,7 @@ async def export_user_data(
     from ..services.exercise_selection import export_history
     from ..services.learning_history import LearningSnapshot
     from ..services.learning_progress import export_progress
+    from ..services.personal_export import export_ai_data
 
     try:
         # Get chat history
@@ -491,6 +503,8 @@ async def export_user_data(
                 "max_per_day": reminder_settings.max_per_day,
                 "snooze_until": reminder_settings.snooze_until.isoformat() if reminder_settings.snooze_until else None,
             } if reminder_settings else None),
+            "ai_plans": export_ai_data(db, current_user.id),
+            "auth_attempt_windows": account_windows(db, current_user.email),
             "export_date": datetime.utcnow().isoformat(),
             "total_chat_messages": len(chat_history),
             "total_learning_sessions": len(learning_sessions),
@@ -568,9 +582,15 @@ async def delete_current_user(
     """Delete current user account."""
     from ..services.exercise_selection import clear_history
     from ..services.room_matches import delete_user_data as delete_room_data
+    from ..services.admin_access import access_state, audit, guard_last_admin, lock_access_changes
     from .minigame_rooms import publish as publish_room
     try:
-        current_user = avatar_media.lock_owner(db, current_user.id, allow_fk_references=True)
+        lock_access_changes(db)
+        current_user = avatar_media.lock_owner(db, current_user.id)
+        guard_last_admin(db, current_user, remains_available=False)
+        if current_user.role == "admin":
+            audit(db, target_id=None, source="account_delete", action="admin_account_deleted",
+                  before=access_state(current_user), after=None)
         avatar_key = current_user.avatar_upload_key
         changed_rooms = delete_room_data(db, current_user.id)
         clear_history(db, current_user.id)
@@ -582,6 +602,17 @@ async def delete_current_user(
                                        ReminderSettings, Notification, PushSubscription, PlacementAttempt, PlacementAttemptItem, WeeklyLearningGoal, KanjiWritingAttempt, KanjiWritingReport, ChatAnswerFeedback, UserKanjiNote, MinigameLearningEvent)
 
         # Delete related data first
+        for model in (AiTokenUsage, AiPlanAssignment, AiAdmin, AiUsageEvent, AiUsageDaily,
+                      AiPackageAssignment, AiPackageLimitOverride, AiQuotaEntry):
+            db.query(model).filter_by(user_id=current_user.id).delete(synchronize_session=False)
+        for model, column in ((AiPackageAssignment, AiPackageAssignment.assigned_by),
+                              (AiPackageLimitOverride, AiPackageLimitOverride.created_by),
+                              (AiPackageVersion, AiPackageVersion.created_by)):
+            db.query(model).filter(column == current_user.id).update({column: None}, synchronize_session=False)
+        db.query(AdminReadWindow).filter_by(admin_id=current_user.id).delete(synchronize_session=False)
+        account_windows(db, current_user.email, remove=True)
+        for column in (AdminAction.actor_id, AdminAction.target_id):
+            db.query(AdminAction).filter(column == current_user.id).update({column: None}, synchronize_session=False)
         db.query(GrammarTranslationReport).filter_by(user_id=current_user.id).delete(synchronize_session=False)
         db.query(MinigameRewardRound).filter_by(user_id=current_user.id).delete(synchronize_session=False)
         db.query(ShiritoriAction).filter_by(user_id=current_user.id).delete(synchronize_session=False)
@@ -644,6 +675,9 @@ async def delete_current_user(
 
         return None
 
+    except HTTPException:
+        db.rollback()
+        raise
     except Exception as e:
         db.rollback()
         raise HTTPException(

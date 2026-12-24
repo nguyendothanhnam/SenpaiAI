@@ -14,6 +14,7 @@ from sqlalchemy import case, select, func, inspect
 
 from ..models import database as m
 from ..core.config import settings
+from .ai_plans import summary as ai_summary
 
 SCHEMA_VERSION = 2
 MAX_BYTES = 50 * 1024 * 1024
@@ -27,6 +28,8 @@ def export_day():
 # Explicit model registry; child tables are scoped through their owning parent.
 MODELS = [m.User, m.UserBadge, m.WeeklyLearningGoal, m.ChatFolder, m.ChatConversation,
           m.ChatHistory, m.VoiceConversation, m.ChatAnswerFeedback, m.GrammarTranslationReport, m.MinigameRewardRound,
+          m.AiAdmin, m.AiPlanAssignment, m.AiTokenUsage, m.AiUsageEvent, m.AiUsageDaily,
+          m.AiPackageAssignment, m.AiPackageLimitOverride, m.AiQuotaEntry,
           m.LearningSession, m.DailyTask, m.DailyTaskItem, m.StudyItemStat,
           m.UserGameProfile, m.PointTransaction, m.UserUnlockedItem,
           m.UserPet, m.PetEvent, m.PetInventory, m.PetEquipment,
@@ -43,6 +46,19 @@ MODELS = [m.User, m.UserBadge, m.WeeklyLearningGoal, m.ChatFolder, m.ChatConvers
 FIELDS = {'minigame_reward_rounds':['id','user_id','client_id','game','level','started_at','finished_at','coins','result','pet_context'], 'grammar_translation_reports':['id','user_id','text','translation','comment','created_at'], 'grammar_generated_sets': ['id','user_id','title','jlpt_level','question_ids','question_types','report','last_session_id','created_at'], 'grammar_lesson_progress': ['user_id', 'lesson_id', 'status', 'updated_at'],
  'documents': ['id', 'user_id', 'title', 'content', 'document_type', 'jlpt_level', 'tags', 'source_url', 'created_at', 'updated_at'],
  'user_badges': ['user_id', 'badge_code', 'tier', 'earned_at', 'progress_snapshot', 'coins_granted', 'seen_at', 'pin_slot'],
+ 'ai_admins': ['user_id'],
+ 'ai_plan_assignments': ['user_id', 'plan_code', 'assigned_at'],
+ 'ai_package_assignments': ['id', 'user_id', 'package_code', 'pinned_version', 'starts_at', 'ends_at', 'reason'],
+ 'ai_package_limit_overrides': ['user_id', 'kind', 'value', 'expires_at', 'reason', 'created_at'],
+ 'ai_quota_entries': ['id', 'user_id', 'day', 'started_at', 'feature', 'kind', 'reserved_tokens',
+                      'charged_tokens', 'settled', 'violation'],
+ 'ai_token_usage': ['id', 'user_id', 'period', 'started_at', 'plan_code', 'plan_version', 'provider',
+                    'reserved_tokens', 'input_tokens', 'output_tokens', 'charged_tokens', 'status'],
+ 'ai_usage_events': ['id', 'user_id', 'day', 'started_at', 'feature', 'provider', 'model', 'input_tokens',
+                     'output_tokens', 'estimated', 'duration_ms', 'outcome', 'error_type',
+                     'estimated_cost_microusd', 'cache_hit'],
+ 'ai_usage_daily': ['day', 'user_id', 'feature', 'provider', 'model', 'input_tokens', 'output_tokens',
+                    'calls', 'failures', 'timeouts', 'estimates', 'estimated_cost_microusd', 'priced_calls', 'cache_hits'],
  'user_pets': ['user_id', 'species', 'name', 'enabled', 'level', 'exp', 'satiety_value', 'happiness',
                'adopted_at', 'state_updated_at', 'last_interaction_at', 'enabled_since', 'last_fed_date', 'last_study_date',
                'food_exp_day', 'food_exp_bonus'],
@@ -54,6 +70,8 @@ FIELDS = {'minigame_reward_rounds':['id','user_id','client_id','game','level','s
            'email',
            'username',
            'is_active',
+           'role',
+           'ai_locked',
            'created_at',
            'updated_at',
            'current_jlpt_level',
@@ -438,6 +456,28 @@ def encode(value):
     return json.dumps(value, ensure_ascii=False, default=str, separators=(',', ':'))
 
 
+def export_ai_data(db, user_id):
+    assignment = db.get(m.AiPlanAssignment, user_id)
+    return {
+        **ai_summary(db, user_id),
+        "assigned_at": assignment.assigned_at if assignment else None,
+        "can_manage": db.get(m.User, user_id).role == "admin",
+        "usage": [dict(row) for row in db.execute(
+            export_statement(m.AiTokenUsage, FIELDS['ai_token_usage'], user_id)
+        ).mappings()],
+        "events": [dict(row) for row in db.execute(
+            export_statement(m.AiUsageEvent, FIELDS["ai_usage_events"], user_id)).mappings()],
+        "daily": [dict(row) for row in db.execute(
+            export_statement(m.AiUsageDaily, FIELDS["ai_usage_daily"], user_id)).mappings()],
+        "package_assignments": [dict(row) for row in db.execute(
+            export_statement(m.AiPackageAssignment, FIELDS["ai_package_assignments"], user_id)).mappings()],
+        "limit_overrides": [dict(row) for row in db.execute(
+            export_statement(m.AiPackageLimitOverride, FIELDS["ai_package_limit_overrides"], user_id)).mappings()],
+        "quota_entries": [dict(row) for row in db.execute(
+            export_statement(m.AiQuotaEntry, FIELDS["ai_quota_entries"], user_id)).mappings()],
+    }
+
+
 def export_badge_data(db, user_id):
     fields = FIELDS["user_badges"]
     statement = select(*(getattr(m.UserBadge, field) for field in fields)).where(m.UserBadge.user_id == user_id)
@@ -498,6 +538,7 @@ def spreadsheet(value):
 
 def build_archive(db, user, kind):
     from .avatar_media import avatar_export, read_avatar
+    from .auth_throttle import account_windows
 
     avatar_image = read_avatar(user.avatar_upload_key)
     avatar_record = avatar_export(avatar_image)
@@ -554,6 +595,9 @@ def build_archive(db, user, kind):
                             result.close()
                 output.write(']')
                 counts[name] = count
+            windows = account_windows(db, user.email) if database.has_table("auth_attempt_windows") else []
+            output.write(',"auth_attempt_windows":' + encode(windows))
+            counts["auth_attempt_windows"] = len(windows)
             metadata.update(counts=counts, warnings=warnings, truncated=bool(warnings))
             output.write('},"metadata":' + encode(metadata))
             if avatar_record:
@@ -603,6 +647,11 @@ def report_html(db, user, language):
     sections = [f'<h1>{safe(labels["title"])}</h1><p>{safe(user.username)} · {safe(export_day())}</p>',
                 f'<p>{safe(labels["level"])}: {safe(user.current_jlpt_level)} · {safe(labels["points"])}: {user.exercise_points} · '
                 f'{safe(labels["balance"])}: {profile.points_balance if profile else 0} · {safe(labels["streak"])}: {profile.current_streak if profile else 0}</p>']
+    database = inspect(db.connection())
+    if all(database.has_table(model.__tablename__) for model in (m.AiPlanVersion, m.AiPlanAssignment, m.AiUsageDaily)):
+        usage = ai_summary(db, user.id)
+        line = labels['ai_usage_summary'].format(period=usage['period'].isoformat()[:7], used=usage['charged_tokens'])
+        sections.append(f'<h2>{safe(labels["ai_usage_daily"])}</h2><p>{safe(line)}</p>')
     sections.append(f'<h2>{safe(labels["accuracy"])}</h2><ul>')
     for model, correct in [(m.GrammarPracticeAttempt, m.GrammarPracticeAttempt.is_correct), (m.DailyTaskItem, m.DailyTaskItem.is_correct), (m.PlacementAttemptItem, m.PlacementAttemptItem.is_correct)]:
         total, right = db.query(func.count(), func.sum(correct.cast(m.Integer))).filter(scoped(model, user.id), correct.isnot(None)).one()
@@ -621,7 +670,6 @@ def report_html(db, user, language):
     for model in [m.LearningSession, m.GrammarPracticeAttempt, m.ListeningAttempt, m.FlashcardSession, m.KanjiWritingAttempt]:
         count = db.query(func.count()).select_from(model).filter(scoped(model, user.id)).scalar()
         sections.append(f'<li>{safe(labels[model.__tablename__])}: {count}</li>')
-    database = inspect(db.connection())
     for model in (m.UserPet, m.PetEvent, m.PetInventory, m.PetEquipment, m.MinigameRoomPlayer, m.MinigameRoomAction,
                   m.MinigameRoomAnswer, m.MinigameRoomResult):
         if database.has_table(model.__tablename__):

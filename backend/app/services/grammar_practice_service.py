@@ -160,7 +160,8 @@ Ví dụ examples dùng khóa ja và vi. Nội dung ngữ pháp phải chính x�
             response_format=output_schema(jlpt_level, question_type, count), num_predict=min(5000, 650*count),
             num_ctx=8192, request_timeout=30, max_retries=0, temperature=0.2)
     from .llm_service import japanese_service
-    response = await japanese_service.llm.agenerate([[__import__("langchain_core.messages", fromlist=["HumanMessage"]).HumanMessage(content=prompt)]])
+    from .ai_gateway import gateway
+    response = await gateway.openai(japanese_service.llm, [[__import__("langchain_core.messages", fromlist=["HumanMessage"]).HumanMessage(content=prompt)]])
     return response.generations[0][0].text
 
 
@@ -188,7 +189,8 @@ Tài liệu:
             num_ctx=8192, request_timeout=30, max_retries=0, temperature=0.2)
     from .llm_service import japanese_service
     message_class = __import__("langchain_core.messages", fromlist=["HumanMessage"]).HumanMessage
-    response = await japanese_service.llm.agenerate([[message_class(content=prompt)]])
+    from .ai_gateway import gateway
+    response = await gateway.openai(japanese_service.llm, [[message_class(content=prompt)]])
     return response.generations[0][0].text
 
 

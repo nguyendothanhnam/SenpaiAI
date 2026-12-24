@@ -17,6 +17,8 @@ from ..models.schemas import (
     ErrorResponse
 )
 from ..services.llm_service import japanese_service
+from ..services.ai_gateway import use_fallback
+from ..services.ai_quota import AiPolicyError
 from ..services import vocab_mcq_service
 from ..services.kanji_dictionary_service import kanji_dictionary_service
 from ..services.vector_db import chroma_service
@@ -46,12 +48,6 @@ def _prepare_text_conversation(db: Session, user: User, message: ChatMessage) ->
             raise HTTPException(status_code=404, detail="conversation_not_found")
         if conversation.mode != "text":
             raise HTTPException(status_code=409, detail="conversation_mode_mismatch")
-        has_messages = db.query(ChatHistory.id).filter(
-            ChatHistory.user_id == user.id,
-            ChatHistory.conversation_id == conversation.id,
-        ).first()
-        if conversation.title_is_auto and not has_messages:
-            conversation.title = normalize_title(message.message)
         return conversation
 
     now = datetime.now(timezone.utc)
@@ -59,13 +55,20 @@ def _prepare_text_conversation(db: Session, user: User, message: ChatMessage) ->
         id=uuid.uuid4(), user_id=user.id, title=normalize_title(message.message),
         title_is_auto=True, is_pinned=False, mode="text", created_at=now, last_activity_at=now,
     )
-    db.add(conversation)
-    db.flush()
     return conversation
 
 
 def _save_chat_entry(db: Session, conversation: ChatConversation, entry: ChatHistory) -> None:
+    if conversation.title_is_auto:
+        has_messages = db.query(ChatHistory.id).filter_by(
+            user_id=entry.user_id, conversation_id=conversation.id,
+        ).first()
+        if not has_messages:
+            conversation.title = normalize_title(entry.question)
     conversation.last_activity_at = datetime.now(timezone.utc)
+    # Keep the chat transaction read-only until provider accounting has committed.
+    db.add(conversation)
+    db.flush()
     entry.conversation_id = conversation.id
     db.add(entry)
     db.commit()
@@ -194,10 +197,16 @@ async def send_message(message: ChatMessage,
         if not context and kind!='translation':
             return _grounded_reply(db,conversation,current_user,message,uncertainty(language),[],start)
         response_context=('[EVIDENCE]\n'+context if context else '')+('\n\n[PRIOR_TURNS]\n'+history if history else '')
+        level = message.jlpt_level or current_user.current_jlpt_level
         try:
             generated=await japanese_service.chat_response(question=message.message,context=response_context,
-                jlpt_level=message.jlpt_level or current_user.current_jlpt_level,response_language=language)
+                jlpt_level=level,response_language=language)
             answer=finalize_chat_answer(message.message,generated['answer'],language)
+        except AiPolicyError as exc:
+            if not fallback:
+                raise
+            use_fallback(exc)
+            answer = fallback
         except RuntimeError:
             answer=fallback or uncertainty(language)
         if answer == uncertainty(language) or violations(message.message,answer,language,context):

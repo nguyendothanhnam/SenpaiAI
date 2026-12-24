@@ -8,6 +8,7 @@ import ts from 'typescript'
 import { createInstance } from 'i18next'
 import { resources } from '../src/i18n/resources'
 import * as appDates from '../src/utils/date'
+import { aiPolicyNotice } from '../../shared-games/ai-plans'
 const require=createRequire(import.meta.url)
 test('listening submits selected IDs with revision, hides transcripts and renders the server score in vi/en',async()=>{
  Object.assign(globalThis,{IS_REACT_ACT_ENVIRONMENT:true})
@@ -143,13 +144,18 @@ test('voice requests permission only on record, prevents rapid duplicate starts 
  Object.assign(globalThis,{IS_REACT_ACT_ENVIRONMENT:true})
  const i18n=createInstance();await i18n.init({resources,lng:'en',defaultNS:'mobile'})
  let granted=false,permissions=0,records=0,stops=0,onAppState:(value:string)=>void=()=>undefined
+ const voiceErrors: Array<(error: unknown) => void> = []
  const recorder={isRecording:false,uri:null,prepareToRecordAsync:async()=>undefined,record:()=>{records++;recorder.isRecording=true},stop:async()=>{stops++;recorder.isRecording=false}}
  const mocks:Record<string,unknown>={
  'react-native':{AppState:{addEventListener:(_name:string,fn:(state:string)=>void)=>{onAppState=fn;return {remove(){}}}}},
  'expo-router':{router:{},useLocalSearchParams:()=>({id:'session-id'})},
- 'react-query':{useQuery:()=>({data:{items:[]}}),useMutation:()=>({}),useQueryClient:()=>({})},
+ 'react-query':{useQuery:()=>({data:{items:[]}}),useMutation:(_:unknown, options:{onError?:(error:unknown)=>void})=>{
+   if(options.onError)voiceErrors.push(options.onError)
+   return {}
+ },useQueryClient:()=>({})},
  'expo-audio':{RecordingPresets:{HIGH_QUALITY:{}},requestRecordingPermissionsAsync:async()=>{permissions++;return {granted}},setAudioModeAsync:async()=>undefined,useAudioRecorder:()=>recorder,useAudioRecorderState:()=>({isRecording:false})},
  'expo-speech':{stop:async()=>undefined},'expo-file-system/legacy':{},
+ '../../../shared-games/ai-plans':{aiPolicyNotice},
  'react-i18next':{useTranslation:()=>({t:(key:string,opts={})=>i18n.t(key,opts),i18n})},'../api/services':{api:{}},'../auth/AuthProvider':{useAuth:()=>({user:{id:3}})},
  '../components/KeyboardLayout':{KeyboardInput:'Input'},'../components/ui':{...Object.fromEntries(['AppText','Button','Card','ErrorNotice','Muted','Screen','Title'].map(k=>[k,k])),styles:{field:{}}},'../utils/getErrorMessage':{getErrorMessage:()=>i18n.t('parity.microphoneDenied')},
  }
@@ -165,5 +171,10 @@ test('voice requests permission only on record, prevents rapid duplicate starts 
  await act(async()=>{record().props.onPress();record().props.onPress()})
  assert.equal(records,1)
  await act(async()=>onAppState('background'));assert.equal(stops,1)
+ const quotaError={response:{data:{detail:{code:'ai_token_quota_exhausted'}}}}
+ await act(async()=>voiceErrors.at(-1)!(quotaError))
+ assert.equal(record().props.disabled,false)
+ assert.deepEqual(aiPolicyNotice(quotaError.response),{code:'ai_token_quota_exhausted',fallback:false})
+ assert.equal(aiPolicyNotice({data:{detail:{code:'unknown_provider_error'}}}),undefined)
  await act(async()=>renderer!.unmount())
 })

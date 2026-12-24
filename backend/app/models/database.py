@@ -18,10 +18,229 @@ from sqlalchemy import (
     UniqueConstraint,
 )
 from sqlalchemy.orm import relationship
-from sqlalchemy import event
+from sqlalchemy import event, text as sa_text
 from sqlalchemy.sql import false, func
 import uuid
 from ..core.database import Base
+
+
+class AiAdmin(Base):
+    __tablename__ = "ai_admins"
+
+    user_id = Column(Integer, ForeignKey("users.id", ondelete="CASCADE"), primary_key=True)
+
+
+class AiPlanVersion(Base):
+    __tablename__ = "ai_plan_versions"
+
+    plan_code = Column(String(32), primary_key=True)
+    version = Column(Integer, primary_key=True)
+    monthly_limit = Column(Integer)
+    published_at = Column(DateTime(timezone=True), nullable=False)
+
+
+class AiPlanAssignment(Base):
+    __tablename__ = "ai_plan_assignments"
+
+    user_id = Column(Integer, ForeignKey("users.id", ondelete="CASCADE"), primary_key=True)
+    plan_code = Column(String(32), nullable=False)
+    assigned_at = Column(DateTime(timezone=True), nullable=False)
+
+
+class AiTokenUsage(Base):
+    __tablename__ = "ai_token_usage"
+    __table_args__ = (Index("ix_ai_token_usage_user_period", "user_id", "period"),)
+
+    id = Column(Uuid, primary_key=True, default=uuid.uuid4)
+    user_id = Column(Integer, ForeignKey("users.id", ondelete="CASCADE"), nullable=False)
+    period = Column(Date, nullable=False)
+    started_at = Column(DateTime(timezone=True), nullable=False)
+    plan_code = Column(String(32), nullable=False)
+    plan_version = Column(Integer, nullable=False)
+    provider = Column(String(16), nullable=False)
+    reserved_tokens = Column(Integer, nullable=False)
+    input_tokens = Column(Integer)
+    output_tokens = Column(Integer)
+    charged_tokens = Column(BigInteger, nullable=False)
+    status = Column(String(16), nullable=False)
+
+
+class AiPackage(Base):
+    __tablename__ = "ai_packages"
+
+    code = Column(String(32), primary_key=True)
+    name = Column(String(100), nullable=False)
+    description = Column(String(1000), nullable=False)
+    enabled = Column(Boolean, nullable=False)
+
+
+class AiPackageVersion(Base):
+    __tablename__ = "ai_package_versions"
+    __table_args__ = (
+        CheckConstraint("state IN ('draft', 'active', 'retired')", name="ck_ai_package_version_state"),
+        Index("uq_ai_package_active", "package_code", unique=True,
+              postgresql_where=sa_text("state = 'active'"), sqlite_where=sa_text("state = 'active'")),
+        Index("ix_ai_package_due", "state", "effective_at"),
+    )
+
+    package_code = Column(String(32), ForeignKey("ai_packages.code"), primary_key=True)
+    number = Column(Integer, primary_key=True)
+    state = Column(String(12), nullable=False)
+    configuration = Column(JSON, nullable=False)
+    notes = Column(String(1000), nullable=False)
+    created_at = Column(DateTime(timezone=True), nullable=False)
+    created_by = Column(Integer, ForeignKey("users.id", ondelete="SET NULL"))
+    effective_at = Column(DateTime(timezone=True))
+    activated_at = Column(DateTime(timezone=True))
+    withdrawn_at = Column(DateTime(timezone=True))
+
+
+class AiPackageDefault(Base):
+    __tablename__ = "ai_package_default"
+    __table_args__ = (CheckConstraint("id = 1", name="ck_ai_package_default_singleton"),)
+
+    id = Column(Integer, primary_key=True)
+    package_code = Column(String(32), ForeignKey("ai_packages.code"), nullable=False)
+
+
+class AiPackageAssignment(Base):
+    __tablename__ = "ai_package_assignments"
+    __table_args__ = (
+        ForeignKeyConstraint(["package_code", "pinned_version"],
+                             ["ai_package_versions.package_code", "ai_package_versions.number"]),
+        Index("ix_ai_package_assignment_user_start", "user_id", "starts_at"),
+        CheckConstraint("ends_at IS NULL OR ends_at > starts_at", name="ck_ai_package_assignment_dates"),
+    )
+
+    id = Column(Integer, primary_key=True)
+    user_id = Column(Integer, ForeignKey("users.id", ondelete="CASCADE"), nullable=False)
+    package_code = Column(String(32), ForeignKey("ai_packages.code"), nullable=False)
+    pinned_version = Column(Integer)
+    starts_at = Column(DateTime(timezone=True), nullable=False)
+    ends_at = Column(DateTime(timezone=True))
+    assigned_by = Column(Integer, ForeignKey("users.id", ondelete="SET NULL"))
+    reason = Column(String(500), nullable=False)
+
+
+class AiPackageLimitOverride(Base):
+    __tablename__ = "ai_package_limit_overrides"
+    __table_args__ = (CheckConstraint("value > 0", name="ck_ai_package_override_positive"),)
+
+    user_id = Column(Integer, ForeignKey("users.id", ondelete="CASCADE"), primary_key=True)
+    kind = Column(String(32), primary_key=True)
+    value = Column(BigInteger, nullable=False)
+    expires_at = Column(DateTime(timezone=True))
+    reason = Column(String(500), nullable=False)
+    created_by = Column(Integer, ForeignKey("users.id", ondelete="SET NULL"))
+    created_at = Column(DateTime(timezone=True), nullable=False)
+
+
+class AiQuotaEntry(Base):
+    __tablename__ = "ai_quota_entries"
+    __table_args__ = (
+        Index("ix_ai_quota_user_day", "user_id", "day"),
+        Index("ix_ai_quota_user_start", "user_id", "kind", "started_at"),
+        Index("ix_ai_quota_cleanup", "day"),
+    )
+
+    id = Column(Uuid, primary_key=True, default=uuid.uuid4)
+    user_id = Column(Integer, ForeignKey("users.id", ondelete="CASCADE"))
+    day = Column(Date, nullable=False)
+    started_at = Column(DateTime(timezone=True))
+    feature = Column(String(64), nullable=False)
+    kind = Column(String(16), nullable=False)
+    reserved_tokens = Column(BigInteger, nullable=False)
+    charged_tokens = Column(BigInteger, nullable=False)
+    settled = Column(Boolean, nullable=False)
+    violation = Column(String(40))
+
+
+class AiOperationsState(Base):
+    __tablename__ = "ai_operations_state"
+    id = Column(Integer, primary_key=True)
+    disabled = Column(Boolean, nullable=False, default=False, server_default=false())
+    disabled_features = Column(JSON, nullable=False)
+    quota_mode = Column(String(8))
+
+
+class AiSpendMonth(Base):
+    __tablename__ = "ai_spend_months"
+    month = Column(Date, primary_key=True)
+    microusd = Column(BigInteger, nullable=False, server_default="0")
+
+
+class AuthAttemptWindow(Base):
+    __tablename__ = "auth_attempt_windows"
+    subject = Column(String(64), primary_key=True)
+    minute = Column(BigInteger, nullable=False, index=True)
+    attempts = Column(Integer, nullable=False)
+
+
+class AiUsageEvent(Base):
+    __tablename__ = "ai_usage_events"
+    __table_args__ = (Index("ix_ai_usage_events_user_time", "user_id", "started_at"),
+                      Index("ix_ai_usage_events_day_time", "day", "started_at"))
+    id = Column(Uuid, primary_key=True, default=uuid.uuid4)
+    user_id = Column(Integer, ForeignKey("users.id", ondelete="CASCADE"))
+    day = Column(Date, nullable=False)
+    started_at = Column(DateTime(timezone=True), nullable=False)
+    feature = Column(String(64), nullable=False)
+    provider = Column(String(24), nullable=False)
+    model = Column(String(128), nullable=False)
+    input_tokens = Column(Integer, nullable=False)
+    output_tokens = Column(Integer, nullable=False)
+    estimated = Column(Boolean, nullable=False)
+    estimated_cost_microusd = Column(BigInteger, nullable=True)
+    cache_hit = Column(Boolean, nullable=False, server_default=false())
+    duration_ms = Column(Integer, nullable=False)
+    outcome = Column(String(16), nullable=False)
+    error_type = Column(String(32))
+
+
+class AiUsageDaily(Base):
+    __tablename__ = "ai_usage_daily"
+    __table_args__ = (Index("ix_ai_usage_daily_user_day", "user_id", "day"),)
+    estimated_cost_microusd = Column(BigInteger, nullable=False, server_default="0")
+    priced_calls = Column(BigInteger, nullable=False, server_default="0")
+    cache_hits = Column(BigInteger, nullable=False, server_default="0")
+    day = Column(Date, primary_key=True)
+    owner_key = Column(Integer, primary_key=True)
+    feature = Column(String(64), primary_key=True)
+    provider = Column(String(24), primary_key=True)
+    model = Column(String(128), primary_key=True)
+    user_id = Column(Integer, ForeignKey("users.id", ondelete="CASCADE"))
+    input_tokens = Column(BigInteger, nullable=False)
+    output_tokens = Column(BigInteger, nullable=False)
+    calls = Column(BigInteger, nullable=False)
+    failures = Column(BigInteger, nullable=False)
+    timeouts = Column(BigInteger, nullable=False)
+    estimates = Column(BigInteger, nullable=False)
+
+
+class AdminAccessGuard(Base):
+    __tablename__ = "admin_access_guard"
+    id = Column(Integer, primary_key=True)
+    revision = Column(Integer, nullable=False)
+
+
+class AdminReadWindow(Base):
+    __tablename__ = "admin_read_windows"
+    admin_id = Column(Integer, ForeignKey("users.id", ondelete="CASCADE"), primary_key=True)
+    minute = Column(BigInteger, nullable=False)
+    requests = Column(Integer, nullable=False)
+
+
+class AdminAction(Base):
+    __tablename__ = "admin_actions"
+    id = Column(Uuid, primary_key=True, default=uuid.uuid4)
+    actor_id = Column(Integer, ForeignKey("users.id", ondelete="SET NULL"))
+    actor_label = Column(String(128))
+    target_id = Column(Integer, ForeignKey("users.id", ondelete="SET NULL"))
+    source = Column(String(24), nullable=False)
+    action = Column(String(32), nullable=False)
+    before = Column(JSON)
+    after = Column(JSON)
+    created_at = Column(DateTime(timezone=True), nullable=False)
 
 
 class FlashcardDeck(Base):
@@ -225,6 +444,8 @@ class User(Base):
     username = Column(String, unique=True, index=True, nullable=False)
     hashed_password = Column(String, nullable=False)
     is_active = Column(Boolean, default=True)
+    role = Column(String(12), nullable=False, server_default="user")
+    ai_locked = Column(Boolean, nullable=False, server_default=false())
     created_at = Column(DateTime(timezone=True), server_default=func.now())
     updated_at = Column(DateTime(timezone=True), onupdate=func.now())
 

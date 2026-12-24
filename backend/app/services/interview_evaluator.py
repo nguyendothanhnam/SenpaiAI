@@ -6,6 +6,8 @@ import re
 from typing import Any, Dict, List, Optional, Tuple
 
 import httpx
+from .ai_gateway import use_fallback
+from .ai_quota import AiPolicyError
 
 from ..core.config import settings
 
@@ -661,9 +663,11 @@ def _sync_fast_semantic_classify(question_ja: str, criteria: str, sentences: Lis
     }
     try:
         with httpx.Client(timeout=httpx.Timeout(3.8, connect=1.5)) as client:
-            resp = client.post(
+            from .ai_gateway import gateway
+            response = gateway.ollama_http(
+                client,
                 f"{settings.ollama_base_url.rstrip('/')}/api/chat",
-                json={
+                {
                     "model": model,
                     "messages": [
                         {"role": "system", "content": system},
@@ -675,8 +679,7 @@ def _sync_fast_semantic_classify(question_ja: str, criteria: str, sentences: Lis
                     "keep_alive": "15m",
                 },
             )
-            resp.raise_for_status()
-            content = resp.json()["message"]["content"]
+            content = response["message"]["content"]
             parsed = json.loads(content)
             cov = parsed.get("coverage")
             if cov not in ("off_topic", "partial", "full"):
@@ -685,6 +688,9 @@ def _sync_fast_semantic_classify(question_ja: str, criteria: str, sentences: Lis
             ev_int = ev if type(ev) is int and 0 <= ev <= len(sentences) else 0
             point = parsed.get("point") if parsed.get("point") in ("method", "reason", "result", "language", "organization") else None
             return {"coverage": cov, "evidence": ev_int, "point": point}
+    except AiPolicyError as exc:
+        use_fallback(exc)
+        return None
     except Exception as exc:
         logger.info("[FastInterview] Semantic classifier fallback (%s)", type(exc).__name__)
         return None

@@ -5,6 +5,7 @@ import re
 from typing import Any
 
 from ..core.config import settings
+from .ai_gateway import gateway
 
 
 async def generate_listening_draft(document_text: str, jlpt_level: str, topic: str) -> dict[str, Any]:
@@ -22,7 +23,7 @@ Tài liệu:
     else:
         from .llm_service import japanese_service
         human_message = __import__("langchain_core.messages", fromlist=["HumanMessage"]).HumanMessage
-        response = await japanese_service.llm.agenerate([[human_message(content=prompt)]])
+        response = await gateway.openai(japanese_service.llm, [[human_message(content=prompt)]])
         raw = response.generations[0][0].text
 
     cleaned = re.sub(r"^```(?:json)?\s*|\s*```$", "", raw.strip(), flags=re.IGNORECASE)

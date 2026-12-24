@@ -24,6 +24,7 @@ import { LocalReminderProvider } from '../src/features/reminders/LocalReminderPr
 import { KanjiLookupProvider } from '../src/components/KanjiLookup'
 import { PlacementInvitation } from '../src/components/placement/PlacementInvitation'
 import BadgeNotice from '../src/components/BadgeNotice'
+import { AiPolicyNotice } from '../src/components/AiPlansPanel'
 import { RoomResumePrompt } from '../src/components/minigames/RoomResumePrompt'
 
 export function ErrorBoundary({ retry }: ErrorBoundaryProps) {
@@ -57,6 +58,7 @@ function Navigation() {
       <Stack.Protected guard={status === 'authenticated'}>
         <Stack.Screen name="placement" options={{ headerShown: true, title: i18n.t('title', { ns: 'placement' }), headerStyle: { backgroundColor: colors.card }, headerTintColor: colors.text }} />
         <Stack.Screen name="(tabs)" />
+        <Stack.Screen name="ai-plan" options={{ headerShown: true, title: i18n.t('aiPlans.title', { ns: 'settings' }), headerStyle: { backgroundColor: colors.card }, headerTintColor: colors.text }} />
         <Stack.Screen name="pets" options={{ headerShown: true, title: i18n.t('pageTitle', { ns: 'pets' }), headerStyle: { backgroundColor: colors.card }, headerTintColor: colors.text }} />
         <Stack.Screen name="badges" options={{ headerShown: true, title: i18n.t('badges.title', { ns: 'profile' }), headerStyle: { backgroundColor: colors.card }, headerTintColor: colors.text }} />
         {['listening', 'listening/[id]', 'learning', 'voice', 'listening-editor'].map(name => <Stack.Screen key={name} name={name} options={{ headerShown: true, title: t(name === 'learning' ? 'parity.learning' : name === 'voice' ? 'parity.voice' : 'parity.listening'), headerStyle: { backgroundColor: colors.card }, headerTintColor: colors.text }} />)}
@@ -76,6 +78,7 @@ function Navigation() {
     {status === 'authenticated' && user && !expired && <>
       <RoomResumePrompt key={user.id} />
       <BadgeNotice key={user.id} userId={user.id} />
+      <AiPolicyNotice key={`ai-${user.id}`} userId={user.id} />
     </>}
   </>
 }

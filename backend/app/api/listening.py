@@ -332,10 +332,13 @@ async def create_library_draft(body: LibraryDraftRequest, current_user: User = D
     tag_topic = document.tags[0] if isinstance(document.tags, list) and document.tags else None
     default_topic = tag_topic if isinstance(tag_topic, str) and tag_topic.strip() else document.title
     topic = (body.topic or default_topic)[:80]
+    from ..services.ai_gateway import local_only
     try:
-        dialogue = await generate_listening_draft(document.content[:24000], level, topic)
+        private_source = document.user_id is not None or bool(body.topic)
+        with local_only(private_source, public_cache=document.scope == "system"):
+            dialogue = await generate_listening_draft(document.content[:24000], level, topic)
     except ValueError as exc:
-        raise HTTPException(502, f"Invalid generated draft: {exc}") from exc
+        raise HTTPException(502, "invalid_listening_draft") from exc
     return {"document_id": document.id, "jlpt_level": level, "topic": topic, **dialogue}
 
 

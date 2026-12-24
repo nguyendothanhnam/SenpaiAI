@@ -1,14 +1,3 @@
-try:
-    from langchain_openai import ChatOpenAI
-except ImportError:
-    try:
-        from langchain_community.chat_models import ChatOpenAI
-    except ImportError:
-        try:
-            from langchain.chat_models import ChatOpenAI
-        except ImportError:
-            ChatOpenAI = None
-
 from langchain_core.prompts import ChatPromptTemplate, PromptTemplate
 from langchain_core.messages import HumanMessage, SystemMessage, AIMessage
 from typing import Dict, List, Any, Optional
@@ -16,6 +5,7 @@ import time
 import json
 import re
 import asyncio
+from fastapi import HTTPException
 from collections import OrderedDict
 from copy import deepcopy
 from ..core.config import settings
@@ -24,6 +14,11 @@ from .grammar_analyzer import (sanitize_grammar_analysis, deterministic_grammar_
                                grammar_generation_prompt, grammar_analysis_is_valid, grounded_model_analysis)
 from .grammar_grounded import partial_analysis
 from .chat_prompt import CHAT_SYSTEM_PROMPT, build_chat_system_prompt
+from .ai_gateway import gateway
+from .ai_provider import CompletionTarget
+from .ai_quota import AiPolicyError
+from .chat_quality import uncertainty
+
 
 
 class JapaneseLearningService:
@@ -34,19 +29,9 @@ class JapaneseLearningService:
         if self.provider == "ollama":
             self.service = ollama_service
         else:
-            # Fallback to OpenAI
-            self.llm = ChatOpenAI(
-                openai_api_key=settings.openai_api_key,
-                model_name="gpt-3.5-turbo",
-                temperature=0.7,
-                max_tokens=1000
-            )
-            self.grammar_llm = ChatOpenAI(
-                openai_api_key=settings.openai_api_key,
-                model_name="gpt-3.5-turbo",
-                temperature=0,
-                max_tokens=1000,
-            )
+            model = settings.openai_model if self.provider == "openai" else settings.compatible_ai_model
+            self.llm = CompletionTarget(self.provider, model, temperature=0.7)
+            self.grammar_llm = CompletionTarget(self.provider, model)
             self._setup_prompts()
 
     def _setup_prompts(self):
@@ -125,12 +110,15 @@ class JapaneseLearningService:
 
             # Generate response
             messages = [SystemMessage(content=build_chat_system_prompt(response_language or 'vi')), HumanMessage(content=enhanced_question)]
-            response = await self.llm.agenerate([messages])
+            response = await gateway.openai(self.llm, [messages])
 
             answer = response.generations[0][0].text.strip()
 
             # Predict JLPT level of the response
-            jlpt_prediction = await self.predict_jlpt_level(answer)
+            try:
+                jlpt_prediction = await self.predict_jlpt_level(answer)
+            except AiPolicyError:
+                jlpt_prediction = jlpt_level or "N3"
 
             response_time = time.time() - start_time
 
@@ -140,9 +128,11 @@ class JapaneseLearningService:
                 "response_time": response_time
             }
 
-        except Exception as e:
+        except HTTPException:
+            raise
+        except Exception:
             return {
-                "answer": f"Xin lỗi, mình gặp lỗi khi xử lý câu hỏi: {str(e)}",
+                "answer": uncertainty(response_language or 'vi'),
                 "jlpt_level": None,
                 "response_time": time.time() - start_time
             }
@@ -158,7 +148,7 @@ class JapaneseLearningService:
                 )
             return await asyncio.to_thread(self.service._call_ollama, prompt, system_prompt)
         messages = [SystemMessage(content=system_prompt), HumanMessage(content=prompt)]
-        response = await self.llm.agenerate([messages])
+        response = await gateway.openai(self.llm, [messages])
         return response.generations[0][0].text.strip()
 
     async def analyze_grammar(self, text: str, include_vietnamese: bool = False,
@@ -187,7 +177,7 @@ class JapaneseLearningService:
                     raw = await self.service.analyze_grammar(text, response_language=language, repair_language=bool(_attempt))
                 else:
                     system, prompt = grammar_generation_prompt(text, language)
-                    response = await self.grammar_llm.agenerate([[SystemMessage(content=system), HumanMessage(content=prompt)]])
+                    response = await gateway.openai(self.grammar_llm, [[SystemMessage(content=system), HumanMessage(content=prompt)]])
                     raw = json.loads(response.generations[0][0].text.strip())
                 if not isinstance(raw, dict) or raw.get('jlpt_level') not in {'N5', 'N4', 'N3', 'N2', 'N1'}:
                     raise ValueError('invalid_grammar_analysis')
@@ -230,7 +220,7 @@ class JapaneseLearningService:
                 source_lang=source_lang,
                 target_lang=target_lang
             )
-            response = await self.llm.agenerate([messages])
+            response = await gateway.openai(self.llm, [messages])
 
             translated_text = response.generations[0][0].text.strip()
 
@@ -242,10 +232,12 @@ class JapaneseLearningService:
                 "confidence": 0.9  # Placeholder confidence score
             }
 
+        except AiPolicyError:
+            raise
         except Exception as e:
             return {
                 "original_text": text,
-                "translated_text": f"Translation error: {str(e)}",
+                "translated_text": "Translation unavailable",
                 "source_lang": source_lang,
                 "target_lang": target_lang,
                 "confidence": 0.0
@@ -259,7 +251,7 @@ class JapaneseLearningService:
         # OpenAI implementation
         try:
             messages = self.jlpt_prompt.format_messages(text=text)
-            response = await self.llm.agenerate([messages])
+            response = await gateway.openai(self.llm, [messages])
 
             level = response.generations[0][0].text.strip()
 
@@ -269,7 +261,9 @@ class JapaneseLearningService:
             else:
                 return "N3"  # Default fallback
 
-        except Exception as e:
+        except HTTPException:
+            raise
+        except Exception:
             return "N3"  # Default fallback
 
     async def generate_learning_suggestions(
@@ -287,7 +281,7 @@ class JapaneseLearningService:
             provide 5 specific learning suggestions. Focus on practical, actionable advice."""
 
             messages = [HumanMessage(content=prompt)]
-            response = await self.llm.agenerate([messages])
+            response = await gateway.openai(self.llm, [messages])
 
             suggestions_text = response.generations[0][0].text.strip()
 
@@ -295,8 +289,10 @@ class JapaneseLearningService:
             suggestions = [s.strip() for s in suggestions_text.split('\n') if s.strip()]
             return suggestions[:5]  # Limit to 5 suggestions
 
+        except AiPolicyError:
+            raise
         except Exception as e:
-            return [f"Error generating suggestions: {str(e)}"]
+            return []
 
 
 # Global instance

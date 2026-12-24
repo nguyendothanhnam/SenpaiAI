@@ -118,7 +118,7 @@ def test_new_conversation_is_created_in_owned_folder_and_stays_there_on_first_me
     conversation = chat_api._prepare_text_conversation(db, user, ChatMessage(
         message='First question', conversation_id=UUID(created['id']),
     ))
-    db.commit()
+    chat_api._save_chat_entry(db, conversation, _history(user_id, conversation.id, 'First question'))
     db.expire_all()
     assert conversation.folder_id == folder_id
     assert conversation.title == 'First question'

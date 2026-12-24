@@ -1,0 +1,11 @@
+{
+  "updated_on": "2026-12-23",
+  "currency": "USD",
+  "models": {
+    "openai:gpt-6.1-terra": {
+      "input_usd_per_million": 1,
+      "output_usd_per_million": 5,
+      "source": "https://developers.openai.com/api/docs/models/gpt-6.1-terra"
+    }
+  }
+}
