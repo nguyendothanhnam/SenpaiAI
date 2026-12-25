@@ -92,12 +92,35 @@ class NewPackage(Payload):
 
 
 class PackageChange(Confirmed):
+    reason: Reason | None = None
     name: Name | None = None
     description: Description | None = None
     enabled: StrictBool | None = None
 
 
+class Retirement(Confirmed):
+    reason: Reason | None = None
+
+
+class Offer(Confirmed):
+    reason: Reason
+    request_key: Annotated[str, StringConstraints(pattern=r"^[a-zA-Z0-9_-]{8,64}$")]
+    price_vnd: Annotated[int, Field(strict=True, ge=0, le=9_999_999_999)]
+    term_count: Annotated[int, Field(strict=True, ge=1, le=3650)]
+    term_unit: Literal["day", "month"]
+    display_name: Name
+    benefits: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=1000)]
+    tier: Annotated[int, Field(strict=True, ge=0, le=1000)]
+
+    @model_validator(mode="after")
+    def check_term(self):
+        if self.term_unit == "month" and self.term_count > 120:
+            raise ValueError("invalid_term")
+        return self
+
+
 class Draft(Payload):
+    offer: Offer | None = None
     configuration: Configuration | None = None
     notes: Description | None = None
     copy_from: PositiveLimit | None = None
@@ -110,6 +133,7 @@ class DraftChange(Payload):
 
 class Activation(Confirmed):
     effective_at: AwareDatetime | None = None
+    reason: Reason | None = None
 
 
 class Assignment(Confirmed):

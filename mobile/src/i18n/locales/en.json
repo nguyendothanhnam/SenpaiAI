@@ -1,4 +1,5 @@
 {
+  "checkoutBrowser": "Checkout opens in your browser. When finished, tap the app link or switch back here to check the order.",
   "avatarPhotoPermission": "Allow SenpaiAI to open your photo library so you can choose an avatar.",
   "placement": {
     "purpose": "Find a suitable starting point across vocabulary, kanji, grammar, reading and listening. Choose an adaptive or expected-level assessment.",

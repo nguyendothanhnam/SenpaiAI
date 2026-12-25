@@ -90,7 +90,7 @@ export function AiPolicyNotice({ userId }: { userId: number }) {
   const informed = useRef(false)
   const location = useRef(pathname)
   location.current = pathname
-  const active = pathname !== '/settings' && (isAiUsageSurface(pathname) || usagePath === pathname)
+  const active = pathname !== '/ai-plan' && (isAiUsageSurface(pathname) || usagePath === pathname)
   const plan = useAiPlan(userId, active || !!notice).data
   const latest = active ? firstQuotaAlert(plan) : undefined
   const warning = latest && !dismissed.includes(quotaAlertKey(latest)) ? latest : undefined
@@ -139,7 +139,7 @@ export function AiPolicyNotice({ userId }: { userId: number }) {
     })}</p>}
     {external && <p>{t('aiPlans.externalPrivacy')}</p>}
     <div className="flex flex-wrap items-center gap-x-4">
-      <Link to="/settings#ai-usage" onClick={dismiss} className="inline-flex min-h-11 items-center font-medium underline">
+      <Link to="/ai-plan#ai-usage" onClick={dismiss} className="inline-flex min-h-11 items-center font-medium underline">
         {t('aiPlans.viewUsage')}
       </Link>
       <button type="button" className="min-h-11" onClick={dismiss}>{t('aiPlans.dismiss')}</button>

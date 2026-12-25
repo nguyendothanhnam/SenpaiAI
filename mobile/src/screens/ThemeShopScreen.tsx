@@ -20,10 +20,11 @@ export function ThemeShopScreen() {
   const { t, i18n } = useTranslation('mobile'), { t: common } = useTranslation('common'), { user } = useAuth()
   const account = user?.id, { colors, resolvedMode, setAccountAppearance, activeBackground } = useTheme()
   // The legacy cache held themes[]; keep the complete catalog in a new key.
-  const shop = useQuery(['shop-catalog', account], shopAPI.catalog, { enabled: account !== undefined })
+  const shop = useQuery(['shop-catalog', account], shopAPI.catalog, { enabled: account !== undefined, staleTime: 0, refetchOnMount: 'always', refetchInterval: 30_000 })
   const rewards = useQuery(['rewards', account], shopAPI.profile, { enabled: account !== undefined })
   const [tab, setTab] = useState<ShopItemType>('theme'), [quote, setQuote] = useState<Quote | null>(null)
   const [busy, setBusy] = useState(false), [error, setError] = useState<unknown>(), [notice, setNotice] = useState('')
+  const [collection, setCollection] = useState(false)
   const lock = useRef(false), mounted = useRef(true), currentAccount = useRef(account)
   currentAccount.current = account
   useEffect(() => { mounted.current = true; return () => { mounted.current = false } }, [])
@@ -37,15 +38,15 @@ export function ThemeShopScreen() {
     setAccountAppearance(account, next.themeId, next.backgroundId)
   }), [account, setAccountAppearance])
   const all = mergeCatalog(shop.data || { themes: [], backgrounds: [] }, resolvedMode, imagePaths)
-  const entries = all.filter(entry => entry.item.item_type === tab)
+  const entries = all.filter(entry => entry.item.item_type === tab && (collection ? entry.item.owned : entry.item.for_sale !== false))
   const balance = rewards.data?.points_balance
   const mutationBlocked = busy || actions.hasUncertainPurchase || !shop.data || !rewards.data
   function itemName(item: ShopItem) {
-    const key = `${item.item_type === 'theme' ? 'themes' : 'backgrounds'}.${item.id}.name`
+    const key = item.name_key || `${item.item_type === 'theme' ? 'themes' : 'backgrounds'}.${item.id}.name`
     return i18n.exists(key, { ns: 'common' }) ? common(key) : t('shop.unknownName', { id: item.id })
   }
   function itemDescription(item: ShopItem) {
-    const key = `${item.item_type === 'theme' ? 'themes' : 'backgrounds'}.${item.id}.description`
+    const key = item.description_key || `${item.item_type === 'theme' ? 'themes' : 'backgrounds'}.${item.id}.description`
     return i18n.exists(key, { ns: 'common' }) ? common(key) : t('shop.unknownDescription')
   }
   async function run(work: () => Promise<void>) {
@@ -57,6 +58,12 @@ export function ThemeShopScreen() {
   }
   function message(error: unknown) {
     const code = error instanceof ShopError ? error.code : errorCode(error)
+    if (error instanceof ShopError && error.values.priceChanged) {
+      const changed = common('themeShop.priceChanged')
+      return error.values.missing ? changed + ' ' + common('themeShop.missingPoints', { count: Number(error.values.missing) }) : changed
+    }
+    if (code === 'price_changed') return common('themeShop.priceChanged')
+    if (code === 'not_for_sale' || code === 'item_not_found') return common('themeShop.noSale')
     if (code === 'insufficient_points') return common('themeShop.missingPoints', { count: error instanceof ShopError ? Number(error.values.missing || 0) : Math.max(0, (quote?.item.price || 0) - (balance || 0)) })
     return code && i18n.exists(`shop.${code}`, { ns: 'mobile' }) ? t(`shop.${code}`) : getErrorMessage(error, i18n)
   }
@@ -69,22 +76,26 @@ export function ThemeShopScreen() {
         {!!notice && <Card accessibilityLiveRegion="polite"><AppText>{t(notice)}</AppText></Card>}
         {actions.hasUncertainPurchase && <ErrorNotice message={t('shop.uncertain')} retry={refresh} />}
         {!!(error || shop.error || rewards.error) && <ErrorNotice message={message(error || shop.error || rewards.error)} retry={refresh} />}
+        <Button secondary selected={collection} title={common(collection ? 'themeShop.onSale' : 'themeShop.collection')} disabled={busy} onPress={() => setCollection(!collection)} />
         {tab === 'background' && <Button secondary title={t('shop.defaultBackground')} disabled={mutationBlocked || activeBackground === null} onPress={() => void run(async () => { await actions.equip('background', null); setNotice('shop.applied') })} />}
       </View>}
       ListEmptyComponent={shop.isLoading || rewards.isLoading ? <SkeletonList /> : <Card><Muted>{t('shop.empty')}</Muted></Card>}
       renderItem={({ item: entry }) => {
         const item = entry.item, missing = balance === undefined ? 0 : Math.max(0, item.price - balance)
         return <Card style={{ marginTop: 14 }}><Title>{itemName(item)}</Title><Muted>{itemDescription(item)}</Muted><ShopPreview key={`${item.item_type}:${item.id}`} entry={entry} />
-          <AppText>{item.price === 0 ? common('themeShop.free') : common('themeShop.points', { count: item.price })}</AppText><Badge>{common(item.equipped ? 'themeShop.equipped' : item.owned ? 'themeShop.owned' : 'themeShop.price', { count: item.price })}</Badge>
+          {item.for_sale === false && <AppText>{common('themeShop.archived')}</AppText>}
+          {item.base_price !== undefined && item.base_price > item.price &&
+            <AppText style={{ textDecorationLine: 'line-through' }}>{common('themeShop.originalPrice')} {common('themeShop.points', { count: item.base_price })}</AppText>}
+          <AppText>{item.price === 0 ? common('themeShop.free') : common('themeShop.points', { count: item.price })}</AppText><Badge>{common(item.equipped ? 'themeShop.equipped' : item.owned ? 'themeShop.owned' : item.price === 0 ? 'themeShop.free' : 'themeShop.price', { count: item.price })}</Badge>
           {!entry.supported && <Muted>{t('shop.unsupported')}</Muted>}{entry.mascotMissing && <Muted>{t('shop.mascotMissing')}</Muted>}
           {!item.owned && missing > 0 && <AppText>{common('themeShop.missingPoints', { count: missing })}</AppText>}
-          {item.owned ? <Button title={common(item.equipped ? 'themeShop.equipped' : 'themeShop.use')} disabled={mutationBlocked || item.equipped || !entry.supported} onPress={() => void run(async () => { await actions.equip(item.item_type, item.id); setNotice('shop.applied') })} /> : <Button title={common(busy ? 'themeShop.buying' : 'themeShop.price', { count: item.price })} disabled={mutationBlocked || !!quote || !entry.supported || missing > 0} onPress={() => void run(async () => { const next = await actions.quote(item.item_type, item.id); if (mounted.current && currentAccount.current === account) setQuote(next) })} />}
+          {item.owned ? <Button title={common(item.equipped ? 'themeShop.equipped' : 'themeShop.use')} disabled={mutationBlocked || item.equipped || !entry.supported} onPress={() => void run(async () => { await actions.equip(item.item_type, item.id); setNotice('shop.applied') })} /> : <Button title={common(busy ? 'themeShop.buying' : item.price === 0 ? 'themeShop.claim' : 'themeShop.price', { count: item.price })} disabled={mutationBlocked || !!quote || !entry.supported || missing > 0} onPress={() => void run(async () => { const next = await actions.quote(item.item_type, item.id, item.price); if (mounted.current && currentAccount.current === account) setQuote(next) })} />}
         </Card>
       }} />
     </KeyboardLayout>
     <Modal transparent visible={!!quote} animationType="fade" onRequestClose={() => { if (!busy) setQuote(null) }}><KeyboardLayout safeTop style={{ backgroundColor: colors.scrim }}><KeyboardScrollView contentContainerStyle={{ flexGrow: 1, justifyContent: 'center', padding: 24 }}><Card>
       <Title>{t('shop.confirmTitle')}</Title>{quote && <><AppText>{itemName(quote.item)}</AppText><AppText>{t('shop.confirmPrice', { price: quote.item.price })}</AppText><AppText>{t('shop.confirmBalance', { before: quote.before, after: quote.after })}</AppText><Muted>{t('shop.confirmApply')}</Muted></>}
-      <Button title={common(busy ? 'themeShop.buying' : 'themeShop.price', { count: quote?.item.price || 0 })} disabled={busy || !quote} onPress={() => { const accepted = quote!; void run(async () => { try { await actions.buy(accepted); setNotice('shop.purchased') } finally { if (mounted.current) setQuote(null) } }) }} /><Button secondary title={t('phase2.cancel')} disabled={busy} onPress={() => setQuote(null)} />
+      <Button title={common(busy ? 'themeShop.buying' : quote?.item.price === 0 ? 'themeShop.claim' : 'themeShop.price', { count: quote?.item.price || 0 })} disabled={busy || !quote} onPress={() => { const accepted = quote!; void run(async () => { try { await actions.buy(accepted); setNotice('shop.purchased') } finally { if (mounted.current) setQuote(null) } }) }} /><Button secondary title={t('phase2.cancel')} disabled={busy} onPress={() => setQuote(null)} />
     </Card></KeyboardScrollView></KeyboardLayout></Modal>
   </>
 }

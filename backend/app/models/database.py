@@ -19,7 +19,7 @@ from sqlalchemy import (
 )
 from sqlalchemy.orm import relationship
 from sqlalchemy import event, text as sa_text
-from sqlalchemy.sql import false, func
+from sqlalchemy.sql import false, func, true
 import uuid
 from ..core.database import Base
 
@@ -93,6 +93,14 @@ class AiPackageVersion(Base):
     effective_at = Column(DateTime(timezone=True))
     activated_at = Column(DateTime(timezone=True))
     withdrawn_at = Column(DateTime(timezone=True))
+    price_vnd = Column(BigInteger, nullable=False, server_default="0")
+    term_count = Column(Integer, nullable=False, server_default="1")
+    term_unit = Column(String(8), nullable=False, server_default="month")
+    display_name = Column(String(100), nullable=False, server_default="")
+    benefits = Column(String(1000), nullable=False, server_default="")
+    tier = Column(Integer, nullable=False, server_default="0")
+    for_sale = Column(Boolean, nullable=False, server_default=false())
+    offer_key = Column(String(64), unique=True)
 
 
 class AiPackageDefault(Base):
@@ -119,8 +127,111 @@ class AiPackageAssignment(Base):
     starts_at = Column(DateTime(timezone=True), nullable=False)
     ends_at = Column(DateTime(timezone=True))
     assigned_by = Column(Integer, ForeignKey("users.id", ondelete="SET NULL"))
+    source = Column(String(12), nullable=False, server_default="admin")
+
     reason = Column(String(500), nullable=False)
 
+
+class AiOrder(Base):
+    __tablename__ = "ai_orders"
+    __table_args__ = (
+        ForeignKeyConstraint(["package_code", "version"], ["ai_package_versions.package_code", "ai_package_versions.number"]),
+        UniqueConstraint("user_id", "request_key"),
+        CheckConstraint("amount >= 0 AND currency = 'VND'"),
+        CheckConstraint("state IN ('created','pending','paid','failed','cancelled','expired','partially_refunded','refunded')"),
+        Index("ix_ai_order_due", "state", "expires_at"),
+        Index("ix_ai_order_owner", "user_id", "created_at"),
+        Index("uq_ai_pending_plan", "user_id", "package_code", unique=True,
+              postgresql_where=sa_text("state IN ('created','pending')"), sqlite_where=sa_text("state IN ('created','pending')")),
+    )
+
+    code = Column(String(32), primary_key=True)
+    user_id = Column(Integer, ForeignKey("users.id", ondelete="SET NULL"))
+    request_key = Column(String(64))
+    package_code = Column(String(32), nullable=False)
+    version = Column(Integer, nullable=False)
+    amount = Column(BigInteger, nullable=False)
+    currency = Column(String(3), nullable=False, server_default="VND")
+    provider = Column(String(12), nullable=False)
+    sandbox = Column(Boolean, nullable=False, server_default=true())
+    state = Column(String(24), nullable=False)
+    created_at = Column(DateTime(timezone=True), nullable=False)
+    expires_at = Column(DateTime(timezone=True), nullable=False)
+    paid_at = Column(DateTime(timezone=True))
+    review = Column(String(40), index=True)
+
+
+class AiPayment(Base):
+    __tablename__ = "ai_payments"
+    __table_args__ = (UniqueConstraint("provider", "transaction_id"),)
+
+    id = Column(Integer, primary_key=True)
+    order_code = Column(String(32), ForeignKey("ai_orders.code"), nullable=False, index=True)
+    provider = Column(String(12), nullable=False)
+    transaction_id = Column(String(64), nullable=False)
+    amount = Column(BigInteger, nullable=False)
+    currency = Column(String(3), nullable=False)
+    state = Column(String(24), nullable=False)
+    signature_valid = Column(Boolean, nullable=False)
+    summary = Column(JSON, nullable=False)
+    created_at = Column(DateTime(timezone=True), nullable=False)
+
+
+class AiOrderEvent(Base):
+    __tablename__ = "ai_order_events"
+
+    id = Column(Integer, primary_key=True)
+    order_code = Column(String(32), ForeignKey("ai_orders.code"), nullable=False, index=True)
+    kind = Column(String(40), nullable=False)
+    before = Column(String(24))
+    after = Column(String(24), nullable=False)
+    created_at = Column(DateTime(timezone=True), nullable=False)
+
+
+class AiSubscription(Base):
+    __tablename__ = "ai_subscriptions"
+    __table_args__ = (
+        ForeignKeyConstraint(["package_code", "version"], ["ai_package_versions.package_code", "ai_package_versions.number"]),
+        Index("ix_ai_subscription_owner", "user_id", "starts_at"),
+        Index("ix_ai_subscription_due", "state", "ends_at"),
+    )
+
+    id = Column(Integer, primary_key=True)
+    user_id = Column(Integer, ForeignKey("users.id", ondelete="SET NULL"))
+    package_code = Column(String(32), nullable=False)
+    version = Column(Integer)
+    starts_at = Column(DateTime(timezone=True), nullable=False)
+    ends_at = Column(DateTime(timezone=True))
+    grace_until = Column(DateTime(timezone=True))
+    state = Column(String(16), nullable=False)
+    source = Column(String(12), nullable=False)
+    order_code = Column(String(32), ForeignKey("ai_orders.code"), unique=True)
+    renewed_from = Column(Integer, ForeignKey("ai_subscriptions.id"))
+    assignment_id = Column(Integer, ForeignKey("ai_package_assignments.id", ondelete="SET NULL"), unique=True)
+
+
+class AiRefund(Base):
+    __tablename__ = "ai_refunds"
+    __table_args__ = (CheckConstraint("amount > 0"),)
+
+    id = Column(String(32), primary_key=True)
+    order_code = Column(String(32), ForeignKey("ai_orders.code"), nullable=False, index=True)
+    request_key = Column(String(64), nullable=False, unique=True)
+    amount = Column(BigInteger, nullable=False)
+    reason = Column(String(500), nullable=False)
+    actor_id = Column(Integer, ForeignKey("users.id", ondelete="SET NULL"))
+    state = Column(String(16), nullable=False)
+    created_at = Column(DateTime(timezone=True), nullable=False)
+    settled_at = Column(DateTime(timezone=True), index=True)
+
+
+class AiOrderRequest(Base):
+    __tablename__ = "ai_order_requests"
+
+    user_id = Column(Integer, ForeignKey("users.id", ondelete="CASCADE"), primary_key=True)
+    request_key = Column(String(64), primary_key=True)
+    order_code = Column(String(32), ForeignKey("ai_orders.code"), nullable=False)
+    created_at = Column(DateTime(timezone=True), nullable=False, index=True)
 
 class AiPackageLimitOverride(Base):
     __tablename__ = "ai_package_limit_overrides"
@@ -446,6 +557,16 @@ class User(Base):
     is_active = Column(Boolean, default=True)
     role = Column(String(12), nullable=False, server_default="user")
     ai_locked = Column(Boolean, nullable=False, server_default=false())
+    locked_at = Column(DateTime(timezone=True), nullable=True)
+    locked_by = Column(Integer, nullable=True)
+    lock_reason = Column(String(500), nullable=True)
+    lock_public = Column(Boolean, nullable=True)
+    locked_until = Column(DateTime(timezone=True), nullable=True)
+    last_login_at = Column(DateTime(timezone=True), nullable=True)
+    temporary_until = Column(DateTime(timezone=True), nullable=True)
+    sessions_revoked_at = Column(DateTime(timezone=True), nullable=True)
+    deleted_at = Column(DateTime(timezone=True), nullable=True)
+    deleted_email_digest = Column(String(64), nullable=True)
     created_at = Column(DateTime(timezone=True), server_default=func.now())
     updated_at = Column(DateTime(timezone=True), onupdate=func.now())
 
@@ -674,6 +795,56 @@ class PointTransaction(Base):
     idempotency_key = Column(String, nullable=False)
     balance_after = Column(Integer, nullable=False)
     created_at = Column(DateTime(timezone=True), nullable=False, server_default=func.now())
+
+
+class GoldShopItem(Base):
+    __tablename__ = "gold_shop_items"
+    __table_args__ = (
+        CheckConstraint("price >= 0 AND display_order >= 0 AND revenue >= 0", name="ck_gold_shop_nonnegative"),
+        CheckConstraint("item_type <> 'theme' OR item_id <> 'classic' OR "
+                        "(price = 0 AND for_sale AND sale_price IS NULL)", name="ck_gold_shop_classic"),
+        CheckConstraint("(sale_price IS NULL AND sale_start IS NULL AND sale_end IS NULL) OR "
+                        "(sale_price IS NOT NULL AND sale_price >= 0 AND sale_price < price AND "
+                        "sale_start IS NOT NULL AND sale_end IS NOT NULL AND sale_start < sale_end)",
+                        name="ck_gold_shop_sale"),
+    )
+
+    item_type = Column(String(32), primary_key=True)
+    item_id = Column(String(64), primary_key=True)
+    price = Column(Integer, nullable=False)
+    for_sale = Column(Boolean, nullable=False, default=True, server_default=sa_text("true"))
+    display_order = Column(Integer, nullable=False)
+    name_key = Column(String(160), nullable=False)
+    description_key = Column(String(160), nullable=False)
+    unlock_condition = Column(JSON)
+    sale_price = Column(Integer)
+    sale_start = Column(DateTime(timezone=True))
+    sale_end = Column(DateTime(timezone=True))
+    revenue = Column(BigInteger, nullable=False, default=0, server_default="0")
+    version = Column(Integer, nullable=False, default=1, server_default="1")
+    updated_at = Column(DateTime(timezone=True), nullable=False, server_default=func.now())
+    updated_by = Column(Integer, ForeignKey("users.id", ondelete="SET NULL"))
+
+
+class GoldShopChange(Base):
+    __tablename__ = "gold_shop_changes"
+    __table_args__ = (
+        ForeignKeyConstraint(["item_type", "item_id"], ["gold_shop_items.item_type", "gold_shop_items.item_id"]),
+        UniqueConstraint("item_type", "item_id", "version", name="uq_gold_shop_change"),
+        UniqueConstraint("actor_id", "request_key", name="uq_gold_shop_request"),
+    )
+    id = Column(Integer, primary_key=True)
+    item_type = Column(String(32), nullable=False)
+    item_id = Column(String(64), nullable=False)
+    version = Column(Integer, nullable=False)
+    actor_id = Column(Integer, ForeignKey("users.id", ondelete="SET NULL"))
+    request_key = Column(String(64), nullable=False)
+    old_price = Column(Integer, nullable=False)
+    new_price = Column(Integer, nullable=False)
+    before = Column(JSON, nullable=False)
+    after = Column(JSON, nullable=False)
+    reason = Column(String(500), nullable=False)
+    created_at = Column(DateTime(timezone=True), nullable=False)
 
 
 class UserUnlockedItem(Base):

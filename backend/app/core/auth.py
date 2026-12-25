@@ -79,6 +79,8 @@ def authenticated_session(credentials, db):
     if user is None:
         raise credentials_exception
     sid = payload.get("sid")
+    if not user.is_active or user.deleted_at or user.temporary_until or (not sid and user.sessions_revoked_at):
+        raise credentials_exception
     if sid:
         from ..models.database import AuthSession
         session = db.query(AuthSession).filter_by(id=sid, user_id=user.id, revoked=False).first()

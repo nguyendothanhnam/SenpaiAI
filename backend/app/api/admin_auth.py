@@ -5,11 +5,12 @@ from sqlalchemy import func, select, update
 from sqlalchemy.orm import Session
 from starlette.concurrency import run_in_threadpool
 
-from ..core.auth import is_ai_admin, is_ai_admin_email, require_admin_session, verify_password
+from ..core.auth import is_ai_admin_email, require_admin_session, verify_password
 from ..core.database import get_db
 from ..models.database import AuthSession, User
 from ..models.schemas import UserLogin
 from ..services.auth_sessions import start_admin_session
+from ..services.accounts import verified
 from ..services.auth_throttle import apply as throttle_auth
 from .admin_ai import prevent_cache
 
@@ -22,10 +23,10 @@ async def login(body: UserLogin, request: Request, db: Session = Depends(get_db)
     await run_in_threadpool(throttle_auth, db, request, "admin_login", body.email)
     if is_ai_admin_email(body.email):
         users = db.scalars(select(User).where(func.lower(User.email) == body.email.casefold()).limit(2)).all()
-        if len(users) == 1 and is_ai_admin(users[0]):
+        if len(users) == 1 and users[0].role == "admin":
             user = users[0]
             if await run_in_threadpool(verify_password, body.password, user.hashed_password):
-                return start_admin_session(db, user)
+                return start_admin_session(db, verified(db, user, admin=True))
     raise HTTPException(401, "admin_login_invalid")
 
 

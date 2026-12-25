@@ -1,6 +1,7 @@
 import type { Rewards } from '../../api/types'
 export type ShopItemType = 'theme' | 'background'
 export interface ShopItem {
+  base_price?: number; for_sale?: boolean; name_key?: string; description_key?: string
   id: string; name: string; price: number; item_type: ShopItemType
   image?: string; owned: boolean; equipped: boolean
 }

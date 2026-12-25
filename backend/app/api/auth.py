@@ -39,6 +39,7 @@ from ..models.schemas import (
 router = APIRouter(prefix="/auth", tags=["authentication"])
 
 from pydantic import BaseModel, Field
+from ..services import accounts
 from ..services.auth_sessions import start_session, rotate_session, revoke_session
 from ..services.auth_throttle import account_windows, apply as throttle_auth
 
@@ -63,9 +64,12 @@ async def register(user: UserCreate, request: Request, db: Session = Depends(get
     """Register a new user."""
     await run_in_threadpool(throttle_auth, db, request, "register", user.email)
     try:
-        # Check if user already exists
+        from ..services.admin_access import lock_access_changes
+        hashed_password = await run_in_threadpool(get_password_hash, user.password)
+        lock_access_changes(db)
+        # Use the same write guard as the admin create endpoint.
         email = AI_ADMIN_EMAIL if is_ai_admin_email(user.email) else user.email
-        condition = func.lower(UserDB.email) == email if email == AI_ADMIN_EMAIL else UserDB.email == email
+        condition = func.lower(UserDB.email) == email.lower()
         db_user = db.query(UserDB).filter(condition).first()
         if db_user:
             raise HTTPException(
@@ -74,7 +78,7 @@ async def register(user: UserCreate, request: Request, db: Session = Depends(get
             )
 
         # Check if username already exists
-        db_user = db.query(UserDB).filter(UserDB.username == user.username).first()
+        db_user = db.query(UserDB).filter(func.lower(UserDB.username) == user.username.lower()).first()
         if db_user:
             raise HTTPException(
                 status_code=status.HTTP_400_BAD_REQUEST,
@@ -82,9 +86,10 @@ async def register(user: UserCreate, request: Request, db: Session = Depends(get
             )
 
         # Create new user
-        hashed_password = await run_in_threadpool(get_password_hash, user.password)
         db_user = UserDB(
             email=email,
+            # New accounts only accept session-backed tokens, even if an erased email is registered again.
+            sessions_revoked_at=accounts.now(),
             username=user.username,
             hashed_password=hashed_password,
             current_jlpt_level="N5",
@@ -98,11 +103,11 @@ async def register(user: UserCreate, request: Request, db: Session = Depends(get
         return db_user
     except HTTPException:
         raise
-    except Exception as e:
+    except Exception:
         db.rollback()
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail=f"Error creating user: {str(e)}"
+            detail="registration_failed"
         )
 
 
@@ -116,20 +121,41 @@ async def login(user_credentials: UserLogin, request: Request, db: Session = Dep
         (UserDB.email == user_credentials.email) | (UserDB.username == user_credentials.email)
     ).first()
 
-    if not user or not await run_in_threadpool(verify_password, user_credentials.password, user.hashed_password):
+    if not user or user.deleted_at or not await run_in_threadpool(verify_password, user_credentials.password, user.hashed_password):
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="Incorrect email or password",
             headers={"WWW-Authenticate": "Bearer"},
         )
 
-    if not user.is_active:
-        raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST,
-            detail="Inactive user"
-        )
-
+    user = accounts.verified(db, user)
     return start_session(db, user)
+
+
+@router.post("/initial-password")
+def initial_password(request: Request, db: Session = Depends(get_db), body: dict = None):
+    # Never echo invalid credential values in validation errors.
+    try:
+        login_data = UserLogin.model_validate(body)
+        password = body["new_password"]
+        if not isinstance(password, str) or len(password.encode("utf-8")) > 72:
+            raise ValueError()
+        UserCreate(email=login_data.email, username="setup", password=password)
+    except (TypeError, KeyError, ValueError):
+        raise HTTPException(422, "invalid_password") from None
+    throttle_auth(db, request, "login", login_data.email)
+    user = db.query(UserDB).filter(UserDB.email == login_data.email).first()
+    if not user or user.deleted_at or not verify_password(login_data.password, user.hashed_password):
+        raise HTTPException(401, "Incorrect email or password")
+    if password == login_data.password:
+        raise HTTPException(422, "password_reused")
+    user = accounts.verified(db, user, changing=True)
+    user.hashed_password = get_password_hash(password)
+    user.temporary_until = None
+    accounts.revoke(db, user)
+    accounts.record(db, None, user.id, "password_changed", "first_login")
+    db.commit()
+    return {"changed": True}
 
 
 @router.get("/me", response_model=User)
@@ -579,7 +605,11 @@ async def delete_current_user(
         current_user: User = Depends(get_current_active_user),
         db: Session = Depends(get_db)
 ):
-    """Delete current user account."""
+    return erase_account(db, current_user)
+
+
+def erase_account(db, current_user, *, soft=False, actor=None, reason=None, operation_id=None):
+    """One data purge path for self-service and administrator deletion."""
     from ..services.exercise_selection import clear_history
     from ..services.room_matches import delete_user_data as delete_room_data
     from ..services.admin_access import access_state, audit, guard_last_admin, lock_access_changes
@@ -588,6 +618,8 @@ async def delete_current_user(
         lock_access_changes(db)
         current_user = avatar_media.lock_owner(db, current_user.id)
         guard_last_admin(db, current_user, remains_available=False)
+        from ..services.ai_billing import anonymize
+        anonymize(db, current_user.id)
         if current_user.role == "admin":
             audit(db, target_id=None, source="account_delete", action="admin_account_deleted",
                   before=access_state(current_user), after=None)
@@ -611,7 +643,7 @@ async def delete_current_user(
             db.query(model).filter(column == current_user.id).update({column: None}, synchronize_session=False)
         db.query(AdminReadWindow).filter_by(admin_id=current_user.id).delete(synchronize_session=False)
         account_windows(db, current_user.email, remove=True)
-        for column in (AdminAction.actor_id, AdminAction.target_id):
+        for column in ((AdminAction.actor_id,) if soft else (AdminAction.actor_id, AdminAction.target_id)):
             db.query(AdminAction).filter(column == current_user.id).update({column: None}, synchronize_session=False)
         db.query(GrammarTranslationReport).filter_by(user_id=current_user.id).delete(synchronize_session=False)
         db.query(MinigameRewardRound).filter_by(user_id=current_user.id).delete(synchronize_session=False)
@@ -654,6 +686,13 @@ async def delete_current_user(
         db.query(PlacementAttemptItem).filter(PlacementAttemptItem.attempt_id.in_(placement_ids)).delete(synchronize_session=False)
         db.query(PlacementAttempt).filter(PlacementAttempt.user_id == current_user.id).delete(synchronize_session=False)
 
+        # A soft deletion retains the account row, so ON DELETE CASCADE cannot clean these records.
+        from ..models import database as data
+        for owned in (data.GrammarLessonProgress, data.UserKanjiStudyProgress, data.InternshipSession, data.InternshipProfile):
+            db.query(owned).filter_by(user_id=current_user.id).delete(synchronize_session=False)
+        for shared, creator in ((data.ListeningLesson, data.ListeningLesson.created_by),
+                                (data.GrammarQuestion, data.GrammarQuestion.created_by_user_id)):
+            db.query(shared).filter(creator == current_user.id).update({creator: None}, synchronize_session=False)
         from ..models.database import Document, AuthSession
         from ..services.vector_db import chroma_service
         for document in db.query(Document).filter_by(user_id=current_user.id, scope='personal').all():
@@ -666,7 +705,14 @@ async def delete_current_user(
         # Delete user
         db.query(WeeklyLearningGoal).filter_by(user_id=current_user.id).delete(synchronize_session=False)
         avatar_media.retire_avatar(db, avatar_key)
-        db.delete(current_user)
+        if actor is not None:
+            accounts.record(db, actor, current_user.id if soft else None,
+                            "soft_delete" if soft else "purge", reason, account_id=current_user.id,
+                            previous=accounts.snapshot(current_user), state="deleted" if soft else "purged", operation_id=operation_id)
+        if soft:
+            accounts.erase_identity(current_user)
+        else:
+            db.delete(current_user)
         db.commit()
         for code in changed_rooms:
             publish_room(code)
@@ -682,6 +728,6 @@ async def delete_current_user(
         db.rollback()
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail=f"Error deleting user: {str(e)}"
+            detail="account_cleanup_failed"
         )
 

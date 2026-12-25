@@ -59,6 +59,7 @@ export function ProfileScreen() {
       <ListRow icon="ribbon-outline" title={t('badges.title')} onPress={() => router.push('/badges')} />
       <ListRow icon="school-outline" title={mobile('parity.learning')} onPress={() => router.push('/learning')} />
       <ListRow icon="color-palette-outline" title={i18n.t('themeShop', { ns: 'settings' })} onPress={() => router.push('/theme-shop')} />
+      <ListRow icon="sparkles-outline" title={i18n.t('aiPlan', { ns: 'nav' })} onPress={() => router.push('/ai-plan')} />
       <ListRow icon="settings-outline" title={i18n.t('settings', { ns: 'nav' })} onPress={() => router.push('/(tabs)/personal/settings')} />
       <ListRow icon="log-out-outline" tone="danger" title={i18n.t('signOut', { ns: 'nav' })} onPress={() => void logout()} />
     </GroupedListCard>

@@ -7,6 +7,7 @@ import Ionicons from '@expo/vector-icons/Ionicons'
 import { LinearGradient } from 'expo-linear-gradient'
 import { SafeAreaView } from 'react-native-safe-area-context'
 import { useTranslation } from 'react-i18next'
+import { api } from '../api/services'
 import { useAuth } from '../auth/AuthProvider'
 import { useTheme } from '../theme/ThemeProvider'
 import { getErrorMessage } from '../utils/getErrorMessage'
@@ -17,7 +18,7 @@ import { AppText, ErrorNotice, styles } from '../components/ui'
 import { apiConfiguration } from '../config/env'
 import { gradientColors, nativeColor } from '../theme/nativeStyle'
 
-interface Values { email: string; username: string; password: string; confirmPassword: string }
+interface Values { email: string; username: string; password: string; newPassword: string; confirmPassword: string }
 export function AuthScreen({ registering = false, reauth = false }: { registering?: boolean; reauth?: boolean }) {
   const { t, i18n } = useTranslation('auth')
   const { t: mobile } = useTranslation('mobile')
@@ -28,26 +29,51 @@ export function AuthScreen({ registering = false, reauth = false }: { registerin
   const [showConfirmPassword, setShowConfirmPassword] = useState(false)
   const [focused, setFocused] = useState<keyof Values | null>(null)
   const inputs = useRef<Partial<Record<keyof Values, ComponentRef<typeof TextInput> | null>>>({})
+  const [changing, setChanging] = useState(false)
   const [created, setCreated] = useState(false)
-  const { control, handleSubmit, getValues, reset, formState: { isSubmitting } } = useForm<Values>({ defaultValues: { email: '', username: '', password: '', confirmPassword: '' } })
+  const { control, handleSubmit, getValues, reset, formState: { isSubmitting } } = useForm<Values>({ defaultValues: { email: '', username: '', password: '', newPassword: '', confirmPassword: '' } })
 
-  useEffect(() => { reset(); setError(null); setCreated(false); setShowPassword(false); setShowConfirmPassword(false) }, [registering, reset])
+  useEffect(() => { reset(); setChanging(false); setError(null); setCreated(false); setShowPassword(false); setShowConfirmPassword(false) }, [registering, reset])
 
   const fields: { name: keyof Values; label: string; rules: RegisterOptions<Values, keyof Values> }[] = [
     { name: 'email', label: 'email', rules: { required: 'validation.emailRequired', validate: (value) => isValidEmail(value) || 'validation.emailInvalid' } },
     ...(registering ? [{ name: 'username' as const, label: 'username', rules: { required: 'validation.usernameRequired', validate: (value: string) => isValidUsername(value) || 'validation.usernameInvalid' } }] : []),
     { name: 'password', label: 'password', rules: { required: 'validation.passwordRequired', validate: (value) => !registering || isValidPassword(value) || 'validation.passwordMin' } },
-    ...(registering ? [{ name: 'confirmPassword' as const, label: 'confirmPassword', rules: { required: 'validation.confirmRequired', validate: (value: string) => value === getValues('password') || 'passwordMismatch' } }] : []),
+    ...(changing ? [{ name: 'newPassword' as const, label: 'newPasswordLabel', rules: {
+      required: 'validation.passwordRequired', validate: (value: string) =>
+        value === getValues('password') ? 'chooseDifferent' : isValidPassword(value) || 'validation.passwordMin',
+    } }] : []),
+    ...(registering || changing ? [{ name: 'confirmPassword' as const, label: 'confirmPassword', rules: { required: 'validation.confirmRequired', validate: (value: string) => value === getValues(changing ? 'newPassword' : 'password') || 'passwordMismatch' } }] : []),
   ]
   const submit = handleSubmit(async (values) => {
     setError(null)
     try {
-      if (registering) {
+      if (changing) {
+        await api.post('/auth/initial-password', {
+          email: values.email, password: values.password, new_password: values.newPassword,
+        })
+        const { email, newPassword } = values
+        setChanging(false)
+        reset({ email, password: '', newPassword: '', confirmPassword: '' })
+        await login(email, newPassword)
+      } else if (registering) {
         // Separate the two requests so a failed automatic login never repeats registration.
         if (!created) await register(values.email, values.username, values.password, () => setCreated(true))
         else await login(values.email, values.password)
       } else await login(values.email, values.password)
-    } catch (failure) { setError(getErrorMessage(failure, i18n)) }
+    } catch (failure) {
+      const detail = (failure as { response?: {data?: {detail?: unknown}} })?.response?.data?.detail
+      const lock = detail as {code?: string; reason?: string; until?: string}
+      if (detail === 'password_change_required') {
+        setChanging(true)
+        setShowPassword(false)
+        setError(t('firstPassword'))
+      } else if (lock?.code === 'account_locked') {
+        setError([t('lockedAccount'), lock.until && t('lockedTo', { date: new Date(lock.until).toLocaleString(i18n.language) }),
+          lock.reason].filter(Boolean).join(' '))
+      } else if (detail === 'temporary_expired') setError(t('firstExpired'))
+      else setError(changing ? t('initialFailed') : getErrorMessage(failure, i18n))
+    }
   })
 
   return <LinearGradient colors={gradientColors(colors.bgImage, colors.bg)} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={{ flex: 1 }}>
@@ -74,13 +100,13 @@ export function AuthScreen({ registering = false, reauth = false }: { registerin
           accessibilityLabel={t(label)}
           accessibilityLabelledBy={`${name}-label`}
           value={value} onChangeText={onChange} onBlur={() => { onBlur(); setFocused(null) }} onFocus={() => setFocused(name)}
-          placeholder={t(name === 'confirmPassword' ? 'confirmPlaceholder' : name === 'password' && registering ? 'newPasswordPlaceholder' : `${name}Placeholder`)}
+          placeholder={t(name === 'confirmPassword' ? 'confirmPlaceholder' : (name === 'newPassword' || name === 'password' && registering) ? 'newPasswordPlaceholder' : `${name}Placeholder`)}
           placeholderTextColor={colors.textMuted}
           autoCapitalize="none" autoCorrect={false}
           keyboardType={name === 'email' ? 'email-address' : 'default'}
-          textContentType={name === 'email' ? (registering ? 'emailAddress' : 'username') : name === 'username' ? 'username' : registering ? 'newPassword' : 'password'}
-          autoComplete={name === 'email' ? (registering ? 'email' : 'username') : name === 'username' ? 'username' : registering ? 'new-password' : 'current-password'}
-          secureTextEntry={name === 'password' ? !showPassword : name === 'confirmPassword' ? !showConfirmPassword : false}
+          textContentType={name === 'email' ? (registering ? 'emailAddress' : 'username') : name === 'username' ? 'username' : (registering || name === 'newPassword' || changing && name === 'confirmPassword') ? 'newPassword' : 'password'}
+          autoComplete={name === 'email' ? (registering ? 'email' : 'username') : name === 'username' ? 'username' : (registering || name === 'newPassword' || changing && name === 'confirmPassword') ? 'new-password' : 'current-password'}
+          secureTextEntry={name === 'password' ? !showPassword : name === 'newPassword' || name === 'confirmPassword' ? !showConfirmPassword : false}
           returnKeyType={index === fields.length - 1 ? 'done' : 'next'}
           submitBehavior="submit"
           onSubmitEditing={() => { if (index < fields.length - 1) inputs.current[fields[index + 1].name]?.focus(); else if (!isSubmitting) void submit() }}
@@ -96,7 +122,7 @@ export function AuthScreen({ registering = false, reauth = false }: { registerin
       <Pressable accessibilityRole="button" accessibilityState={{ disabled: isSubmitting || !apiConfiguration.valid, busy: isSubmitting }} disabled={isSubmitting || !apiConfiguration.valid} onPress={() => void submit()} style={({ pressed }) => ({ borderRadius: 12, overflow: 'hidden', opacity: isSubmitting || !apiConfiguration.valid ? 0.6 : pressed ? 0.85 : 1 })}>
         <LinearGradient colors={gradientColors(colors.primaryGradient, colors.primary)} start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }} style={{ flexDirection: 'row', minHeight: 48, justifyContent: 'center', alignItems: 'center', gap: 8, padding: 12 }}>
           {isSubmitting && <ActivityIndicator color={colors.primaryContrast} />}
-          <AppText style={{ fontSize: 14, lineHeight: 20, fontWeight: '700', color: colors.primaryContrast }}>{t(isSubmitting ? registering ? 'creatingAccount' : 'signingIn' : registering && !created ? 'signUp' : 'signIn')}</AppText>
+          <AppText style={{ fontSize: 14, lineHeight: 20, fontWeight: '700', color: colors.primaryContrast }}>{t(isSubmitting ? registering ? 'creatingAccount' : 'signingIn' : changing ? 'replacePassword' : registering && !created ? 'signUp' : 'signIn')}</AppText>
         </LinearGradient>
       </Pressable>
     <ConnectivityPanel />

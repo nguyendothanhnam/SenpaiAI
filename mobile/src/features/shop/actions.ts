@@ -6,7 +6,7 @@ export class ShopError extends Error {
 export interface Quote { id: number; item: ShopItem; before: number; after: number }
 export interface ShopTransport {
   snapshot(): Promise<ShopSnapshot>
-  purchase(type: ShopItemType, id: string): Promise<PurchaseResult>
+  purchase(type: ShopItemType, id: string, expectedPrice: number): Promise<PurchaseResult>
   equip(payload: EquipPayload): Promise<Equipped>
 }
 export function errorCode(error: unknown): string | undefined {
@@ -19,6 +19,12 @@ function itemFrom(snapshot: ShopSnapshot, type: ShopItemType, id: string) {
 }
 function owned(snapshot: ShopSnapshot, item: ShopItem) {
   return item.owned || (item.item_type === 'theme' ? snapshot.profile.unlocked.themes : snapshot.profile.unlocked.backgrounds).includes(item.id)
+}
+function checkPrice(item: ShopItem, balance: number, displayedPrice?: number) {
+  const changed = displayedPrice !== undefined && displayedPrice !== item.price
+  const missing = item.price - balance
+  if (missing > 0) throw new ShopError('insufficient_points', { missing, priceChanged: Number(changed) })
+  if (changed) throw new ShopError('quote_changed', { priceChanged: 1 })
 }
 function apply(snapshot: ShopSnapshot, equipped: Equipped): ShopSnapshot {
   return { profile: { ...snapshot.profile, ...equipped }, catalog: {
@@ -37,16 +43,22 @@ export class ShopActions {
   get hasUncertainPurchase() { return !!this.uncertain }
   async refresh() {
     const snapshot = await this.transport.snapshot()
-    if (this.uncertain && owned(snapshot, itemFrom(snapshot, this.uncertain.item_type, this.uncertain.id))) this.uncertain = undefined
+    if (this.uncertain) {
+      const item = this.uncertain
+      const group = item.item_type === 'theme' ? 'themes' : 'backgrounds'
+      if (snapshot.profile.unlocked[group].includes(item.id) || snapshot.catalog[group].some(row => row.id === item.id && row.owned)) {
+        this.uncertain = undefined
+      }
+    }
     this.publish(snapshot)
     return snapshot
   }
-  async quote(type: ShopItemType, id: string): Promise<Quote> {
+  async quote(type: ShopItemType, id: string, displayedPrice?: number): Promise<Quote> {
     if (this.uncertain) throw new ShopError('uncertain')
     const snapshot = await this.refresh(), item = itemFrom(snapshot, type, id)
     if (owned(snapshot, item)) throw new ShopError('already_owned')
-    const missing = Math.max(0, item.price - snapshot.profile.points_balance)
-    if (missing) throw new ShopError('insufficient_points', { missing })
+    if (item.for_sale === false) throw new ShopError('not_for_sale')
+    checkPrice(item, snapshot.profile.points_balance, displayedPrice)
     return { id: ++this.serial, item, before: snapshot.profile.points_balance, after: snapshot.profile.points_balance - item.price }
   }
   private exclusive(key: string, action: () => Promise<ShopSnapshot>) {
@@ -63,12 +75,12 @@ export class ShopActions {
       let snapshot = await this.refresh()
       const item = itemFrom(snapshot, quote.item.item_type, quote.item.id)
       if (owned(snapshot, item)) throw new ShopError('already_owned')
-      const missing = Math.max(0, item.price - snapshot.profile.points_balance)
-      if (missing) throw new ShopError('insufficient_points', { missing })
-      if (item.price !== quote.item.price || snapshot.profile.points_balance !== quote.before) throw new ShopError('quote_changed')
+      if (item.for_sale === false) throw new ShopError('not_for_sale')
+      checkPrice(item, snapshot.profile.points_balance, quote.item.price)
+      if (snapshot.profile.points_balance !== quote.before) throw new ShopError('quote_changed')
       this.used.add(quote.id)
       let result: PurchaseResult
-      try { result = await this.transport.purchase(item.item_type, item.id) }
+      try { result = await this.transport.purchase(item.item_type, item.id, quote.item.price) }
       catch (error) {
         const status = (error as { response?: { status?: number } })?.response?.status
         if (!status || status >= 500 || status === 408) this.uncertain = item
@@ -76,6 +88,10 @@ export class ShopActions {
         try { snapshot = await this.refresh(); refreshed = true } catch { /* Keep the unknown delivery locked. */ }
         if (this.uncertain) throw new ShopError('uncertain')
         if ((!status || status >= 500 || status === 408) && owned(snapshot, item)) return snapshot
+        if (errorCode(error) === 'price_changed') {
+          if (refreshed) checkPrice(itemFrom(snapshot, item.item_type, item.id), snapshot.profile.points_balance, quote.item.price)
+          throw new ShopError('quote_changed', { priceChanged: 1 })
+        }
         if (errorCode(error) === 'insufficient_points') {
           const missing = refreshed ? Math.max(0, itemFrom(snapshot, item.item_type, item.id).price - snapshot.profile.points_balance) : 0
           if (!missing) throw new ShopError('balance_unknown')

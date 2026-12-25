@@ -24,6 +24,9 @@ def token_response(user, row, secret):
 
 
 def start_session(db, user):
+    if not user.is_active or user.deleted_at or user.temporary_until:
+        raise HTTPException(401, "session_expired")
+    user.last_login_at = datetime.now(timezone.utc)
     if is_ai_admin_email(user.email):
         raise HTTPException(403, "admin_learning_disabled")
     secret = secrets.token_urlsafe(48)
@@ -35,6 +38,9 @@ def start_session(db, user):
 
 
 def start_admin_session(db, user):
+    if not user.is_active or user.deleted_at or user.temporary_until:
+        raise HTTPException(401, "session_expired")
+    user.last_login_at = datetime.now(timezone.utc)
     expires_in = timedelta(minutes=settings.access_token_expire_minutes)
     row = AuthSession(id=ADMIN_SESSION_PREFIX + secrets.token_hex(24), user_id=user.id,
                       refresh_hash=digest(secrets.token_urlsafe(48)),
@@ -53,7 +59,7 @@ def rotate_session(db, token):
     now = datetime.now(timezone.utc)
     if not row or row.revoked or (row.expires_at.astimezone(timezone.utc) if row.expires_at.tzinfo else row.expires_at.replace(tzinfo=timezone.utc)) <= now:
         raise HTTPException(401, 'session_expired')
-    user = db.query(User).filter_by(id=row.user_id, is_active=True).first()
+    user = db.query(User).filter_by(id=row.user_id, is_active=True, deleted_at=None, temporary_until=None).first()
     if not user:
         raise HTTPException(401, 'session_expired')
     if is_ai_admin_email(user.email):

@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { LogOut, Settings, ShoppingBag, User } from 'lucide-react'
+import { LogOut, Settings, ShoppingBag, Sparkles, User } from 'lucide-react'
 import { Link, useLocation } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { cn } from '../../utils/helpers'
@@ -22,6 +22,7 @@ export default function UserMenu({ user, level, points, onLogout, onNavigate }: 
     { key: 'profile', href: '/profile', icon: User },
     { key: 'settings', href: '/settings', icon: Settings },
     { key: 'shop', href: '/shop', icon: ShoppingBag },
+    { key: 'aiPlan', href: '/ai-plan', icon: Sparkles },
     { key: 'signOut', icon: LogOut, action: onLogout },
   ]
 
@@ -65,9 +66,9 @@ export default function UserMenu({ user, level, points, onLogout, onNavigate }: 
   return <div ref={rootRef} className="relative border-t border-[color:var(--border)] p-3">
     {open && <div role="menu" aria-label={t('userMenu')} className="theme-card absolute bottom-[calc(100%-0.25rem)] left-3 right-3 z-50 overflow-hidden rounded-2xl p-1.5 shadow-xl">
       {items.map(({ key, href, icon: Icon, action }, index) => {
-        const active = href ? pathname === href || pathname.startsWith(`${href}/`) : false
+        const active = href ? pathname === href || pathname.startsWith(`${href}/`) || (key === 'aiPlan' && pathname.startsWith('/payments/')) : false
         const className = cn('flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-left text-sm transition-colors', active ? 'bg-[color:var(--accent)] font-semibold text-[color:var(--primary)]' : 'text-[color:var(--text)] hover:bg-[color:var(--accent)] hover:text-[color:var(--primary)]')
-        return href ? <Link key={key} ref={index === 0 ? firstItemRef : undefined} to={href} role="menuitem" onClick={close} className={className}><Icon className="h-4 w-4" aria-hidden="true" />{t(key)}</Link>
+        return href ? <Link key={key} ref={index === 0 ? firstItemRef : undefined} to={href} role="menuitem" aria-current={active ? 'page' : undefined} onClick={close} className={className}><Icon className="h-4 w-4" aria-hidden="true" />{t(key)}</Link>
           : <button key={key} type="button" role="menuitem" onClick={() => { close(); action?.() }} className={className}><Icon className="h-4 w-4" aria-hidden="true" />{t(key)}</button>
       })}
     </div>}

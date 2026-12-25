@@ -51,6 +51,10 @@ export interface RewardsMe {
 }
 
 export interface ShopItem {
+  base_price?: number
+  for_sale?: boolean
+  name_key?: string
+  description_key?: string
   id: string
   name: string
   price: number
@@ -64,7 +68,7 @@ export const rewardsAPI = {
   getMe: () => api.get<RewardsMe>('/rewards/me'),
   getShop: () => api.get<{ themes: ShopItem[]; backgrounds: ShopItem[] }>('/rewards/shop'),
   getTransactions: (limit = 50) => api.get('/rewards/transactions', { params: { limit } }),
-  purchase: (data: { item_type: 'theme' | 'background'; item_id: string; equip?: boolean }) =>
+  purchase: (data: { item_type: 'theme' | 'background'; item_id: string; equip?: boolean; expected_price: number }) =>
     api.post('/rewards/shop/purchase', { equip: true, ...data }),
   equip: (data: { theme_id?: string; background_id?: string | null }) => api.put('/rewards/equip', data),
 }

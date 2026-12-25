@@ -140,3 +140,97 @@ python scripts/report_ai_usage.py --base-url https://senpai.example.org --start 
 ```
 
 Mặc định CLI in tổng quan và các nhóm sử dụng nhiều nhất trong 30 ngày đến ngày hiện tại theo `APP_TIMEZONE`. Dùng `--feature`, `--provider` và `--model` để lọc khớp chính xác. `--format json` trả dữ liệu tổng quan của API. `--format csv` xuất toàn bộ nhóm theo ngày trong khoảng đã chọn, gồm ID tài khoản hoặc tác nhân hệ thống, số lượt và token. `--output` chỉ tạo tệp mới. Giữ báo cáo CSV và JSON trong vùng lưu trữ dành cho người có quyền quản trị vì chúng có thể chứa ID tài khoản và thông tin mức sử dụng.
+## Đơn và kỳ gói AI · Phần A
+
+**Chỉ thử nghiệm, không thu tiền thật.** Áp dụng Alembic `0050` sau `0049` trên bản sao dữ liệu trước khi triển khai. Phiên bản và quyền gán trước đây được giữ nguyên. Gói cũ mặc định chưa mở bán. Không dùng biến môi trường của production cho sandbox.
+
+### Giá và quyền lợi
+
+Admin dùng API tạo bản nháp hiện có, thêm đối tượng `offer`. Ví dụ cho một gói đã tạo:
+
+```json
+{
+  "offer": {
+    "request_key": "trial-basic-2026-01",
+    "price_vnd": 50000,
+    "term_count": 1,
+    "term_unit": "month",
+    "tier": 1,
+    "display_name": "Cơ bản",
+    "benefits": "Luyện hội thoại và ngữ pháp",
+    "confirm": true,
+    "reason": "Thử nghiệm giá tháng cho gói cơ bản"
+  }
+}
+```
+
+Giá là số nguyên đồng, thời hạn là ngày hoặc tháng lịch. Ví dụ mua một tháng ngày 31/1 thì hết kỳ vào ngày cuối tháng 2, cùng giờ UTC. Máy chủ lấy hạn mức và quyền từ cấu hình của phiên bản. Tạo phiên bản mới khi đổi giá. Khi kích hoạt bản bán, gửi `confirm=true` và lý do. Gói mặc định phải miễn phí. Đơn đã tạo giữ nguyên giá và điều khoản đến hạn thanh toán. Người đã mua được ghim phiên bản dù ngừng bán. Gia hạn thủ công mua phiên bản đang bán. Không tự trích tiền.
+
+### Luồng
+
+```mermaid
+flowchart TD
+    A[Người dùng chọn phiên bản] --> B[Kiểm tra chủ tài khoản, gói, giá, hạn và khóa chống trùng]
+    B --> C{Giá bằng 0?}
+    C -->|Có| G[Cấp quyền và ghi sự kiện trong một giao dịch]
+    C -->|Không| D[Đơn chờ và chuyển đến cổng thử]
+    D --> E[Thông báo máy chủ IPN]
+    D --> R[Trang quay lại chỉ hiển thị]
+    E --> F{Chữ ký, mã giao dịch, tiền, hạn và trạng thái hợp lệ?}
+    F -->|Có| G
+    F -->|Tiền đến muộn| H[Giữ giao dịch và đánh dấu cần đối soát]
+    F -->|Lặp hoặc sai| I[Ghi sự kiện, giữ nguyên quyền]
+    G --> J[Đăng ký, gán phiên bản, nhật ký và thông báo]
+```
+
+Trình duyệt có thể tự tạo hoặc phát lại URL quay về. Chỉ IPN đã xác thực mới được xác nhận một đơn có thu phí. Trong một giao dịch, máy chủ khóa thay đổi tài khoản và đơn, so sánh số tiền, VND và nhà cung cấp, kiểm tra mã giao dịch duy nhất rồi ghi nhận thanh toán và cấp gói. Chỉ xác nhận IPN sau khi commit. Ràng buộc duy nhất theo đơn ngăn cấp hai kỳ. Cùng khóa yêu cầu trả lại đơn cũ. Khóa khác với cùng gói và phiên bản đang chờ dùng lại đơn. Nếu phiên bản đã đổi, cần hủy đơn cũ hoặc chờ hết hạn. Thông báo hợp lệ đến muộn được lưu trong hồ sơ tài chính với cờ đối soát. Khi đối soát phải kiểm tra trạng thái tại cổng trước khi quyết định hoàn tiền. Truy vấn trạng thái không cấp gói.
+
+Khi cùng gói, nối thêm kỳ sau phần thời gian còn lại. Bậc `tier` cao hơn bắt đầu ngay, dời phần chưa dùng của các kỳ thấp hơn ra sau. Bậc thấp hơn hoặc ngang bậc khác mã chờ hết kỳ cao hơn hoặc ngang bậc. Không quy đổi ra tiền. Khoảng ân hạn chỉ áp dụng khi chưa có kỳ mới. Quyền hết hiệu lực theo mốc thời gian ngay cả khi tác vụ định kỳ chậm. Nếu không còn gán riêng còn hiệu lực thì trở về gói mặc định. Gán thủ công có nguồn `admin`, không có đơn. Tác vụ chạy mỗi phút, hết hạn đơn, nhắc trước 7 ngày và 1 ngày, đánh dấu hết kỳ và đưa yêu cầu hoàn chưa rõ kết quả vào diện cần đối soát.
+
+Hoàn thử qua `POST /api/admin/ai/orders/{code}/refunds` cần phiên quản trị, số đồng `amount`, `reason`, `confirm=true` và `request_key` riêng. Lưu yêu cầu trước khi gọi cổng. Không tự gửi lại nếu mất phản hồi. Hoàn một phần giữ quyền. Khi tổng hoàn bằng giá trị đơn, dừng đúng kỳ tương ứng và đẩy các kỳ chờ tiếp theo lên sớm. Nhật ký giữ trạng thái trước, sau và lý do. Không nhập dữ liệu cá nhân hoặc thông tin thẻ vào lý do. Xóa tài khoản gỡ liên kết người dùng, giữ sổ tài chính. Bản xuất cá nhân chỉ chứa dữ liệu thuộc tài khoản đó.
+
+### Chạy thử và đối soát
+
+- Mặc định `PAYMENT_SANDBOX=true`, `PAYMENT_PROVIDER=mock`. Đặt `PAYMENT_MOCK_SECRET` trong môi trường khi chạy nhiều tiến trình. Thiếu khóa thì máy phát triển dùng khóa tạm trong bộ nhớ. Mở đường dẫn giả lập do dịch vụ tạo đơn trả về và chọn kết quả. Không chia sẻ liên kết mô phỏng. Chế độ production chặn cổng giả lập. Tắt cờ sandbox sẽ khóa cổng.
+- `PAYMENT_TTL_MINUTES=30`, `PAYMENT_ORDERS_PER_MINUTE=5`, `SUBSCRIPTION_GRACE_HOURS=0`. Dùng hàm `create_order` và `cancel_order` trong giao dịch của bên gọi. Chỉ truyền ID đã xác thực. Khi thử, dùng DB tách biệt, chạy `python -m pytest tests/test_ai_billing.py` trong backend.
+- Với `PAYMENT_PROVIDER=vnpay`, dùng mã thử `VNPAY_TMN_CODE`, IP máy chủ `VNPAY_SERVER_IP`, `VNPAY_RETURN_URL=https://<host>/api/payments/return`, đăng ký IPN `https://<host>/api/payments/vnpay/ipn`. Cấp `VNPAY_HASH_SECRET` riêng qua môi trường của tiến trình. Tắt ghi query string ở reverse proxy cho IPN và trang trả về. Dùng sandbox 2.1.0 và HMAC-SHA512. Số tiền trên dây bằng số đồng nhân 100. Tài liệu chính thức [PAY và IPN](https://sandbox.vnpayment.vn/apis/docs/thanh-toan-pay/pay.html) và [querydr, refund](https://sandbox.vnpayment.vn/apis/docs/truy-van-hoan-tien/querydr%26refund.html).
+- Trước khi nhận tiền thật cần xác định pháp nhân và đăng ký kinh doanh phù hợp, ký hợp đồng cổng, thống nhất hóa đơn và thuế, chính sách hoàn tiền và thời hạn giữ hồ sơ. Kiểm tra quy định cửa hàng ứng dụng, chạy đối soát sandbox đầu cuối, thử sao lưu và phục hồi, kiểm tra tải trên PostgreSQL và quy trình xử lý giao dịch muộn. Bản này chỉ có bộ điều hợp thử nghiệm.
+
+## API đơn hàng và báo cáo thử nghiệm · Phần B
+
+Chạy Alembic đến `0051` trước khi sử dụng. Bản này thêm mốc xác nhận hoàn tiền. Với dữ liệu cũ, đối chiếu các khoản hoàn thành công với sự kiện hoàn thành của từng đơn. Nếu số lượng không khớp thì để trống mốc này để đối soát. Không lấy ngày tạo yêu cầu thay thế.
+
+### Tài khoản học tập
+
+Dùng phiên học tập hiện hành trong tiêu đề Authorization. Máy chủ xác định tài khoản từ phiên. Trả về `sandbox: true` và tiền nguyên đồng. Phía ứng dụng cần hiện nhãn thử nghiệm ở mọi bước.
+
+| Phương thức và đường dẫn | Kết quả |
+| --- | --- |
+| GET `/api/payments/packages` | Gói được mở bán, phiên bản, giá, thời hạn, bậc và mô tả quyền lợi |
+| POST `/api/payments/orders` | Tạo đơn hoặc lấy lại đơn đang chờ, trả mã, hạn chờ và đường dẫn thử |
+| GET `/api/payments/orders` | Danh sách đơn của người đăng nhập, mới nhất trước |
+| GET `/api/payments/orders/{code}` | Trạng thái, số tiền hoàn, kỳ gói tương ứng |
+| POST `/api/payments/orders/{code}/cancel` | Hủy đơn đang chờ sau khi xác nhận và nhập lý do |
+| GET `/api/payments/subscription` | Gói hiệu lực, ngày kết thúc, ân hạn và tối đa 10 kỳ sắp tới |
+
+Gửi `{"package_code":"basic","version":2}` kèm tiêu đề `Idempotency-Key` hoặc trường `request_key` trong JSON. Dùng khóa từ 8 đến 64 chữ cái ASCII, số, gạch nối hoặc gạch dưới. Dùng lại khóa cho lần gửi lại của cùng ý định mua. Yêu cầu giá, thời hạn hoặc ID tài khoản do máy khách cung cấp bị từ chối. Mã 409 khi phiên bản đã đổi cần tải lại danh mục. Đơn miễn phí trả ngay kết quả cấp gói. Với đơn trả phí, mở `redirect` từ kết quả tạo đơn, sau đó truy vấn trạng thái bằng API của chủ đơn. Giữ kín liên kết thử và tránh ghi vào nhật ký. Hủy đơn cần `{"confirm":true,"reason":"Chọn nhầm gói"}`. Mã đơn là khóa chống hủy trùng. Đơn của người khác và đơn không tồn tại cùng trả 404.
+
+### Báo cáo quản trị
+
+GET dưới `/api/admin/ai/orders` dùng phiên quản trị riêng. Tài khoản thường bị từ chối. Các báo cáo dùng chung giới hạn lượt đọc quản trị. Chỉ thao tác đọc trong Phần B.
+
+| Hậu tố | Nội dung |
+| --- | --- |
+| Đường dẫn gốc | Danh sách đơn |
+| `/{code}` | Thông tin đơn, sự kiện theo thứ tự ghi, giao dịch đã che mã và các lần hoàn |
+| `/review` | Giao dịch muộn, sai số tiền, xung đột mã hoặc cần xác nhận hoàn tiền |
+| `/revenue` | Tổng thu, tiền hoàn, thu ròng, số lượt theo ngày và theo mã gói kèm phiên bản |
+| `/export.csv` | CSV UTF-8 có BOM, không chứa email, ID tài khoản, khóa chống trùng, lý do hoặc dữ liệu gốc của cổng |
+
+Dùng `limit` từ 1 đến 100, `offset` từ 0 đến 100000. Khi `has_more` đúng, tăng offset theo limit. Chi tiết hỗ trợ `event_limit` và `event_offset`. Lọc bằng `start`, `end` (YYYY-MM-DD, bao gồm cả ngày cuối theo múi giờ ứng dụng), `package_code`, `user_id`, `state`, `provider`, `min_amount`, `max_amount`. Danh sách, hàng chờ và CSV lọc theo ngày tạo đơn. CSV tối đa 50.000 đơn, cần thu hẹp khoảng khi vượt giới hạn.
+
+Báo cáo doanh thu và CSV mặc định 30 ngày, tối đa 366 ngày. Ví dụ một đơn trả 50.000 đồng ngày 31/1, hoàn 10.000 và 5.000 đồng ngày 1/2. Ngày 31/1 ghi nhận 50.000, ngày 1/2 ghi nhận âm 15.000, cả kỳ còn 35.000. Khoản chưa xác nhận, tiền muộn chưa được ghi nhận vào đơn và đơn miễn phí không cộng vào doanh thu. Số tiền hoàn trong CSV là tổng hoàn thành công đến thời điểm xuất của từng đơn, nên có thể khác tổng hoàn phát sinh trong khoảng báo cáo.
+
+Trong báo cáo doanh thu, `by_package` gộp tất cả phiên bản cùng mã và `by_version` tách riêng từng phiên bản. `undated_refunds_excluded` đếm các khoản hoàn thiếu ngày theo bộ lọc đơn trên toàn bộ lịch sử. Các khoản này nằm ở hàng chờ với mã `refund_date_missing`. Khi lọc theo ngày tạo đơn, hãy bỏ bộ lọc ngày để thấy cả các đơn cũ cần đối soát.
+
+Chạy `python -m pytest tests/test_payment_api.py tests/test_ai_billing.py` trong thư mục backend với cơ sở dữ liệu kiểm thử biệt lập.

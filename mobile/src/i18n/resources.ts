@@ -3,6 +3,7 @@ import navVi from '../../../frontend/src/i18n/locales/vi/nav.json'
 import authVi from '../../../frontend/src/i18n/locales/vi/auth.json'
 import profileVi from '../../../frontend/src/i18n/locales/vi/profile.json'
 import settingsVi from '../../../frontend/src/i18n/locales/vi/settings.json'
+import paymentsVi from '../../../frontend/src/i18n/locales/vi/payments.json'
 import errorsVi from '../../../frontend/src/i18n/locales/vi/errors.json'
 import grammarVi from '../../../frontend/src/i18n/locales/vi/grammar.json'
 import dailyStatusVi from '../../../frontend/src/i18n/locales/vi/daily-status.json'
@@ -14,6 +15,7 @@ import navEn from '../../../frontend/src/i18n/locales/en/nav.json'
 import authEn from '../../../frontend/src/i18n/locales/en/auth.json'
 import profileEn from '../../../frontend/src/i18n/locales/en/profile.json'
 import settingsEn from '../../../frontend/src/i18n/locales/en/settings.json'
+import paymentsEn from '../../../frontend/src/i18n/locales/en/payments.json'
 import errorsEn from '../../../frontend/src/i18n/locales/en/errors.json'
 import grammarEn from '../../../frontend/src/i18n/locales/en/grammar.json'
 import dailyStatusEn from '../../../frontend/src/i18n/locales/en/daily-status.json'
@@ -28,6 +30,6 @@ import petsVi from '../../../frontend/src/i18n/locales/vi/pets.json'
 import petsEn from '../../../frontend/src/i18n/locales/en/pets.json'
 
 export const resources = {
-  vi: { pets: petsVi, placement: placementVi, common: commonVi, nav: navVi, auth: authVi, profile: profileVi, settings: settingsVi, errors: errorsVi, grammar: grammarVi, dailyStatus: dailyStatusVi, grammarStatus: grammarStatusVi, kanjiStatus: kanjiStatusVi, kanjiUi: kanjiUiVi, mobile: mobileVi },
-  en: { pets: petsEn, placement: placementEn, common: commonEn, nav: navEn, auth: authEn, profile: profileEn, settings: settingsEn, errors: errorsEn, grammar: grammarEn, dailyStatus: dailyStatusEn, grammarStatus: grammarStatusEn, kanjiStatus: kanjiStatusEn, kanjiUi: kanjiUiEn, mobile: mobileEn },
+  vi: { pets: petsVi, placement: placementVi, common: commonVi, nav: navVi, auth: authVi, profile: profileVi, settings: settingsVi, payments: paymentsVi, errors: errorsVi, grammar: grammarVi, dailyStatus: dailyStatusVi, grammarStatus: grammarStatusVi, kanjiStatus: kanjiStatusVi, kanjiUi: kanjiUiVi, mobile: mobileVi },
+  en: { pets: petsEn, placement: placementEn, common: commonEn, nav: navEn, auth: authEn, profile: profileEn, settings: settingsEn, payments: paymentsEn, errors: errorsEn, grammar: grammarEn, dailyStatus: dailyStatusEn, grammarStatus: grammarStatusEn, kanjiStatus: kanjiStatusEn, kanjiUi: kanjiUiEn, mobile: mobileEn },
 }

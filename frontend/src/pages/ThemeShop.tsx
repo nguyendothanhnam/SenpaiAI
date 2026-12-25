@@ -1,5 +1,5 @@
 import { confirmDialog } from '../features/dialogs/queue'
-import { useMemo, useState } from 'react'
+import { useMemo, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { useMutation, useQueryClient } from 'react-query'
 import { useTranslation } from 'react-i18next'
@@ -23,6 +23,8 @@ export default function ThemeShop() {
   const queryClient = useQueryClient()
   const { themeId, backgroundId, setTheme, setBackground } = useTheme()
   const [tab, setTab] = useState<ShopTab>('themes')
+  const buying = useRef(false)
+  const [confirming, setConfirming] = useState(false)
   const [preview, setPreview] = useState<Record<string, PreviewMode>>({})
   const meData = me.data
   const shopData = shop.data
@@ -58,11 +60,14 @@ export default function ThemeShop() {
         queryClient.invalidateQueries(rewardsShopKey(user?.id)),
       ])
     },
-    onError: () => {
-      toast.error(t('themeShop.purchaseError'))
+    onError: (error: unknown) => {
+      const detail = (error as { response?: { data?: { detail?: { code?: string } } } })?.response?.data?.detail
+      toast.error(t(detail?.code === 'price_changed' ? 'themeShop.priceChanged'
+        : detail?.code === 'not_for_sale' ? 'themeShop.noSale' : 'themeShop.purchaseError'))
       void queryClient.invalidateQueries(rewardsMeKey(user?.id))
       void queryClient.invalidateQueries(rewardsShopKey(user?.id))
     },
+    onSettled: () => { buying.current = false },
   })
 
   const catalog: Array<{ item: ShopItem; theme?: ThemeDefinition; background?: ThemeBackground }> = useMemo(() => tab === 'themes'
@@ -70,13 +75,25 @@ export default function ThemeShop() {
     : (shopData?.backgrounds ?? []).map((item) => ({ item, background: themeBackgrounds.find((entry) => entry.id === item.id) })),
   [tab, shopData])
 
-  const itemName = (item: ShopItem) => t(`${item.item_type === 'theme' ? 'themes' : 'backgrounds'}.${item.id}.name`)
+  const itemName = (item: ShopItem) => t(item.name_key || `${item.item_type === 'theme' ? 'themes' : 'backgrounds'}.${item.id}.name`, { defaultValue: item.name })
   const beginPurchase = async (item: ShopItem) => {
-    if (!await confirmDialog(t('themeShop.confirmPurchase', { noun: t(item.item_type === 'theme' ? 'themeShop.themeNoun' : 'themeShop.backgroundNoun'), name: itemName(item), price: item.price }), { confirmLabel: t('dialogs.purchase') })) return
-    purchase.mutate({ item_type: item.item_type, item_id: item.id, equip: true })
+    if (buying.current) return
+    buying.current = true
+    setConfirming(true)
+    let submitted = false
+    try {
+      if (!await confirmDialog(t('themeShop.confirmPurchase', { noun: t(item.item_type === 'theme' ? 'themeShop.themeNoun' : 'themeShop.backgroundNoun'), name: itemName(item), price: item.price }), { confirmLabel: t('dialogs.purchase') })) return
+      submitted = true
+      purchase.mutate({ item_type: item.item_type, item_id: item.id, equip: true, expected_price: item.price })
+    } finally {
+      if (!submitted) buying.current = false
+      setConfirming(false)
+    }
   }
 
   const currentPoints = meData?.points_balance ?? 0
+  const [collection, setCollection] = useState(false)
+  const visible = catalog.filter(({ item }) => collection ? item.owned : item.for_sale !== false)
   const devPreview = import.meta.env.DEV &&
     (import.meta.env as ImportMetaEnv & { VITE_UNLOCK_ALL_THEMES?: string }).VITE_UNLOCK_ALL_THEMES === 'true'
 
@@ -104,6 +121,10 @@ export default function ThemeShop() {
         ))}
       </div>
 
+      <button type="button" aria-pressed={collection} onClick={() => setCollection(value => !value)}
+        className="min-h-11 rounded-xl border border-[color:var(--border)] bg-[color:var(--card)] px-4 text-sm font-bold">
+        {t(collection ? 'themeShop.onSale' : 'themeShop.collection')}
+      </button>
       {(me.isLoading || shop.isLoading) && !shopData ? (
         <div className="theme-card p-8 text-center text-sm text-[color:var(--text-muted)]">{t('themeShop.loading')}</div>
       ) : me.isError || shop.isError ? (
@@ -112,10 +133,11 @@ export default function ThemeShop() {
           <button type="button" onClick={() => { void me.refetch(); void shop.refetch() }} className="mt-3 rounded-pill bg-[color:var(--primary)] px-4 py-2 text-sm font-semibold text-[color:var(--primary-contrast)]">{t('shared.retry')}</button>
         </div>
       ) : (
+        !visible.length ? <p className="theme-card p-6">{t('themeShop.emptyItems')}</p> :
         <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
-          {catalog.map(({ item, theme, background }) => {
+          {visible.map(({ item, theme, background }) => {
             const equipped = tab === 'themes' ? themeId === item.id : backgroundId === item.id
-            const owned = item.owned || item.price === 0
+            const owned = item.owned
             const insufficient = !owned && currentPoints < item.price
             const missing = Math.max(0, item.price - currentPoints)
             const previewMode = preview[item.id] || 'light'
@@ -146,12 +168,17 @@ export default function ThemeShop() {
                 <div className="space-y-3 p-4">
                   <div className="flex items-start justify-between gap-3">
                     <div><h2 className="font-semibold">{displayName}</h2>
-                      <p className="mt-1 line-clamp-2 min-h-10 text-sm text-[color:var(--text-muted)]">{theme ? t(`themes.${theme.id}.description`) : t(`backgrounds.${item.id}.description`)}</p>
+                      <p className="mt-1 line-clamp-2 min-h-10 text-sm text-[color:var(--text-muted)]">{t(item.description_key || (theme ? `themes.${theme.id}.description` : `backgrounds.${item.id}.description`), { defaultValue: '' })}</p>
                     </div>
                     {!owned && <Lock className="mt-1 h-4 w-4 shrink-0 text-[color:var(--text-muted)]" />}
                   </div>
                   <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[color:var(--border)] pt-3">
                     <div className="text-sm font-semibold">
+                      {!!item.base_price && item.base_price > item.price && <span className="mr-2 text-[color:var(--text-muted)]">
+                        <span className="sr-only">{t('themeShop.originalPrice')}</span>
+                        <s>{t('themeShop.points', { count: item.base_price })}</s>
+                      </span>}
+                      {item.for_sale === false && <p>{t('themeShop.archived')}</p>}
                       {equipped ? <span className="text-[color:var(--primary)]">{t('themeShop.equipped')}</span>
                         : item.price === 0 ? <span>{t('themeShop.free')}</span>
                           : owned ? <span>{t('themeShop.owned')}</span>
@@ -161,7 +188,7 @@ export default function ThemeShop() {
                     {!owned && devPreview ? <button type="button" onClick={() => tab === 'themes' ? setTheme(item.id) : setBackground(item.id)} className="rounded-pill border border-[color:var(--primary)] px-4 py-2 text-sm font-semibold text-[color:var(--primary)]">{t('themeShop.try')}</button>
                       : !owned && insufficient ? <Link to="/daily" className="text-sm font-semibold text-[color:var(--primary)] underline-offset-4 hover:underline">{t('themeShop.dailyTask')}</Link>
                       : owned && !equipped ? <button type="button" onClick={() => tab === 'themes' ? setTheme(item.id) : setBackground(item.id)} className="rounded-pill bg-[color:var(--primary)] px-4 py-2 text-sm font-semibold text-[color:var(--primary-contrast)]">{t('themeShop.use')}</button>
-                        : !owned && item.price > 0 && !insufficient ? <button type="button" disabled={purchase.isLoading} onClick={() => beginPurchase(item)} className="rounded-pill bg-[color:var(--primary)] px-4 py-2 text-sm font-semibold text-[color:var(--primary-contrast)] disabled:opacity-60">{purchase.isLoading ? t('themeShop.buying') : t('themeShop.price', { count: item.price })}</button>
+                        : !owned && !insufficient ? <button type="button" disabled={confirming || purchase.isLoading || shop.isError} onClick={() => beginPurchase(item)} className="rounded-pill bg-[color:var(--primary)] px-4 py-2 text-sm font-semibold text-[color:var(--primary-contrast)] disabled:opacity-60">{purchase.isLoading ? t('themeShop.buying') : item.price === 0 ? t('themeShop.claim') : t('themeShop.price', { count: item.price })}</button>
                           : null}
                   </div>
                   <div className="flex items-center gap-2 text-xs text-[color:var(--text-muted)]">

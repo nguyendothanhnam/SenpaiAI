@@ -1,4 +1,6 @@
 import i18n, { type ResourceLanguage } from 'i18next'
+import paymentsVi from './locales/vi/payments.json'
+import paymentsEn from './locales/en/payments.json'
 import adminAiVi from './locales/vi/admin-ai.json'
 import adminAiEn from './locales/en/admin-ai.json'
 import placementVi from './locales/vi/placement.json'
@@ -54,13 +56,13 @@ i18n
   .use(initReactI18next)
   .init({
     resources: {
-      vi: withWebWallet({ adminAi: adminAiVi, studyHome: studyHomeVi, pets: petsVi, placement: placementVi, common: commonVi, nav: navVi, auth: authVi, profile: profileVi, settings: settingsVi, errors: errorsVi, grammar: grammarVi, dailyStatus: dailyStatusVi, grammarStatus: grammarStatusVi, kanjiStatus: kanjiStatusVi }, walletVi),
-      en: withWebWallet({ adminAi: adminAiEn, studyHome: studyHomeEn, pets: petsEn, placement: placementEn, common: commonEn, nav: navEn, auth: authEn, profile: profileEn, settings: settingsEn, errors: errorsEn, grammar: grammarEn, dailyStatus: dailyStatusEn, grammarStatus: grammarStatusEn, kanjiStatus: kanjiStatusEn }, walletEn),
+      vi: withWebWallet({ payments: paymentsVi, adminAi: adminAiVi, studyHome: studyHomeVi, pets: petsVi, placement: placementVi, common: commonVi, nav: navVi, auth: authVi, profile: profileVi, settings: settingsVi, errors: errorsVi, grammar: grammarVi, dailyStatus: dailyStatusVi, grammarStatus: grammarStatusVi, kanjiStatus: kanjiStatusVi }, walletVi),
+      en: withWebWallet({ payments: paymentsEn, adminAi: adminAiEn, studyHome: studyHomeEn, pets: petsEn, placement: placementEn, common: commonEn, nav: navEn, auth: authEn, profile: profileEn, settings: settingsEn, errors: errorsEn, grammar: grammarEn, dailyStatus: dailyStatusEn, grammarStatus: grammarStatusEn, kanjiStatus: kanjiStatusEn }, walletEn),
     },
     supportedLngs: [...supportedLanguages],
     fallbackLng: 'vi',
     defaultNS: 'common',
-    ns: ['common', 'nav', 'auth', 'profile', 'settings', 'errors', 'grammar', 'dailyStatus', 'grammarStatus', 'kanjiStatus', 'placement', 'pets', 'studyHome', 'adminAi'],
+    ns: ['common', 'nav', 'auth', 'profile', 'settings', 'errors', 'grammar', 'dailyStatus', 'grammarStatus', 'kanjiStatus', 'placement', 'pets', 'studyHome', 'adminAi', 'payments'],
     load: 'languageOnly',
     detection: {
       order: ['localStorage', 'navigator'],

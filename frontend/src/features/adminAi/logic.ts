@@ -62,3 +62,38 @@ export function dailyValues(start: string, end: string, rows: { day?: string; to
   }
   return days
 }
+
+export type AccountOperation = 'create' | 'lock' | 'unlock' | 'reset-password' | 'logout-all' | 'soft-delete' | 'purge' | 'export'
+
+export function accountOperations(status: 'active' | 'locked' | 'deleted', self: boolean): AccountOperation[] {
+  if (self) return []
+  if (status === 'deleted') return ['purge']
+  const shared: AccountOperation[] = ['reset-password', 'logout-all', 'export', 'soft-delete']
+  return status === 'locked' ? ['unlock', ...shared, 'purge'] : ['lock', ...shared]
+}
+
+export function accountRequestKey() {
+  return Array.from(crypto.getRandomValues(new Uint8Array(16)), n => n.toString(16).padStart(2, '0')).join('')
+}
+
+export function shopNumber(raw: string, floor: number, ceiling: number) {
+  if (!/^\d+$/.test(raw)) return undefined
+  const n = Number(raw)
+  return Number.isSafeInteger(n) && n >= floor && n <= ceiling ? n : undefined
+}
+
+export function largePriceChange(before: number, after: number) {
+  return before !== after && (before === 0 || Math.abs(after - before) * 2 >= before)
+}
+
+export function shopRequestKey() {
+  return accountRequestKey()
+}
+
+export type ReportPeriod = 'week' | 'month' | 'current'
+export function reportPeriod(period: ReportPeriod, today: string) {
+  const days = period === 'week' ? 7 : 30
+  const start = period === 'current' ? today.slice(0, 8) + '01'
+    : new Date(Date.parse(today) - (days - 1) * 86400000).toISOString().slice(0, 10)
+  return { start, end: today }
+}

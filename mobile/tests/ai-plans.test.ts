@@ -81,3 +81,14 @@ test('Expo renders quota progress and localized warnings, refreshes after a quot
   await act(async () => renderer!.unmount())
   assert.equal(cleaned, true)
 })
+
+test('profile links to the Expo AI plan screen directly after the theme shop in both languages', () => {
+  const profile = readFileSync(new URL('../src/screens/ProfileScreen.tsx', import.meta.url), 'utf8')
+  const actions = profile.split('\n').filter(line => line.includes('<ListRow'))
+  const index = actions.findIndex(line => line.includes("router.push('/theme-shop')"))
+  assert.ok(index >= 0)
+  assert.match(actions[index + 1], /router\.push\('\/ai-plan'\)/)
+  for (const lang of ['vi', 'en'] as const) {
+    assert.equal(resources[lang].nav.aiPlan, resources[lang].payments.title)
+  }
+})

@@ -132,7 +132,7 @@ test('rapid confirmation taps share one purchase request; an accepted quote cann
   const purchase = transport.purchase
   let release!: () => void
   const gate = new Promise<void>(resolve => { release = resolve })
-  transport.purchase = async (type, id) => { await gate; return purchase(type, id) }
+  transport.purchase = async (type, id, expectedPrice) => { await gate; return purchase(type, id, expectedPrice) }
   const quote = await actions.quote('theme', 'sakura'), a = actions.buy(quote), b = actions.buy(quote)
   assert.equal(a, b); release(); await a
   assert.equal(calls.purchase, 1)
@@ -147,13 +147,16 @@ test('insufficient points, changed quotes and already owned items never post a p
   state.catalog.themes.find(item => item.id === 'sakura')!.price = 600
   await assert.rejects(actions.buy(quote), matches('quote_changed'))
   state.profile.points_balance = 300
-  await assert.rejects(actions.buy(quote), error => matches('insufficient_points')(error) && (error as ShopError).values.missing === 300)
+  for (const request of [() => actions.buy(quote), () => actions.quote('theme', 'sakura', 500)]) {
+    await assert.rejects(request(), error => error instanceof ShopError && error.code === 'insufficient_points'
+      && error.values.missing === 300 && error.values.priceChanged === 1)
+  }
   await assert.rejects(actions.quote('theme', 'classic'), matches('already_owned'))
   assert.equal(calls.purchase, 0)
 })
 test('lost purchase response reconciles server ownership without issuing a second POST', async () => {
   const { actions, transport, calls } = harness(), purchase = transport.purchase
-  transport.purchase = async (type, id) => { await purchase(type, id); throw new Error('connection lost after commit') }
+  transport.purchase = async (type, id, expectedPrice) => { await purchase(type, id, expectedPrice); throw new Error('connection lost after commit') }
   const quote = await actions.quote('theme', 'sakura'), result = await actions.buy(quote)
   assert.equal(calls.purchase, 1); assert.equal(result.profile.points_balance, 500)
   assert.equal(actions.hasUncertainPurchase, false)
@@ -217,8 +220,34 @@ test('requests for another item cannot run concurrently with a pending purchase'
   const { actions, transport } = harness(), original = transport.purchase
   let release!: () => void
   const gate = new Promise<void>(resolve => { release = resolve })
-  transport.purchase = async (type: ShopItemType, id: string) => { await gate; return original(type, id) }
+  transport.purchase = async (type: ShopItemType, id: string, expectedPrice: number) => { await gate; return original(type, id, expectedPrice) }
   const quote = await actions.quote('theme', 'sakura'), pending = actions.buy(quote)
   await assert.rejects(actions.equip('theme', 'classic'), matches('busy'))
   release(); await pending
+})
+
+test('a change after the final refresh requires another quote and never retries the POST', async () => {
+  const { state, transport, actions } = harness()
+  const quote = await actions.quote('theme', 'sakura')
+  const prices: number[] = []
+  transport.purchase = async (_type, id, price) => {
+    prices.push(price)
+    state.catalog.themes.find(row=>row.id===id)!.price = 650
+    throw {response: {status:409, data:{detail:{code:'price_changed'}}}}
+  }
+  await assert.rejects(actions.buy(quote), matches('quote_changed'))
+  assert.deepEqual(prices,[quote.item.price])
+  assert.equal((await actions.quote('theme', 'sakura')).item.price,650)
+})
+
+test('removed item cannot be bought but the owner can equip it from their collection', async () => {
+  const { state, actions, calls } = harness()
+  const quote = await actions.quote('theme','sakura')
+  const row = state.catalog.themes.find(item=>item.id==='sakura')!
+  row.for_sale = false
+  await assert.rejects(actions.buy(quote), matches('not_for_sale'))
+  assert.equal(calls.purchase,0)
+  row.owned = true
+  await actions.equip('theme',row.id)
+  assert.equal(calls.equip.length,1)
 })

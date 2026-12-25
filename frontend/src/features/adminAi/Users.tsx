@@ -1,3 +1,6 @@
+import { Filter, Search } from 'lucide-react'
+import { Badge } from './DashboardCards'
+import { AccountHistory, AccountSummary, ListTools, LifeActions } from './AccountLifecycle'
 import { useState, type FormEvent } from 'react'
 import { useQuery } from 'react-query'
 import { Link, useParams } from 'react-router-dom'
@@ -17,9 +20,10 @@ export function UsageProgress({ account }: { account: Account }) {
   </div>
 }
 
-export default function Users({ userId }: { userId: number }) {
+export default function Users({ userId, timezone }: { userId: number; timezone: string }) {
   const { t } = useTranslation('adminAi')
-  const [filters, setFilters] = useState({ q: '', role: '', active: '', ai_locked: '' })
+  const [selected, setSelected] = useState<number[]>([])
+  const [filters, setFilters] = useState({ q: '', role: '', status: '', ai_locked: '' })
   const [page, setPage] = useState(0)
   const query = useQuery(['admin-ai', userId, 'users', filters, page], () => read<Page<Account>>('/users', {
     ...Object.fromEntries(Object.entries(filters).filter(([, value]) => value)),
@@ -28,27 +32,38 @@ export default function Users({ userId }: { userId: number }) {
   function search(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     const values = new FormData(event.currentTarget)
-    setFilters({ q: String(values.get('q')), role: String(values.get('role')), active: String(values.get('active')), ai_locked: String(values.get('ai_locked')) })
+    setSelected([])
+    setFilters({ q: String(values.get('q')), role: String(values.get('role')), status: String(values.get('status')), ai_locked: String(values.get('ai_locked')) })
     setPage(0)
   }
   return <Panel title={t('users')}>
-    <form onSubmit={search} className="grid items-end gap-3 sm:grid-cols-2 lg:grid-cols-5">
-      <label>{t('search')}<input className={field} name="q" type="search" maxLength={120} /></label>
+    <form onSubmit={search} className="admin-filter admin-users">
+      <label>{t('search')}<span className="relative">
+        <Search size={16} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2" aria-hidden/>
+        <input className={field + ' pl-9'} name="q" type="search" maxLength={120} /></span></label>
       <label>{t('role')}<select className={field} name="role"><option value="">{t('all')}</option><option value="user">{t('roles.user')}</option><option value="admin">{t('roles.admin')}</option></select></label>
-      <label>{t('accountStatus')}<select className={field} name="active"><option value="">{t('all')}</option><option value="true">{t('enabled')}</option><option value="false">{t('disabled')}</option></select></label>
+      <label>{t('accountStatus')}<select className={field} name="status"><option value="">{t('all')}</option>
+        <option value="active">{t('stateActive')}</option><option value="locked">{t('stateLocked')}</option>
+        <option value="deleted">{t('stateDeleted')}</option></select></label>
       <label>{t('aiStatus')}<select className={field} name="ai_locked"><option value="">{t('all')}</option><option value="false">{t('unlocked')}</option><option value="true">{t('locked')}</option></select></label>
-      <button className={primary}>{t('apply')}</button>
+      <button className={primary}><Filter size={15} aria-hidden/>{t('apply')}</button>
     </form>
-    <State query={query} empty={query.data?.items.length === 0} />
-    {!!query.data?.items.length && <Table label={t('users')} columns={[t('account'), t('role'), t('package'), t('tokensMonth'), t('aiStatus')]}>
+    <ListTools userId={userId} timezone={timezone} accounts={query.data?.items ?? []} selected={selected} clear={() => setSelected([])} />
+    <State query={query} empty={query.data?.items.length === 0}>
+      {page > 0 && <button type="button" className="admin-btn mt-2" onClick={() => { setSelected([]); setPage(0) }}>{t('dashboard.firstPage')}</button>}
+    </State>
+    {!query.isError && !!query.data?.items.length && <Table label={t('users')} columns={[t('pickAccounts'), t('account'), t('role'), t('package'), t('tokensMonth'), t('aiStatus')]}>
       {query.data.items.map(account => <tr key={account.id}>
-        <td><Link to={`${root}/users/${account.id}`} className="font-semibold underline">{account.username}</Link><br /><span className="text-[color:var(--text-muted)]">{account.email}</span></td>
-        <td>{t(`roles.${account.role}`)}{!account.is_active && <p>{t('disabled')}</p>}</td>
+        <td><input type="checkbox" className="h-5 w-5" aria-label={t('pickUser', { name: account.username })}
+          checked={selected.includes(account.id)} disabled={account.status !== 'active' || account.id === userId || (selected.length >= 25 && !selected.includes(account.id))}
+          onChange={e => setSelected(e.target.checked ? [...selected, account.id] : selected.filter(id => id !== account.id))} /></td>
+        <td><Link to={`${root}/users/${account.id}`} className="font-semibold">{account.username || t('deletedUser', { id: account.id })}</Link><br /><span className="text-[color:var(--text-muted)]">{account.email}</span></td>
+        <td>{t(`roles.${account.role}`)}<AccountSummary account={account} /></td>
         <td>{account.package.name}<br />{account.version === null ? '—' : t('version', { number: account.version })}</td>
-        <td><UsageProgress account={account} /></td><td>{t(account.ai_locked ? 'locked' : 'unlocked')}</td>
+        <td><UsageProgress account={account} /></td><td><Badge tone={account.ai_locked ? 'red' : 'active'}>{t(account.ai_locked ? 'locked' : 'unlocked')}</Badge></td>
       </tr>)}
     </Table>}
-    <Pager page={page} next={query.data?.has_more} onPage={setPage} />
+    {!query.isError && !!query.data?.items.length && <Pager page={page} next={query.data.has_more} onPage={value => { setSelected([]); setPage(value) }} />}
   </Panel>
 }
 
@@ -75,12 +90,15 @@ export function AccountDetail({ userId, operations }: { userId: number; operatio
     <Link to={`${root}/users`} className="underline">{t('backUsers')}</Link>
     <State query={query} />
     {data && <>
-      <Panel title={data.account.username}>
+      <Panel title={data.account.username || t('deletedUser', { id: data.account.id })}>
+        <AccountSummary account={data.account} timezone={operations.timezone} />
         <p>{data.account.email} · {t(`roles.${data.account.role}`)} · {t(data.account.ai_locked ? 'locked' : 'unlocked')}</p>
         <p>{data.account.package.name}{data.account.version !== null && ` · ${t('version', { number: data.account.version })}`}</p>
         <UsageProgress account={data.account} />
       </Panel>
-      <AccountActions key={id} userId={userId} account={data.account} options={plans.data?.items ?? []} overrides={data.overrides} timezone={operations.timezone} />
+      <LifeActions key={id} account={data.account} userId={userId} timezone={operations.timezone} />
+      <AccountHistory key={'log-' + id} target={data.account.id} userId={userId} timezone={operations.timezone} />
+      {data.account.status !== 'deleted' && <AccountActions key={id} userId={userId} account={data.account} options={plans.data?.items ?? []} overrides={data.overrides} timezone={operations.timezone} />}
       <State query={plans} />
       <Panel title={t('usageHistory')}>
         <form className="grid items-end gap-3 sm:grid-cols-[1fr_1fr_auto]" onSubmit={apply}>
@@ -96,7 +114,9 @@ export function AccountDetail({ userId, operations }: { userId: number; operatio
             <td>{(row.input_tokens + row.output_tokens).toLocaleString(i18n.language)}</td><td>{t(`outcome.${row.outcome}`)}</td>
           </tr>)}
         </Table>}
-        <Pager page={page} next={data.has_more} onPage={setPage} />
+        {!query.isError && data.items.length > 0 && <Pager page={page} next={data.has_more} onPage={setPage} />}
+        {!query.isError && !data.items.length && page > 0 &&
+          <button type="button" className="admin-btn" onClick={() => setPage(0)}>{t('dashboard.firstPage')}</button>}
       </Panel>
       <div className="grid gap-5 lg:grid-cols-2">
         <Timeline title={t('byDay')} start={data.start} end={data.end} rows={data.by_day} />

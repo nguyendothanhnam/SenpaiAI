@@ -7,22 +7,24 @@ import * as jsxRuntime from 'react/jsx-runtime'
 import {renderToStaticMarkup} from 'react-dom/server'
 import ts from 'typescript'
 
-function render(language, level='N3', points=4026, layout=false) {
+function render(language, level='N3', points=4026, layout=false, pathname) {
   const locale={...JSON.parse(readFileSync(new URL(`../src/i18n/locales/${language}/nav.json`,import.meta.url),'utf8')),
     ...JSON.parse(readFileSync(new URL(`../src/i18n/locales/${language}/web-wallet.json`,import.meta.url),'utf8')).nav}
   const source=readFileSync(new URL('../src/components/layout/UserMenu.tsx',import.meta.url),'utf8')
   const compiled=ts.transpileModule(source,{compilerOptions:{module:ts.ModuleKind.CommonJS,jsx:ts.JsxEmit.ReactJSX,target:ts.ScriptTarget.ES2020}}).outputText
   const exports={}
   vm.runInNewContext(compiled,{exports,require:name=>{
-    if(name==='react')return React
+    if(name==='../Avatar')return {default:()=>null}
+    if(name==='react')return pathname ? {...React,useState:()=>[true,()=>{}]} : React
     if(name==='react/jsx-runtime')return jsxRuntime
     if(name==='lucide-react')return new Proxy({},{get:()=>()=>null})
     if(name==='react-i18next')return {useTranslation:()=>({t:key=>locale[key]})}
-    if(name==='react-router-dom')return {useLocation:()=>({pathname:'/chat'}),Link:()=>null}
+    if(name==='react-router-dom')return {useLocation:()=>({pathname:pathname || '/chat'}),
+      Link:({to, children,...props})=>React.createElement('a',{href:to,...props},children)}
     if(name==='../../utils/helpers')return {cn:(...values)=>values.filter(Boolean).join(' ')}
     throw Error(name)
   }})
-  if (!layout) return renderToStaticMarkup(React.createElement(exports.default,{username:'Hine',level,points,onLogout(){}}))
+  if (!layout) return renderToStaticMarkup(React.createElement(exports.default,{user:{username:'Hine'},level,points,onLogout(){}}))
   const layoutCode=ts.transpileModule(readFileSync(new URL('../src/components/Layout.tsx',import.meta.url),'utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,jsx:ts.JsxEmit.ReactJSX,target:ts.ScriptTarget.ES2020}}).outputText
   const layoutExports={}
   vm.runInNewContext(layoutCode,{exports:layoutExports,require:name=>{
@@ -40,7 +42,7 @@ function render(language, level='N3', points=4026, layout=false) {
     if(name==='../themes/themes')return {themes:{classic:{palettes:{light:{}}}},themeBackgrounds:[]}
     if(name==='../img/cat-logo.webp')return {default:'cat.webp',__esModule:true}
     if(name==='./layout/UserMenu')return exports
-    if(['./LanguageSwitcher','./notifications/NotificationBell','./layout/SidebarNav'].includes(name))return {default:()=>null,__esModule:true}
+    if(['./Avatar','./LanguageSwitcher','./notifications/NotificationBell','./layout/SidebarNav'].includes(name))return {default:()=>null,__esModule:true}
     throw Error(name)
   }})
   return renderToStaticMarkup(React.createElement(layoutExports.default,null,'page'))
@@ -67,4 +69,13 @@ test('desktop and mobile drawer receive the wallet balance rather than legacy ex
   const html=render('vi','N3',4026,true)
   assert.equal((html.match(/4026/g)||[]).length,3)
   assert.doesNotMatch(html,/600|điểm bài tập/)
+})
+
+for (const lang of ['vi','en']) test('AI plan opens beside the theme shop in the '+lang+' account menu',()=>{
+  const markup=render(lang,'N3',4026,false,'/ai-plan')
+  const links=[...markup.matchAll(/<a href="([^"]+)"[^>]*>([^<]+)<\/a>/g)]
+  assert.deepEqual(links.map(link=>link[1]),['/profile','/settings','/shop','/ai-plan'])
+  assert.equal(links.at(-1)[2],lang==='vi'?'Gói AI':'AI plan')
+  assert.match(links.at(-1)[0],/aria-current="page"/)
+  assert.match(render(lang,'N3',4026,false,'/payments/history'),/href="\/ai-plan"[^>]*aria-current="page"/)
 })

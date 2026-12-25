@@ -1,0 +1,220 @@
+import { useEffect, useRef, useState } from 'react'
+import { Link, useNavigate } from 'react-router-dom'
+import { useQuery, useQueryClient } from 'react-query'
+import { ArrowRight, CheckCircle, Clock, Printer, XCircle } from 'lucide-react'
+import { cancelOrder, goToGateway, keys, orderPath, pageSize, paymentsPath, readOrder, resumeOrder, useHistory, useRefreshBilling } from './api'
+import { isOpen, isSettled, pollTimeout, resultKind, type Order, type OrderDetail } from './logic'
+import { Membership } from './Membership'
+import { Heading, HistoryLink, Problem, Row, Sandbox, Status, useCopy, Wait } from './ui'
+
+export function OrderList({ uid }: {uid: number}) {
+  const { t, date, money } = useCopy()
+  const [page, setPage] = useState(0)
+  const query = useHistory(uid, page * pageSize)
+  if (query.isLoading) return <Wait/>
+  if (query.isError || !query.data) return <Problem retry={query.refetch}/>
+  const {items, has_more} = query.data
+  return <>
+    <Heading title={t('history')}><Link className="pay-link" to={paymentsPath}>{t('catalog')}</Link></Heading>
+    <section className="theme-card pay-panel">
+      {!items.length ? <p className="py-8 text-center">{t('empty')}</p> :
+        <ul>{items.map(order => <li key={order.code} className="pay-history-item">
+          <Link to={orderPath(order.code)} className="pay-history-link">
+            <div className="min-w-0">
+              <strong>{order.display_name || order.package_code}</strong>
+              <p className="pay-muted text-sm">{date(order.created_at)}</p>
+              <code className="pay-muted break-all text-xs">{order.code}</code>
+            </div>
+            <div className="flex flex-wrap items-center justify-between gap-3 sm:justify-end">
+              <Status order={order}/><strong>{money(order.amount)}</strong><ArrowRight size={17}/>
+            </div>
+          </Link>
+        </li>)}</ul>}
+      {(page > 0 || has_more) && <nav className="pay-heading mt-4" aria-label={t('history')}>
+        <button type="button" className="pay-btn" disabled={!page} onClick={() => setPage(page-1)}>{t('previous')}</button>
+        <span>{t('page',{page:page+1})}</span>
+        <button type="button" className="pay-btn" disabled={!has_more} onClick={() => setPage(page+1)}>{t('nextPage')}</button>
+      </nav>}
+    </section>
+  </>
+}
+
+function CancelForm({ order, done, close }: {order: Order; done: (value: OrderDetail) => void; close: () => void}) {
+  const { t, money } = useCopy()
+  const [reason,setReason] = useState('')
+  const lock = useRef(false)
+  const [busy,setBusy] = useState(false)
+  const [failed,setFailed] = useState(false)
+  async function submit() {
+    if (lock.current || !reason.trim()) return
+    lock.current = true
+    setBusy(true)
+    try {
+      done(await cancelOrder(order.code, reason.trim()))
+    } catch {
+      setFailed(true)
+      setBusy(false)
+      lock.current = false
+    }
+  }
+  return <form className="pay-note space-y-3" onSubmit={e => {e.preventDefault();void submit()}}>
+    <h3 className="text-lg font-bold">{t('cancelTitle')}</h3>
+    <p>{t('cancelOrder',{name:order.display_name || order.package_code, amount:money(order.amount)})}</p>
+    <code className="block break-all">{order.code}</code>
+    <label className="block">{t('reason')}
+      <textarea rows={2} value={reason} maxLength={500} required disabled={busy}
+        className="mt-2 block w-full rounded-xl border border-[color:var(--border)] bg-[color:var(--bg-elevated)] p-3"
+        onChange={e=>setReason(e.target.value)}/>
+    </label>
+    {failed && <Problem message="cancelError"/>}
+    <div className="flex flex-wrap gap-3">
+      <button className="pay-btn" type="button" disabled={busy} onClick={close}>{t('keep')}</button>
+      <button className="pay-btn pay-primary" type="submit" disabled={!reason.trim() || busy}>
+        {busy ? t('updating') : t('cancelConfirm')}
+      </button>
+    </div>
+  </form>
+}
+
+function PendingActions({ uid, order }: {uid: number; order: OrderDetail}) {
+  const { t } = useCopy()
+  const [ask, setAsk] = useState(false)
+  const [error, setError] = useState(false)
+  const [busy, setBusy] = useState(false)
+  const lock = useRef(false)
+  const client = useQueryClient()
+  const refresh = useRefreshBilling(uid)
+  const navigate = useNavigate()
+  const detail = keys.detail(uid,order.code)
+  async function resume() {
+    if (lock.current) return
+    lock.current = true
+    setBusy(true)
+    try {
+      const next = await resumeOrder(order.code)
+      if (next.amount !== order.amount) throw Error('order_mismatch')
+      goToGateway(next)
+    } catch {
+      setError(true)
+      setBusy(false)
+      lock.current = false
+      void client.invalidateQueries(detail)
+    }
+  }
+  function done(value: OrderDetail) {
+    client.setQueryData(detail, value)
+    void refresh()
+    navigate(orderPath(order.code), {replace:true})
+  }
+  if (ask) return <CancelForm order={order} close={()=>setAsk(false)} done={done}/>
+  return <div className="space-y-3">
+    {error && <Problem message="resumeError"/>}
+    <div className="flex flex-wrap gap-3">
+      <button className="pay-btn pay-primary" type="button" disabled={busy} onClick={() => void resume()}>
+        {busy ? t('updating') : t('resume')}</button>
+      <button className="pay-btn" type="button" disabled={busy} onClick={()=>setAsk(true)}>{t('cancel')}</button>
+    </div>
+  </div>
+}
+
+export function Receipt({ order }: {order: OrderDetail}) {
+  const { t, money, date, term } = useCopy()
+  const period = order.subscription
+  const printable = isSettled(order.state) && !order.needs_review
+  return <article className="pay-receipt theme-card pay-panel space-y-4">
+    <header className="pay-heading">
+      <h2 className="text-xl font-semibold">{printable ? t('receipt') : t('detail')}</h2>
+      {printable && <button type="button" className="pay-btn pay-no-print" onClick={() => window.print()}>
+        <Printer size={16}/>{t('print')}</button>}
+    </header>
+    <div className="hidden print:block"><Sandbox/></div>
+    <dl>
+      <Row label={t('reference')}><code className="break-all">{order.code}</code></Row>
+      <Row label={t('plan')}>{order.display_name || order.package_code} · {t('version',{version:order.version})}</Row>
+      <Row label={t('orderState')}><Status order={order}/></Row>
+      <Row label={t('createdAt')}>{date(order.created_at)}</Row>
+      {order.paid_at && <Row label={t('paidAt')}>{date(order.paid_at)}</Row>}
+      {isOpen(order.state) && <Row label={t('payBefore')}>{date(order.expires_at)}</Row>}
+      <Row label={t('termLabel')}>{term(order)}</Row>
+      {period && <>
+        <Row label={t('validFrom')}>{date(period.starts_at)}</Row>
+        <Row label={t('validTo')}>{date(period.ends_at)}</Row>
+      </>}
+      <Row label={t('total')}>{money(order.amount)}</Row>
+      {order.refunded > 0 && <>
+        <Row label={t('refundTotal')}>{money(order.refunded)}</Row>
+        <Row label={t('net')}>{money(order.amount-order.refunded)}</Row>
+      </>}
+    </dl>
+    {order.refunds.map((row, i) => <p key={i} className="text-sm">{t('refundEntry',{
+      amount:money(row.amount), date:date(row.settled_at || row.created_at),
+      state:t('refund.' + row.state,{defaultValue:t('states.review')}),
+    })}</p>)}
+    {printable && <p className="pay-muted text-sm">{t('printNote')}</p>}
+  </article>
+}
+
+function Result({ order, timedOut, recheck, result, checking }: {
+    order: OrderDetail; timedOut: boolean; recheck: () => void; result: boolean; checking: boolean
+}) {
+  const { t, date } = useCopy()
+  const kind = resultKind(order)
+  const pending = kind === 'pending'
+  const ok = kind === 'paid'
+  const Icon = ok ? CheckCircle : pending || kind === 'review' ? Clock : XCircle
+  return <section className="theme-card pay-panel pay-no-print space-y-3" role="status">
+    <div className="pay-inline">
+      <Icon className="shrink-0" size={22} aria-hidden="true"/>
+      <h2 data-outcome={kind} className="text-lg font-semibold">{t('states.' + kind)}</h2>
+    </div>
+    <p>{t('outcome.' + kind)}</p>
+    {ok && order.subscription && <p>{t('effective',{date:date(order.subscription.starts_at)})}</p>}
+    {pending && result && <p>{timedOut ? t('waitEnded') : t('polling')}</p>}
+    <div className="flex flex-wrap items-center gap-3">
+      {(pending || kind === 'review') && <button type="button" className="pay-btn" disabled={checking}
+        onClick={recheck}>{checking ? t('checking') : t('checkAgain')}</button>}
+      {!pending && kind !== 'review' && <Link className="pay-btn pay-primary" to={paymentsPath}>
+        {ok ? t('viewUpdated') : t('chooseAgain')}
+      </Link>}
+      <HistoryLink />
+    </div>
+  </section>
+}
+
+export function OrderPage({uid,code,result}: {uid: number; code: string; result: boolean}) {
+  const { t } = useCopy()
+  const refresh = useRefreshBilling(uid)
+  const [timedOut,setTimedOut] = useState(false)
+  const [attempt,setAttempt] = useState(0)
+  const last = useRef('')
+  const query = useQuery(keys.detail(uid,code), ({ signal }) => readOrder(code,signal), {
+    retry: false, cacheTime: 0, refetchOnWindowFocus: false, refetchOnMount:'always',
+    refetchInterval: row => result && !timedOut && row && resultKind(row) === 'pending' ? 2000 : false,
+  })
+  const row = query.data
+  const waiting = row && resultKind(row) === 'pending'
+  useEffect(() => {
+    if (!result || !waiting) return
+    const timer = window.setTimeout(() => setTimedOut(true), pollTimeout)
+    return () => clearTimeout(timer)
+  }, [result,waiting,attempt])
+  useEffect(() => {
+    if (!row || last.current === row.state) return
+    last.current = row.state
+    if (!isOpen(row.state)) void refresh()
+  }, [row,refresh])
+  const retry = () => {
+    setTimedOut(false)
+    setAttempt(n=>n+1)
+    void query.refetch()
+  }
+  if (query.isError) return <Problem message="statusError" retry={retry}/>
+  if (!row) return <Wait/>
+  return <div className="mx-auto max-w-3xl space-y-4">
+    <Heading title={result ? t('result') : t('detail')} />
+    <Result order={row} timedOut={timedOut} recheck={retry} result={result} checking={query.isFetching}/>
+    {waiting && (!result || timedOut) && <PendingActions uid={uid} order={row}/>}
+    <Receipt order={row} />
+    {isSettled(row.state) && <div className="pay-no-print"><Membership uid={uid}/></div>}
+  </div>
+}

@@ -18,6 +18,9 @@ from .services.ai_gateway import AiRequestContext, gateway
 from .services.ai_quota import sessions as quota_sessions
 from .services.ai_usage import UsageWorker
 from .services.ai_packages import schedule_loop
+from .api import payments
+from .services.ai_billing import billing_loop
+from .services.payment_gateways import check_settings
 from .services import badge_events
 from .services.kanji_dictionary_service import kanji_dictionary_service
 from .services.avatar_media import cleanup_loop, stop_cleanup
@@ -34,6 +37,8 @@ logger = logging.getLogger(__name__)
 # Create database tables
 @asynccontextmanager
 async def lifespan(app: FastAPI):
+    check_settings()
+    logging.getLogger("uvicorn.access").addFilter(payments.RedactPaymentQuery())
     # Startup
     if settings.app_environment == "production" and (
             not settings.secret_key.strip() or settings.secret_key.startswith(("your-secret-key", "change-me"))):
@@ -76,6 +81,7 @@ async def lifespan(app: FastAPI):
     badge_worker = asyncio.create_task(badge_events.run_worker())
     room_worker = asyncio.create_task(minigame_rooms.run_room_worker())
     package_worker = asyncio.create_task(schedule_loop(SessionLocal))
+    billing_worker = asyncio.create_task(billing_loop(SessionLocal))
     usage_worker = UsageWorker(SessionLocal, maintain=True)
     usage_worker.__enter__()
     gateway.quota_factory = quota_sessions()
@@ -85,7 +91,8 @@ async def lifespan(app: FastAPI):
         badge_worker.cancel()
         room_worker.cancel()
         package_worker.cancel()
-        await asyncio.gather(badge_worker, room_worker, package_worker, return_exceptions=True)
+        billing_worker.cancel()
+        await asyncio.gather(badge_worker, room_worker, package_worker, billing_worker, return_exceptions=True)
         await stop_cleanup(avatar_cleanup)
         await asyncio.to_thread(usage_worker.__exit__, None, None, None)
         gateway.quota_factory = None
@@ -131,6 +138,7 @@ app.add_middleware(
 
 # Include routers
 app.include_router(auth.router)
+app.include_router(payments.router)
 app.include_router(badges.router)
 app.include_router(badges.router, prefix="/api")
 app.include_router(shiritori.router)
@@ -152,6 +160,9 @@ app.include_router(ai_plans.router)
 app.include_router(ai_plans.router, prefix="/api")
 app.include_router(admin_ai.router)
 app.include_router(admin_ai_packages.router)
+from .api import admin_accounts, admin_shop
+app.include_router(admin_accounts.router)
+app.include_router(admin_shop.router)
 app.include_router(admin_auth.router)
 app.include_router(chat_feedback.router)
 app.include_router(chat_feedback.router, prefix="/api")

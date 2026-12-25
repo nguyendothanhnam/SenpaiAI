@@ -30,6 +30,7 @@ MODELS = [m.User, m.UserBadge, m.WeeklyLearningGoal, m.ChatFolder, m.ChatConvers
           m.ChatHistory, m.VoiceConversation, m.ChatAnswerFeedback, m.GrammarTranslationReport, m.MinigameRewardRound,
           m.AiAdmin, m.AiPlanAssignment, m.AiTokenUsage, m.AiUsageEvent, m.AiUsageDaily,
           m.AiPackageAssignment, m.AiPackageLimitOverride, m.AiQuotaEntry,
+          m.AiOrder, m.AiPayment, m.AiOrderEvent, m.AiSubscription, m.AiRefund, m.AiOrderRequest,
           m.LearningSession, m.DailyTask, m.DailyTaskItem, m.StudyItemStat,
           m.UserGameProfile, m.PointTransaction, m.UserUnlockedItem,
           m.UserPet, m.PetEvent, m.PetInventory, m.PetEquipment,
@@ -48,7 +49,13 @@ FIELDS = {'minigame_reward_rounds':['id','user_id','client_id','game','level','s
  'user_badges': ['user_id', 'badge_code', 'tier', 'earned_at', 'progress_snapshot', 'coins_granted', 'seen_at', 'pin_slot'],
  'ai_admins': ['user_id'],
  'ai_plan_assignments': ['user_id', 'plan_code', 'assigned_at'],
- 'ai_package_assignments': ['id', 'user_id', 'package_code', 'pinned_version', 'starts_at', 'ends_at', 'reason'],
+ 'ai_order_requests': ['order_code', 'created_at'],
+ 'ai_orders': ['code','package_code','version','amount','currency','state','provider','sandbox','created_at','expires_at','paid_at'],
+ 'ai_payments': ['order_code','amount','currency','state','created_at'],
+ 'ai_order_events': ['order_code','kind','before','after','created_at'],
+ 'ai_subscriptions': ['id','order_code','package_code','version','source','starts_at','ends_at','grace_until','state','renewed_from'],
+ 'ai_refunds': ['order_code','amount','state','created_at','settled_at'],
+ 'ai_package_assignments': ['id', 'user_id', 'package_code', 'pinned_version', 'starts_at', 'ends_at', 'reason', 'source'],
  'ai_package_limit_overrides': ['user_id', 'kind', 'value', 'expires_at', 'reason', 'created_at'],
  'ai_quota_entries': ['id', 'user_id', 'day', 'started_at', 'feature', 'kind', 'reserved_tokens',
                       'charged_tokens', 'settled', 'violation'],
@@ -70,6 +77,9 @@ FIELDS = {'minigame_reward_rounds':['id','user_id','client_id','game','level','s
            'email',
            'username',
            'is_active',
+           'last_login_at',
+           'locked_at',
+           'locked_until',
            'role',
            'ai_locked',
            'created_at',
@@ -437,6 +447,8 @@ def export_statement(model, fields, user_id):
 
 
 def scoped(model, uid):
+    if model in (m.AiOrderEvent, m.AiPayment, m.AiRefund):
+        return model.order_code.in_(select(m.AiOrder.code).where(m.AiOrder.user_id == uid))
     if model is m.User:
         return model.id == uid
     if model is m.DailyTaskItem:
@@ -459,6 +471,9 @@ def encode(value):
 def export_ai_data(db, user_id):
     assignment = db.get(m.AiPlanAssignment, user_id)
     return {
+        **{model.__tablename__: [dict(r) for r in db.execute(
+            export_statement(model, FIELDS[model.__tablename__], user_id)).mappings()]
+           for model in (m.AiOrder, m.AiPayment, m.AiOrderEvent, m.AiSubscription, m.AiRefund)},
         **ai_summary(db, user_id),
         "assigned_at": assignment.assigned_at if assignment else None,
         "can_manage": db.get(m.User, user_id).role == "admin",

@@ -59,6 +59,7 @@ function Navigation() {
         <Stack.Screen name="placement" options={{ headerShown: true, title: i18n.t('title', { ns: 'placement' }), headerStyle: { backgroundColor: colors.card }, headerTintColor: colors.text }} />
         <Stack.Screen name="(tabs)" />
         <Stack.Screen name="ai-plan" options={{ headerShown: true, title: i18n.t('aiPlans.title', { ns: 'settings' }), headerStyle: { backgroundColor: colors.card }, headerTintColor: colors.text }} />
+        <Stack.Screen name="payments" options={{ headerShown: true, title: i18n.t('title', { ns: 'payments' }), headerStyle: { backgroundColor: colors.card }, headerTintColor: colors.text }} />
         <Stack.Screen name="pets" options={{ headerShown: true, title: i18n.t('pageTitle', { ns: 'pets' }), headerStyle: { backgroundColor: colors.card }, headerTintColor: colors.text }} />
         <Stack.Screen name="badges" options={{ headerShown: true, title: i18n.t('badges.title', { ns: 'profile' }), headerStyle: { backgroundColor: colors.card }, headerTintColor: colors.text }} />
         {['listening', 'listening/[id]', 'learning', 'voice', 'listening-editor'].map(name => <Stack.Screen key={name} name={name} options={{ headerShown: true, title: t(name === 'learning' ? 'parity.learning' : name === 'voice' ? 'parity.voice' : 'parity.listening'), headerStyle: { backgroundColor: colors.card }, headerTintColor: colors.text }} />)}

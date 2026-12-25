@@ -1,4 +1,5 @@
 {
+  "checkoutBrowser": "Trình duyệt sẽ mở cổng thử nghiệm. Sau khi hoàn tất, hãy chọn mở ứng dụng hoặc tự quay lại đây để kiểm tra đơn.",
   "avatarPhotoPermission": "Cho phép SenpaiAI mở thư viện ảnh để bạn chọn ảnh đại diện.",
   "placement": {
     "purpose": "Tìm điểm bắt đầu phù hợp qua từ vựng, kanji, ngữ pháp, đọc và nghe. Chọn bài thích ứng hoặc kiểm tra cấp độ dự kiến.",

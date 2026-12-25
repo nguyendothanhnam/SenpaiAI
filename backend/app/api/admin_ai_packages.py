@@ -8,12 +8,12 @@ from fastapi.routing import APIRoute
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from ..core.auth import require_admin
+from ..core.auth import require_admin_session
 from ..core.database import get_db
 from ..models import database as m
 from ..models.ai_package import (
     Activation, Assignment, Code, Confirmed, Draft, DraftChange, LimitKind, LockChange,
-    NewPackage, OverrideChange, PackageChange, Reason, RemoveOverride,
+    NewPackage, OverrideChange, PackageChange, Reason, RemoveOverride, Retirement,
 )
 from ..services import ai_packages as plans
 from ..services.admin_access import lock_access_changes
@@ -38,9 +38,13 @@ router = APIRouter(prefix="/api/admin/ai", tags=["admin-ai-packages"], include_i
                    dependencies=[Depends(limit_admin_reads)], route_class=PackageRoute)
 
 
-def editor(user: m.User = Depends(require_admin), db: Session = Depends(get_db)):
+def editor(session=Depends(require_admin_session), db: Session = Depends(get_db)):
+    user, sid = session
     actor = user.id
     lock_access_changes(db)
+    if not db.scalar(select(m.AuthSession.id).where(m.AuthSession.id == sid, m.AuthSession.user_id == actor,
+                                                    m.AuthSession.revoked.is_(False))):
+        raise HTTPException(401, "session_expired")
     if db.scalar(select(m.User.id).where(m.User.id == actor, m.User.role == "admin",
                                         m.User.is_active.is_(True))) is None:
         raise HTTPException(403, "forbidden")
@@ -130,9 +134,9 @@ def impact(code: Code, number: int = Path(ge=1, le=2_147_483_647),
 
 
 @router.post("/packages/{code}/versions/{number}/retire")
-def retire(code: Code, body: Confirmed, number: int = Path(ge=1, le=2_147_483_647),
+def retire(code: Code, body: Retirement, number: int = Path(ge=1, le=2_147_483_647),
            admin: plans.PackageAdmin = Depends(editor)):
-    return saved(admin, admin.retire(code, number))
+    return saved(admin, admin.retire(code, number, body.reason))
 
 
 @router.post("/package-assignments")

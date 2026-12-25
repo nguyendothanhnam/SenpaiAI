@@ -1,0 +1,97 @@
+.pay-page, .pay-panel, .pay-reminder {
+  color: var(--text);
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.pay-panel { padding: clamp(1rem, 2vw, 1.5rem); }
+.pay-muted, .pay-row dt { color: var(--text-muted); }
+.pay-heading, .pay-row, .pay-inline, .pay-sandbox, .pay-tabs, .pay-btn, .pay-reminder {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: .65rem;
+}
+.pay-heading, .pay-row { justify-content: space-between; }
+.pay-row { align-items: baseline; padding: .7rem 0; border-top: 1px solid var(--border); }
+.pay-row dd { font-weight: 600; margin-inline-start: auto; text-align: end; min-width: 0; }
+.pay-tabs, .pay-tag, .pay-note, .pay-reminder, .pay-state {
+  border: 1px solid var(--border);
+  background: var(--bg-elevated);
+  border-radius: .85rem;
+}
+.pay-tabs { padding: .25rem; gap: .25rem; max-width: 100%; }
+.pay-tabs a, .pay-btn, .pay-button-icon, .pay-link {
+  min-height: 44px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: .45rem;
+  padding: .6rem 1rem;
+  border-radius: .7rem;
+  font-size: .92rem;
+  font-weight: 600;
+  text-align: center;
+}
+.pay-btn { background: var(--bg-elevated); border: 1px solid var(--border); }
+.pay-primary, .pay-tabs a.active {
+  background: var(--primary);
+  color: var(--primary-contrast);
+  border-color: var(--primary);
+}
+.pay-link { padding-inline: .3rem; text-decoration: underline; text-underline-offset: .25rem; cursor: pointer; }
+.pay-button-icon { width: 44px; padding: .5rem; }
+.pay-page button:disabled { opacity: .56; cursor: not-allowed; }
+.pay-page :is(a, button, summary, textarea, input):focus-visible,
+.pay-reminder :focus-visible, .pay-panel :focus-visible { outline: 3px solid var(--primary); outline-offset: 3px; }
+.pay-btn:not(:disabled):hover, .pay-tabs a:hover { box-shadow: inset 0 0 0 2px var(--text); }
+.pay-btn svg, .pay-inline svg, .pay-reminder svg, .pay-sandbox svg { flex-shrink: 0; }
+.pay-price { font-size: clamp(1.35rem, 3vw, 1.75rem); font-weight: 750; font-variant-numeric: tabular-nums; }
+.pay-offer { display: grid; gap: 1rem; grid-template-rows: auto auto auto 1fr; min-width: 0; }
+.pay-offer[data-current="true"] { outline: 2px solid var(--primary); outline-offset: -2px; }
+.pay-offer .pay-row { font-size: .9rem; }
+.pay-tag, .pay-state { display: inline-block; padding: .3rem .65rem; font-size: .825rem; font-weight: 600; }
+.pay-tag, .pay-state[data-state="paid"] { background: var(--accent); }
+.pay-note, .pay-reminder, .pay-sandbox { padding: .85rem 1rem; font-size: .94rem; }
+.pay-sandbox, .pay-reminder {
+  background: var(--bg-elevated);
+  border: 1px solid var(--border);
+  border-inline-start: .3rem solid var(--primary);
+  border-radius: .9rem;
+}
+.pay-sandbox { font-weight: 600; }
+.pay-reminder { align-items: flex-start; }
+.pay-usage progress { margin-top: .4rem; width: 100%; height: .55rem; accent-color: var(--primary); }
+.pay-history-link { display: grid; align-items: center; grid-template-columns: minmax(0, 1fr) auto; gap: 1rem; padding: 1.1rem .25rem; }
+.pay-history-link:hover { background:var(--bg-elevated); }
+.pay-history-item + .pay-history-item { border-top: 1px solid var(--border); }
+@media (max-width: 639px) {
+  .pay-history-link { grid-template-columns: minmax(0,1fr); gap: .5rem; }
+  .pay-btn { flex-grow: 1; padding-inline: .65rem; }
+  .pay-tabs { width: 100%; }
+  .pay-tabs a { flex: 1; min-width: 6rem; padding-inline: .25rem; }
+  .pay-row { font-size: .9rem; }
+  .pay-reminder .pay-link { order: 3; width: 100%; }
+}
+@media print {
+  body:has(.pay-receipt) {
+    --text: CanvasText !important; --text-muted: CanvasText !important;
+    --bg-elevated: Canvas !important; --border: GrayText !important;
+    color-scheme:light; background:Canvas !important;
+  }
+  body:has(.pay-receipt) :is(.theme-shell, .theme-app, main, .pay-page, .pay-receipt) {
+    background:Canvas !important;
+    box-shadow:none !important;
+    color:CanvasText !important;
+    min-height:0 !important;
+    margin:0 !important;
+    padding:0 !important;
+    max-width:none !important;
+    border:0 !important;
+    filter:none !important;
+    backdrop-filter:none !important;
+  }
+  body:has(.pay-receipt) :is(aside, nav, header:not(.pay-receipt header), img, .fixed, .theme-overlay, .pay-no-print),
+  .pay-page:has(.pay-receipt) > :not(:has(.pay-receipt)) { display:none !important; }
+  .pay-receipt { break-inside: avoid; }
+  .pay-receipt * { color:CanvasText !important; background:Canvas !important; }
+}

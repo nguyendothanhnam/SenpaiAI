@@ -1,44 +1,53 @@
-import { useRef, useState, type ReactNode } from 'react'
+import { Loader2, LineChart, List } from 'lucide-react'
+import { EmptyStateCard, ErrorStateCard } from './DashboardCards'
+import { useId, useRef, useState, type ReactNode } from 'react'
 import { useQueryClient } from 'react-query'
 import { useTranslation } from 'react-i18next'
 import { confirmDialog } from '../dialogs/queue'
 import { getErrorMessage } from '../../utils/getErrorMessage'
 import { barWidths, dailyValues } from './logic'
 
-export const field = 'min-h-11 w-full rounded-lg border border-[color:var(--border)] bg-[color:var(--bg)] px-3 py-2 text-[color:var(--text)]'
-export const button = 'inline-flex min-h-11 items-center justify-center rounded-lg border border-[color:var(--border)] px-3 py-2 text-sm font-medium hover:bg-[color:var(--accent)] disabled:opacity-50'
-export const primary = button + ' bg-[color:var(--primary)] text-[color:var(--primary-contrast)] hover:bg-[color:var(--primary)] hover:opacity-90'
+export const field = 'admin-field'
+export const button = 'admin-btn'
+export const primary = 'admin-btn admin-primary'
 export const queryOptions = { retry: false, refetchOnWindowFocus: false, staleTime: 15_000 }
 
-export function Panel({ title, children }: { title: string; children: ReactNode }) {
-  return <section className="theme-card min-w-0 space-y-4 p-4 sm:p-6">
-    <h2 className="text-lg font-semibold">{title}</h2>
+export function Panel({ title, children, action }: { title: string; children: ReactNode; action?: ReactNode }) {
+  return <section className="admin-card space-y-4 p-4 lg:p-[18px]">
+    <div className="flex flex-wrap items-center justify-between gap-2">
+      <h2 className="text-base font-bold tracking-tight">{title}</h2>
+      {action}
+    </div>
     {children}
   </section>
 }
 
 export function Table({ label, columns, children }: { label: string; columns: string[]; children: ReactNode }) {
-  return <div role="region" aria-label={label} tabIndex={0} className="overflow-x-auto rounded-lg border border-[color:var(--border)]">
-    <table aria-label={label} className="w-full min-w-[36rem] text-left text-sm">
-      <thead className="bg-[color:var(--accent)]"><tr>{columns.map(value =>
-        <th key={value} scope="col" className="px-3 py-3 font-semibold">{value}</th>)}</tr></thead>
-      <tbody className="divide-y divide-[color:var(--border)] [&_td]:px-3 [&_td]:py-2 [&_td]:align-top">{children}</tbody>
+  return <div role="region" aria-label={label} tabIndex={0} className="max-w-full overflow-x-auto rounded-xl border border-[color:var(--border)]">
+    <table aria-label={label} className="admin-table min-w-[36rem]">
+      <thead><tr>{columns.map(value => <th key={value} scope="col">{value}</th>)}</tr></thead>
+      <tbody>{children}</tbody>
     </table>
   </div>
 }
 
-export function State({ query, empty }: { query: { isLoading: boolean; isError: boolean; error?: unknown; refetch: () => unknown }; empty?: boolean }) {
+type QueryState = { isLoading: boolean; isError: boolean; error?: unknown; refetch: () => unknown }
+
+export function State({ query, empty, children }: { query: QueryState; empty?: boolean; children?: ReactNode }) {
   const { t } = useTranslation('adminAi')
-  if (query.isLoading) return <p role="status">{t('loading')}</p>
-  if (query.isError) return <div role="alert" className="space-y-2">
-    <p>{getErrorMessage(query.error)}</p>
-    <button type="button" className={button} onClick={() => void query.refetch()}>{t('retry')}</button>
-  </div>
-  return empty ? <p className="text-[color:var(--text-muted)]">{t('empty')}</p> : null
+  if (query.isLoading) return <p className="flex items-center justify-center gap-2 p-5" role="status">
+    <Loader2 className="motion-safe:animate-spin" aria-hidden size={17}/>{t('loading')}
+  </p>
+  if (query.isError) return <ErrorStateCard message={getErrorMessage(query.error)} retry={query.refetch} />
+  return empty ? <EmptyStateCard>
+    <p className="text-sm text-[color:var(--text-muted)]">{t('dashboard.emptyHelp')}</p>
+    {children}
+  </EmptyStateCard> : null
 }
 
 export function Pager({ page, next, onPage }: { page: number; next?: boolean; onPage: (value: number) => void }) {
   const { t } = useTranslation('adminAi')
+  if (next === undefined || (!page && !next)) return null
   return <nav aria-label={t('pagination')} className="flex flex-wrap items-center gap-3">
     <button type="button" className={button} disabled={!page} onClick={() => onPage(page - 1)}>{t('previous')}</button>
     <span aria-live="polite">{t('page', { page: page + 1 })}</span>
@@ -46,18 +55,21 @@ export function Pager({ page, next, onPage }: { page: number; next?: boolean; on
   </nav>
 }
 
-export function Bars({ title, data }: { title: string; data: { label: string; value: number }[] }) {
+export function Bars({ title, data, model = false }: {
+  title: string; data: { label: string; value: number }[]; model?: boolean
+}) {
   const { t, i18n } = useTranslation('adminAi')
   const widths = barWidths(data.map(row => row.value))
-  return <Panel title={title}>{!data.length ? <p>{t('empty')}</p> :
-    <ul className="space-y-3">{data.map(({ label, value }, index) => <li key={label} className="space-y-1">
-      <div className="flex min-w-0 justify-between gap-3 text-sm">
-        <span className="break-all">{label}</span><span className="shrink-0 tabular-nums">{value.toLocaleString(i18n.language)}</span>
+  return <Panel title={title}>{!data.length ? <p className="text-sm text-[color:var(--text-muted)]">{t('empty')}</p> :
+    <ul className="max-h-36 space-y-3 overflow-y-auto pr-1">{data.map(({ label, value }, index) => <li key={label} className="space-y-1.5">
+      <div className="flex min-w-0 justify-between gap-3 text-[13px]">
+        <span className="truncate" title={label}>{label}</span>
+        <strong className="shrink-0 tabular-nums">{value.toLocaleString(i18n.language)}</strong>
       </div>
-      <svg aria-hidden="true" viewBox="0 0 100 5" preserveAspectRatio="none" className="h-2 w-full">
-        <rect width="100" height="5" rx="1" fill="var(--accent)" />
-        <rect width={widths[index]} height="5" rx="1" fill="var(--primary)" />
-      </svg>
+      <div className="h-1.5 rounded-full bg-[color:var(--subtle)]">
+        <div className={'h-full rounded-full ' + (model ? 'bg-violet-500' : 'bg-[color:var(--primary)]')}
+          style={{width: widths[index] + '%'}} />
+      </div>
     </li>)}</ul>}
   </Panel>
 }
@@ -67,22 +79,65 @@ export function Timeline({ title, start, end, rows }: {
 }) {
   const { t, i18n } = useTranslation('adminAi')
   const data = dailyValues(start, end, rows)
+  const [list, setList] = useState(false)
+  const [point, setPoint] = useState<number>()
+  const id = useId()
   const max = Math.max(1, ...data.map(row => row.value))
-  const coordinates = data.map((row, index) => [5 + (data.length === 1 ? 155 : index / (data.length - 1) * 310), 95 - row.value / max * 86])
-  const date = (value: string) => new Intl.DateTimeFormat(i18n.language, { dateStyle: 'medium', timeZone: 'UTC' }).format(new Date(value))
-  return <Panel title={title}>{!data.length ? <p>{t('empty')}</p> : <>
-    <svg role="img" aria-label={title} viewBox="0 0 320 104" className="h-36 w-full sm:h-52" preserveAspectRatio="none">
-      {[9, 52, 95].map(y => <line key={y} x1={5} x2={315} y1={y} y2={y} stroke="var(--border)" vectorEffect="non-scaling-stroke" />)}
-      <polyline points={coordinates.map(point => point.join(',')).join(' ')} fill="none" stroke="var(--primary)" strokeWidth={2} vectorEffect="non-scaling-stroke" />
-      {coordinates.length === 1 && <circle cx={coordinates[0][0]} cy={coordinates[0][1]} r={3} fill="var(--primary)" />}
-    </svg>
-    <div className="flex justify-between gap-2 text-xs text-[color:var(--text-muted)]"><span>{date(start)}</span><span>{date(end)}</span></div>
-    <details><summary className="cursor-pointer text-sm">{t('showDailyValues')}</summary>
-      <dl className="max-h-60 space-y-1 overflow-y-auto pt-2 text-sm">{data.map(row => <div key={row.day} className="flex justify-between">
-        <dt>{date(row.day)}</dt><dd>{row.value.toLocaleString(i18n.language)}</dd>
-      </div>)}</dl>
-    </details>
-  </>}</Panel>
+  const top = max < 4 ? 4 : Math.ceil(max / 4) * 4
+  const chart = data.map((row, index) => ({
+    ...row, x: data.length === 1 ? 50 : index / (data.length - 1) * 100, y: 100 - row.value / top * 100,
+  }))
+  const path = chart.map(({ x, y }) => x + ',' + y).join(' ')
+  const date = new Intl.DateTimeFormat(i18n.language, { day: '2-digit', month: '2-digit', timeZone: 'UTC' })
+  const full = new Intl.DateTimeFormat(i18n.language, { dateStyle: 'medium', timeZone: 'UTC' })
+  const compact = new Intl.NumberFormat(i18n.language, { notation: 'compact', maximumFractionDigits: 1 })
+  const hovered = point === undefined ? undefined : chart[point]
+  const ticks = new Set(Array.from({length: Math.min(5, chart.length)}, (_, i) =>
+    Math.round(i * (chart.length - 1) / Math.max(1, Math.min(5, chart.length) - 1))))
+  const toggle = <button type="button" className="inline-flex items-center gap-1.5 rounded-md text-xs font-semibold text-[color:var(--ink)]"
+    aria-pressed={list} onClick={() => setList(value => !value)}>
+    {list ? <LineChart size={15}/> : <List size={15}/>}{t(list ? 'dashboard.chart' : 'showDailyValues')}
+  </button>
+  return <Panel title={title} action={toggle}>
+    {!chart.length ? <p>{t('empty')}</p> : list ?
+      <dl className="max-h-72 divide-y divide-[color:var(--border)] overflow-y-auto pr-2">
+        {chart.map(row => <div key={row.day} className="flex justify-between py-2">
+          <dt>{full.format(new Date(row.day))}</dt><dd className="font-semibold tabular-nums">{row.value.toLocaleString(i18n.language)}</dd>
+        </div>)}
+      </dl> :
+      <div className="admin-timeline relative mb-2 ml-10 mr-4 h-52 pb-7 pt-4 text-xs text-[color:var(--text-muted)] sm:h-64">
+        <div className="relative h-full" onPointerLeave={() => setPoint(undefined)}>
+          {[0,1,2,3,4].map(step => <div key={step} className="absolute w-full border-t border-dashed border-[color:var(--border)]" style={{bottom: step * 25 + '%'}}>
+            <span className="absolute right-full mr-2 -translate-y-1/2">{compact.format(step * top / 4)}</span>
+          </div>)}
+          <svg viewBox="0 0 100 100" preserveAspectRatio="none" className="absolute inset-0 h-full w-full overflow-visible" role="img" aria-label={title}>
+            <defs><linearGradient id={id} x1="0" x2="0" y1="0" y2="1">
+              <stop stopColor="var(--primary)" stopOpacity=".22" />
+              <stop offset="1" stopColor="var(--primary)" stopOpacity=".015" />
+            </linearGradient></defs>
+            <polygon points={'0,100 ' + path + ' 100,100'} fill={'url(#' + id + ')'} />
+            <polyline points={path} fill="none" stroke="var(--primary)" strokeWidth="2.5" strokeLinejoin="round" vectorEffect="non-scaling-stroke" />
+          </svg>
+          {chart.map(({ day, value, x, y }, index) => <div key={day}>
+            {(chart.length <= 31 || index === point) && <span className="absolute h-2 w-2 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-[color:var(--primary)] bg-[color:var(--card)]"
+              style={{left:x+'%',top:y+'%'}} />}
+            {ticks.has(index) && <span className="absolute top-full mt-3 -translate-x-1/2 whitespace-nowrap"
+              style={{left:x+'%'}}>{date.format(new Date(day))}</span>}
+            <button type="button" tabIndex={chart.length <= 31 || ticks.has(index) ? 0 : -1}
+              className="absolute inset-y-0 -translate-x-1/2 hover:bg-orange-500/5"
+              aria-label={full.format(new Date(day)) + ' · ' + value.toLocaleString(i18n.language)}
+              style={{left:x+'%', width:Math.min(15,100 / Math.max(1,chart.length-1))+'%'}}
+              onFocus={() => setPoint(index)} onBlur={() => setPoint(undefined)}
+              onPointerEnter={() => setPoint(index)} onClick={() => setPoint(index)} />
+          </div>)}
+          {hovered && <div role="tooltip" className="pointer-events-none absolute z-10 w-max rounded-lg bg-slate-900 px-3 py-2 text-white shadow-md"
+            style={{left:'clamp(58px,'+hovered.x+'%,100% - 58px)',top:hovered.y+'%',transform:'translate(-50%,'+(hovered.y<32?'12px':'calc(-100% - 12px)')+')'}}>
+            <p>{full.format(new Date(hovered.day))}</p>
+            <strong>{hovered.value.toLocaleString(i18n.language)} {t('tokens')}</strong>
+          </div>}
+        </div>
+      </div>}
+  </Panel>
 }
 
 export function dateTime(value: string | null, language: string, zone: string) {

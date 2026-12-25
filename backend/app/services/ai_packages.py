@@ -38,8 +38,12 @@ def package_view(row):
     return {key: getattr(row, key) for key in ("code", "name", "description", "enabled")}
 
 
+OFFER_FIELDS = ("price_vnd", "term_count", "term_unit", "display_name", "benefits", "tier")
+
+
 def version_view(row):
     return {
+        "offer": {key: getattr(row, key) for key in OFFER_FIELDS} if row.for_sale else None,
         "package_code": row.package_code, "number": row.number, "state": row.state,
         "configuration": row.configuration, "notes": row.notes,
         "created_by": row.created_by, "created_at": stamp(row.created_at),
@@ -49,7 +53,7 @@ def version_view(row):
 
 
 def assignment_view(row):
-    return {"id": row.id, "user_id": row.user_id, "package_code": row.package_code,
+    return {"id": row.id, "user_id": row.user_id, "package_code": row.package_code, "source": row.source,
             "pinned_version": row.pinned_version, "starts_at": stamp(row.starts_at), "ends_at": stamp(row.ends_at),
             "assigned_by": row.assigned_by, "reason": row.reason}
 
@@ -78,14 +82,18 @@ class EffectiveVersions:
     def __init__(self, db, now, codes=None):
         row, package = m.AiPackageVersion, m.AiPackage
         stmt = select(row, package).join(package, package.code == row.package_code).where(
-            package.enabled.is_(True), row.withdrawn_at.is_(None),
             or_(row.activated_at.is_not(None), (row.state == "draft") & (row.effective_at <= now)),
         ).order_by(row.effective_at.desc(), row.number.desc())
         if codes is not None:
             stmt = stmt.where(row.package_code.in_(codes))
         self.latest = {}
         self.pinned = {}
+        self.purchased = {}
         for version, item in db.execute(stmt):
+            if version.activated_at and version.for_sale:
+                self.purchased[(item.code, version.number)] = (item, version)
+            if not item.enabled or version.withdrawn_at:
+                continue
             if version.state == "draft" and not valid_scheduled_version(version):
                 continue
             pair = item, version
@@ -94,6 +102,8 @@ class EffectiveVersions:
                 self.latest.setdefault(item.code, pair)
 
     def pick(self, assignment):
+        if assignment.source in {"paid", "free"}:
+            return self.purchased.get((assignment.package_code, assignment.pinned_version))
         if assignment.pinned_version is not None:
             return self.pinned.get((assignment.package_code, assignment.pinned_version))
         return self.latest.get(assignment.package_code)
@@ -233,6 +243,7 @@ def compare_versions(first, second):
 
     compare(first.configuration, second.configuration, "configuration")
     compare(first.notes, second.notes, "notes")
+    compare(version_view(first)["offer"], version_view(second)["offer"], "offer")
     return differences
 
 
@@ -336,6 +347,10 @@ class PackageAdmin:
 
     def change(self, code, body):
         row = get_package(self.db, code)
+        if body.enabled is not None and body.enabled != row.enabled and not body.reason and self.db.scalar(
+                select(m.AiPackageVersion.number).where(m.AiPackageVersion.package_code == code,
+                    m.AiPackageVersion.for_sale.is_(True)).limit(1)):
+            raise HTTPException(422, "offer_reason_required")
         if body.enabled is False and code == default_code(self.db):
             raise HTTPException(409, "ai_default_package_required")
         before = package_view(row)
@@ -345,7 +360,7 @@ class PackageAdmin:
                 setattr(row, key, value)
         after = package_view(row)
         if before != after:
-            self.log("ai_package_changed", before, after)
+            self.log("ai_package_changed", before, after, reason=body.reason)
         return after
 
     @staticmethod
@@ -358,6 +373,13 @@ class PackageAdmin:
 
     def new_draft(self, code, body):
         get_package(self.db, code)
+        offer = body.offer
+        if offer:
+            existing = self.db.scalar(select(m.AiPackageVersion).where(m.AiPackageVersion.offer_key == offer.request_key))
+            if existing:
+                if existing.package_code != code or any(getattr(existing, k) != getattr(offer, k) for k in OFFER_FIELDS):
+                    raise HTTPException(409, "offer_key_conflict")
+                return version_view(existing)
         previous = get_version(self.db, code, body.copy_from) if body.copy_from is not None else None
         patch = body.configuration.model_dump(exclude_unset=True) if body.configuration is not None else {}
         config = self.checked(Configuration.model_validate({**(previous.configuration if previous else {}), **patch}))
@@ -367,8 +389,14 @@ class PackageAdmin:
             notes=body.notes if body.notes is not None else previous.notes if previous else "",
             created_at=self.now, created_by=self.actor,
         )
+        if offer:
+            for key in OFFER_FIELDS:
+                setattr(row, key, getattr(offer, key))
+            row.for_sale, row.offer_key = True, offer.request_key
         self.db.add(row)
-        self.log("ai_draft_created", version_view(previous) if previous else None, version_view(row))
+        prior = previous or current_row(self.db, code)
+        self.log("ai_draft_created", version_view(prior) if prior else None, version_view(row),
+                 reason=offer.reason if offer else None)
         return version_view(row)
 
     def edit_draft(self, code, number, body):
@@ -394,6 +422,14 @@ class PackageAdmin:
             if when > self.now:
                 raise HTTPException(409, "ai_cannot_schedule_active_version")
             return version_view(row)
+        current = current_row(self.db, code)
+        if row.price_vnd and code == default_code(self.db):
+            raise HTTPException(409, "paid_default_forbidden")
+        if row.for_sale or (current and current.for_sale):
+            if not body.reason:
+                raise HTTPException(422, "price_reason_required")
+            self.log("ai_offer_activation", version_view(current) if current else None,
+                     version_view(row), reason=body.reason)
         if row.state == "retired" and row.activated_at is None:
             raise HTTPException(409, "ai_version_never_activated")
         self.checked(Configuration.model_validate(row.configuration))
@@ -408,21 +444,28 @@ class PackageAdmin:
             activate_now(self.db, row, self.now, self.actor)
         return version_view(row)
 
-    def retire(self, code, number):
+    def retire(self, code, number, reason=None):
         apply_due(self.db, self.now)
         row = get_version(self.db, code, number)
         if row.withdrawn_at is not None:
             return version_view(row)
+        if row.for_sale and not reason:
+            raise HTTPException(422, "offer_reason_required")
         if row.state == "active" and code == default_code(self.db):
             raise HTTPException(409, "ai_default_package_required")
         before = version_view(row)
         row.state, row.withdrawn_at = "retired", self.now
-        self.log("ai_version_retired", before, version_view(row))
+        self.log("ai_version_retired", before, version_view(row), reason=reason)
         return version_view(row)
 
     def set_default(self, code):
         apply_due(self.db, self.now)
         package = get_package(self.db, code)
+        if self.db.scalar(select(m.AiPackageVersion.number).where(
+                m.AiPackageVersion.package_code == code, m.AiPackageVersion.price_vnd > 0,
+                or_(m.AiPackageVersion.state == "active", (m.AiPackageVersion.state == "draft")
+                    & m.AiPackageVersion.effective_at.is_not(None)))):
+            raise HTTPException(409, "paid_default_forbidden")
         if not package.enabled or current_row(self.db, code) is None:
             raise HTTPException(409, "ai_package_has_no_active_version")
         row = self.db.get(m.AiPackageDefault, 1)
@@ -446,13 +489,13 @@ class PackageAdmin:
                 else versions.latest.get(package.code))
         if not pair:
             raise HTTPException(409, "ai_assignment_version_unavailable")
-        ids = set(self.db.scalars(select(m.User.id).where(m.User.id.in_(body.user_ids))).all())
+        ids = set(self.db.scalars(select(m.User.id).where(m.User.id.in_(body.user_ids), m.User.deleted_at.is_(None))).all())
         if len(ids) != len(body.user_ids):
             raise HTTPException(404, "account_not_found")
         rows = []
         for user_id in body.user_ids:
             previous = self.db.scalar(assignment_query(start).where(m.AiPackageAssignment.user_id == user_id).limit(1))
-            if previous is not None and previous.package_code == package.code and previous.pinned_version == body.pinned_version \
+            if previous is not None and previous.source == "admin" and previous.package_code == package.code and previous.pinned_version == body.pinned_version \
                     and utc(previous.ends_at) == end and previous.reason == body.reason \
                     and (body.starts_at is None or utc(previous.starts_at) == start):
                 rows.append(assignment_view(previous))
@@ -461,6 +504,9 @@ class PackageAdmin:
                                         starts_at=start, ends_at=end, assigned_by=self.actor, reason=body.reason)
             self.db.add(row)
             self.db.flush()
+            self.db.add(m.AiSubscription(user_id=user_id, assignment_id=row.id, source="admin",
+                                         package_code=package.code, version=body.pinned_version,
+                                         starts_at=start, ends_at=end, state="scheduled" if start > self.now else "active"))
             after = assignment_view(row)
             self.log("ai_package_assigned", assignment_view(previous) if previous else None, after, target=user_id)
             rows.append(after)
@@ -468,7 +514,7 @@ class PackageAdmin:
 
     def account(self, user_id):
         user = self.db.get(m.User, user_id)
-        if user is None:
+        if user is None or user.deleted_at:
             raise HTTPException(404, "account_not_found")
         return user
 
@@ -505,8 +551,11 @@ class PackageAdmin:
 
     def change_role(self, user_id, body):
         user = self.db.scalar(select(m.User).where(m.User.id == user_id).with_for_update())
-        if user is None:
+        if user is None or user.deleted_at:
             raise HTTPException(404, "account_not_found")
+        if body.role != user.role and user.id == self.actor and user.role == "admin":
+            guard_last_admin(self.db, user, remains_available=False)
+            raise HTTPException(409, "protected_account")
         if body.role == "admin" and not is_ai_admin_email(user.email):
             raise HTTPException(403, "admin_account_restricted")
         if body.role == "admin" and not user.is_active:

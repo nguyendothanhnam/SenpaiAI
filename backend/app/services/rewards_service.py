@@ -1,7 +1,9 @@
-from datetime import date, timedelta
+from datetime import date, datetime, timedelta, timezone
 from uuid import uuid4
 
 from sqlalchemy.orm import Session
+from ..services import gold_shop
+from ..services.ai_usage import dialect_insert
 
 from ..core.rewards_config import catalog_item
 from ..models.database import PointTransaction, UserGameProfile, UserUnlockedItem
@@ -61,19 +63,37 @@ def _is_owned(db: Session, user_id: int, item_type: str, item_id: str) -> bool:
     ).first() is not None
 
 
-def purchase_item(db: Session, user_id: int, item_type: str, item_id: str, equip: bool = True):
-    item = catalog_item(item_type, item_id)
+def purchase_item(db: Session, user_id: int, item_type: str, item_id: str, equip: bool = True,
+                  *, expected_price: int | None = None):
+    # Read the live quote under the same row lock as an administrative change.
+    row = gold_shop.find(db, item_type, item_id, purchase=True)
+    item = (catalog_item(item_type, item_id) or {"id": item_id, "name": item_id}) if row else None
     if item is None:
         raise RewardsError("item_not_found", 404, "Mục cửa hàng không tồn tại")
+    if item_type not in gold_shop.GROUPS:
+        raise RewardsError("item_not_found", 404, "item_not_found")
+    if not row.for_sale:
+        raise RewardsError("not_for_sale", 409, "not_for_sale")
+    if row.unlock_condition:
+        raise RewardsError("unlock_required", 409, "unlock_required")
+    # Two concurrent first purchases must not race to initialize the wallet.
+    db.execute(dialect_insert(db, UserGameProfile).values(user_id=user_id)
+               .on_conflict_do_nothing(index_elements=["user_id"]))
     profile = get_or_create_profile(db, user_id, for_update=True)
     if _is_owned(db, user_id, item_type, item_id):
         raise RewardsError("already_owned", 409, "Bạn đã sở hữu mục này")
-    if profile.points_balance < item["price"]:
+    price = gold_shop.effective(row, datetime.now(timezone.utc))
+    # Legacy clients never sent a quote. Accept their known default price only.
+    if price != (expected_price if expected_price is not None else item.get("price")):
+        raise RewardsError("price_changed", 409, "price_changed")
+    item = {**item, "price": price}
+    if profile.points_balance < price:
         raise RewardsError("insufficient_points", 400, "insufficient_points")
     tx = award_points(
         db, user_id, -item["price"], f"Mua {item['name']}", "purchase", item_id,
         f"purchase:{user_id}:{item_type}:{item_id}",
-    )
+    ) if price else None
+    row.revenue += price
     unlocked = UserUnlockedItem(user_id=user_id, item_type=item_type, item_id=item_id, price_paid=item["price"])
     db.add(unlocked)
     if equip:
@@ -89,13 +109,13 @@ def equip(db: Session, user_id: int, theme_id: str | None = None,
           background_id: str | None = None) -> UserGameProfile:
     profile = get_or_create_profile(db, user_id, for_update=True)
     if theme_id is not None:
-        if catalog_item("theme", theme_id) is None:
+        if gold_shop.find(db, "theme", theme_id) is None:
             raise RewardsError("item_not_found", 404, "Theme không tồn tại")
         if not _is_owned(db, user_id, "theme", theme_id):
             raise RewardsError("not_owned", 409, "Bạn chưa sở hữu theme này")
         profile.active_theme_id = theme_id
     if background_id is not None:
-        if catalog_item("background", background_id) is None:
+        if gold_shop.find(db, "background", background_id) is None:
             raise RewardsError("item_not_found", 404, "Hình nền không tồn tại")
         if not _is_owned(db, user_id, "background", background_id):
             raise RewardsError("not_owned", 409, "Bạn chưa sở hữu hình nền này")

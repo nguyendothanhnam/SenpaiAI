@@ -60,6 +60,9 @@ export interface Version {
   created_at: string; effective_at: string | null; activated_at: string | null; withdrawn_at: string | null
 }
 export interface Account {
+  status: 'active' | 'locked' | 'deleted'
+  locked_at: string | null; locked_until: string | null; locked_by: number | null; lock_reason: string | null
+  last_login_at: string | null; lock_public: boolean; must_change: boolean; deleted_at: string | null
   id: number; username: string; email: string; is_active: boolean; ai_locked: boolean; role: Role
   package: Pick<Plan, 'code' | 'name'>; version: number | null; monthly_limit: number | null; quota_month_tokens: number
 }
@@ -97,4 +100,20 @@ export function write<T>(method: 'post' | 'put' | 'patch', path: string, data: u
     if (error.response?.status === 401) clearAdminToken(token)
     throw error
   })
+}
+
+export async function exportAccount(id: number, data: unknown) {
+  const token = adminToken()
+  const file = await client.post<Blob>(root + '/users/' + id + '/export', data, {
+    headers: authorization(token), responseType: 'blob',
+  }).catch(error => {
+    if (error.response?.status === 401) clearAdminToken(token)
+    throw error
+  })
+  const url = URL.createObjectURL(file.data)
+  const link = document.createElement('a')
+  link.href = url
+  link.download = 'account-' + id + '.zip'
+  link.click()
+  window.setTimeout(() => URL.revokeObjectURL(url), 30000)
 }

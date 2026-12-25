@@ -31,6 +31,9 @@ import FlashcardPlay from './pages/FlashcardPlay.jsx'
 import FlashcardPage from './features/flashcards/Flashcards'
 import Analytics from './pages/Analytics.jsx'
 import Settings from './pages/Settings'
+import AiPlan from './pages/AiPlan'
+import { RenewalNotice } from './features/payments/Membership'
+const PaymentPage = lazy(() => import('./features/payments/PaymentPage'))
 import GrammarPractice from './pages/GrammarPractice'
 import GrammarLessons from './pages/GrammarLessons'
 import ThemeShop from './pages/ThemeShop'
@@ -43,7 +46,7 @@ import KanjiLookupScope from './components/kanji/KanjiLookupScope'
 
 function App() {
   const { user, isLoading } = useAuth()
-  const { pathname } = useLocation()
+  const { pathname, hash } = useLocation()
 
   if (pathname === '/admin' || pathname.startsWith('/admin/')) {
     return <Suspense fallback={<LoadingSpinner size="lg" />}>
@@ -60,6 +63,10 @@ function App() {
   }
 
   if (!user) {
+    // Keep only the opaque reference across login. Discard all gateway query parameters.
+    if (/^\/payments\/result\/[a-f0-9]{32}$/.test(pathname)) {
+      sessionStorage.setItem('senpai-return-to', pathname)
+    }
     return (
       <Routes>
         <Route path="/login" element={<Login />} />
@@ -70,6 +77,7 @@ function App() {
 
   return (
     <><SessionNotice /><AiPolicyNotice key={user.id} userId={user.id} /><PlacementGate><Layout><KanjiLookupScope>
+      <RenewalNotice uid={user.id} />
       <Routes>
         <Route path="/placement" element={<Placement />} />
         <Route path="/" element={<Navigate to="/today" replace />} />
@@ -102,7 +110,9 @@ function App() {
         <Route path="/pets" element={<Pets />} />
         <Route path="/pets/shop" element={<Suspense fallback={<LoadingSpinner />}><PetShop /></Suspense>} />
         <Route path="/analytics" element={<Analytics />} />
-        <Route path="/settings" element={<Settings />} />
+        <Route path="/settings" element={hash === '#ai-usage' ? <Navigate replace to="/ai-plan#ai-usage" /> : <Settings />} />
+        <Route path="/ai-plan" element={<AiPlan key={user.id} uid={user.id} />} />
+        <Route path="/payments/*" element={<Suspense fallback={<LoadingSpinner />}><PaymentPage uid={user.id} /></Suspense>} />
         <Route path="/shop" element={<ThemeShop />} />
         <Route path="/daily" element={<DailyChallenge />} />
         <Route path="/settings/reminders" element={<RemindersSettings />} />

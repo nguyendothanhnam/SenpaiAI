@@ -1,14 +1,15 @@
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react'
-import { LogIn, LogOut, ShieldCheck } from 'lucide-react'
+import { LogOut, ShieldCheck } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { useQueryClient } from 'react-query'
 import { Link, Navigate, useLocation } from 'react-router-dom'
 import LanguageSwitcher from '../../components/LanguageSwitcher'
+import Login from '../../pages/Login'
 import { getErrorMessage } from '../../utils/getErrorMessage'
 import AdminAi from './AdminAi'
 import { adminLogin, adminLogout, adminSessionEvent, adminToken, clearAdminToken, read, root } from './api'
 import { adminDestination, adminEmail } from './logic'
-import { button, field, primary } from './ui'
+import { button, primary } from './ui'
 
 function AdminCard({ title, children }: { title: string; children: ReactNode }) {
   return <main className="grid min-h-screen place-items-center bg-[color:var(--bg)] p-4 text-[color:var(--text)]">
@@ -25,40 +26,6 @@ function AdminCard({ title, children }: { title: string; children: ReactNode }) 
 
 function status(error: unknown) {
   return (error as { response?: { status?: number } })?.response?.status
-}
-
-function LoginForm() {
-  const { t } = useTranslation('adminAi')
-  const guard = useRef(false)
-  const [busy, setBusy] = useState(false)
-  const [error, setError] = useState<string>()
-  async function submit(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault()
-    if (guard.current) return
-    guard.current = true
-    setBusy(true)
-    setError(undefined)
-    try {
-      const password = new FormData(event.currentTarget).get('password')
-      await adminLogin(String(password ?? ''))
-    } catch (failure) {
-      setError(status(failure) === 401 ? t('adminLoginInvalid') : getErrorMessage(failure))
-    } finally {
-      guard.current = false
-      setBusy(false)
-    }
-  }
-  return <AdminCard title={t('adminSignIn')}>
-    <p>{t('adminSignInHelp')}</p>
-    <form className="space-y-4" onSubmit={submit}>
-      <label className="block">{t('adminEmail')}<input className={field} type="email" value={adminEmail} readOnly autoComplete="username" /></label>
-      <label className="block">{t('adminPassword')}<input className={field} name="password" type="password" required autoComplete="current-password" /></label>
-      {error && <p role="alert">{error}</p>}
-      <button type="submit" disabled={busy} className={primary + ' w-full gap-2'}>
-        <LogIn className="h-4 w-4" aria-hidden="true" />{t(busy ? 'loading' : 'adminSignIn')}
-      </button>
-    </form>
-  </AdminCard>
 }
 
 function LogoutForm() {
@@ -125,7 +92,7 @@ export default function AdminEntry() {
 
   const landing = adminDestination((location.state as { from?: string } | null)?.from ?? root)
   if (!token) {
-    if (location.pathname === '/admin/login') return <LoginForm />
+    if (location.pathname === '/admin/login') return <Login admin={{ email: adminEmail, signIn: adminLogin }} />
     return <Navigate replace to="/admin/login" state={{ from: adminDestination(location.pathname) }} />
   }
   if (!signedIn) {

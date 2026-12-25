@@ -152,13 +152,8 @@ def optional_current_user(credentials: Optional[HTTPAuthorizationCredentials] = 
                           db: Session = Depends(get_db)) -> Optional[User]:
     if not credentials:
         return None
-    from ..core.auth import verify_token
-    error = HTTPException(status_code=401, detail="Could not validate credentials", headers={"WWW-Authenticate": "Bearer"})
-    token_data: TokenData = verify_token(credentials.credentials, error)
-    user = db.query(User).filter(User.email == token_data.email).first()
-    if not user or not user.is_active:
-        raise error
-    return user
+    from ..core.auth import get_current_user
+    return get_current_user(credentials, db)
 
 
 def _library_lesson_visible(lesson: ListeningLesson, user: Optional[User]) -> bool:

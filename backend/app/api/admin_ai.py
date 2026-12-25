@@ -18,6 +18,7 @@ from ..models.database import AdminAction, AdminReadWindow, AiPackageLimitOverri
 from ..core.config import settings
 from ..models.ai_package import Confirmed, FEATURES, Feature, available_models
 from ..services.ai_operations import budget_status, controls, lock_controls, quota_mode
+from ..services import accounts
 from ..services.admin_access import audit, lock_access_changes
 from ..services import ai_packages as plans
 from ..services.ai_usage import DETAIL_DAYS, TOTALS, dialect_insert, local_day
@@ -159,11 +160,13 @@ def set_quota_mode(body: QuotaModeChange, db: Session = Depends(get_db), user: U
 
 
 @router.get("/audit")
-def audit_history(actor_id: int | None = Query(None, ge=1), action: str | None = Query(None, max_length=32),
+def audit_history(target_id: int | None = Query(None, ge=1), actor_id: int | None = Query(None, ge=1), action: str | None = Query(None, max_length=32),
                   limit: int = Query(30, ge=1, le=100), offset: int = Query(0, ge=0, le=10000),
                   db: Session = Depends(get_db)):
     row = AdminAction
     statement = select(row.id, row.actor_id, row.target_id, row.source, row.action, row.before, row.after, row.created_at)
+    if target_id is not None:
+        statement = statement.where(row.target_id == target_id)
     if actor_id is not None:
         statement = statement.where(row.actor_id == actor_id)
     if action:
@@ -196,13 +199,17 @@ def masked_email(email):
 
 
 def account_policy(db, account):
+    if account.deleted_at:
+        return {**accounts.summary(account), "package": {"code": "", "name": ""}, "version": None,
+                "monthly_limit": None, "quota_month_tokens": 0}
     info = plans.usage_view(db, account)
-    return {"package": info["package"], "version": info["version"], "monthly_limit": info["limits"]["monthly_tokens"],
+    return {**accounts.summary(account), "package": info["package"], "version": info["version"], "monthly_limit": info["limits"]["monthly_tokens"],
             "quota_month_tokens": info["quota_usage"]["month_tokens"]}
 
 
 @router.get("/users")
-def users(q: str = Query("", max_length=120), role: str | None = Query(None, pattern="^(user|admin)$"),
+def users(status: str | None = Query(None, pattern="^(active|locked|deleted)$"),
+          q: str = Query("", max_length=120), role: str | None = Query(None, pattern="^(user|admin)$"),
           active: bool | None = None, ai_locked: bool | None = None,
           limit: int = Query(30, ge=1, le=100), offset: int = Query(0, ge=0, le=10000),
           db: Session = Depends(get_db)):
@@ -211,11 +218,17 @@ def users(q: str = Query("", max_length=120), role: str | None = Query(None, pat
     monthly = select(daily.user_id, *sums()).where(
         daily.day.between(today.replace(day=1), today), daily.user_id.is_not(None)).group_by(daily.user_id).subquery()
     where = [func.lower(User.email) != AI_ADMIN_EMAIL]
+    available = or_(User.is_active.is_(True),
+                    (User.locked_at.is_not(None) & User.locked_until.is_not(None) & (User.locked_until <= accounts.now())))
+    if status == "deleted":
+        where.append(User.deleted_at.is_not(None))
+    elif status:
+        where.extend([User.deleted_at.is_(None), available if status == "active" else ~available])
     if q.strip():
         value = q.strip().lower()
         where.append(or_(func.lower(User.email).contains(value, autoescape=True),
                          func.lower(User.username).contains(value, autoescape=True)))
-    for field, value in ((User.role, role), (User.is_active, active), (User.ai_locked, ai_locked)):
+    for field, value in ((User.role, role), (available, active), (User.ai_locked, ai_locked)):
         if value is not None:
             where.append(field == value)
     stmt = select(User.id, User.username, User.email, User.role, User.is_active, User.ai_locked,
@@ -224,6 +237,8 @@ def users(q: str = Query("", max_length=120), role: str | None = Query(None, pat
     rows = [output(row) for row in db.execute(stmt).mappings()]
     for row in rows[:limit]:
         row["email"] = masked_email(row["email"])
+        if db.get(User, row["id"]).deleted_at:
+            row["email"] = row["username"] = ""
         row.update(account_policy(db, db.get(User, row["id"])))
     return {"items": rows[:limit], "has_more": len(rows) > limit, "month_start": today.replace(day=1)}
 
@@ -254,7 +269,8 @@ def user_usage(user_id: int = Path(ge=1, le=2_147_483_647), filters: UsageFilter
                            .order_by(AiPackageLimitOverride.kind)).all()
     return {"user_id": user_id, "items": items, "start": filters.start, "end": filters.end,
             "has_more": len(rows) > limit, "totals": output(totals), "by_day": split(daily.day), "by_feature": split(daily.feature),
-            "account": {"id": user_id, "username": account.username, "email": masked_email(account.email),
+            "account": {"id": user_id, "username": "" if account.deleted_at else account.username,
+                        "email": "" if account.deleted_at else masked_email(account.email),
                         "is_active": account.is_active, "role": account.role, "ai_locked": account.ai_locked,
                         **account_policy(db, account)},
             "overrides": [plans.override_view(row) for row in overrides]}

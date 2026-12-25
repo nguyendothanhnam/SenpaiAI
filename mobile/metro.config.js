@@ -8,6 +8,7 @@ const config = getDefaultConfig(projectRoot)
 // never from frontend/node_modules (the web uses a different React version).
 config.watchFolders = [
   '../frontend/src/i18n/locales',
+  '../frontend/src/features/payments',
   '../frontend/src/themes',
   '../frontend/src/services',
   '../frontend/public/avatars',

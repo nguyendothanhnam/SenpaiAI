@@ -17,7 +17,7 @@ import { getErrorMessage } from '../utils/getErrorMessage'
 export function SettingsScreen() {
   const { t, i18n } = useTranslation('settings'); const { t: common } = useTranslation('common'); const { t: mobile } = useTranslation('mobile')
   const { t: pets } = useTranslation('pets')
-  const { mode, setMode, error } = useTheme(); const { user, logout } = useAuth()
+  const { mode, setMode, error } = useTheme(); const { logout } = useAuth()
   const [action, setAction] = useState<'reset' | 'delete' | null>(null); const [busy, setBusy] = useState(false); const [failure, setFailure] = useState<unknown>(); const [notice, setNotice] = useState(false); const lock = useRef(false)
   async function confirm() {
     if (lock.current || !action) return
@@ -29,7 +29,6 @@ export function SettingsScreen() {
     } catch (e) { setAction(null); setFailure(e) } finally { lock.current = false; setBusy(false) }
   }
   return <Screen><Title>{i18n.t('settings', { ns: 'nav' })}</Title><Card><LanguageSwitcher /></Card><Card><AppText>{t('displayMode')}</AppText><SegmentedTabs label={t('displayMode')} value={mode} options={(['light', 'dark', 'system'] as const).map(value => ({ value, label: common(value) }))} onSelect={value => void setMode(value)} />{error && <ErrorNotice message={mobile('preferenceError')} retry={() => void setMode(mode)} />}</Card>
-    {user && <GroupedListCard><ListRow icon="analytics-outline" title={t('aiPlans.title')} onPress={() => router.push('/ai-plan')} /></GroupedListCard>}
     <GroupedListCard><ListRow icon="paw-outline" title={pets('pageTitle')} onPress={() => router.push('/pets')} /><ListRow icon="color-palette-outline" title={t('themeShop')} onPress={() => router.push('/theme-shop')} /><ListRow icon="notifications-outline" title={mobile('reminders.title')} onPress={() => router.push('/reminder-settings')} /></GroupedListCard>
     <Card><View style={styles.row}><Title>{mobile('phase3.about')}</Title><InfoBottomSheet title={mobile('phase3.about')}><Muted>{mobile('phase3.description')}</Muted><AppText selectable>{mobile('phase3.attribution')}</AppText>{[{ name: 'KanjiVG', url: 'https://kanjivg.tagaini.net' }, { name: 'KANJIDIC · EDRDG', url: 'https://www.edrdg.org/wiki/index.php/KANJIDIC_Project' }, { name: 'Jonathan Waller · JLPT', url: 'https://www.tanos.co.uk/jlpt/' }].map(source => <Button variant="text" key={source.name} title={source.name} onPress={() => void Linking.openURL(source.url).catch(setFailure)} />)}</InfoBottomSheet></View><AppText>{mobile('phase3.appVersion', { version: Constants.expoConfig?.version || mobile('phase3.unknown') })}</AppText></Card>
     <Card><View style={styles.row}><Title>{common('dictionaryData.creditsTitle')}</Title><InfoBottomSheet title={common('dictionaryData.creditsTitle')}><AppText>{common('dictionaryData.credits')}</AppText><Muted>{common('dictionaryData.communityLevels')}</Muted><Muted>{common('dictionaryData.englishFallback')}</Muted><Muted>{common('dictionaryData.automaticMeaning')}</Muted><Button variant="text" title={common('dictionaryData.sourceLink')} onPress={() => void Linking.openURL('https://github.com/evanclan/OpenJLPT').catch(setFailure)} /><Button secondary title={common('dictionaryData.licenseLink')} onPress={() => void Linking.openURL('https://creativecommons.org/licenses/by-sa/4.0/').catch(setFailure)} /></InfoBottomSheet></View></Card>

@@ -23,6 +23,16 @@ class Settings(BaseSettings):
     # Security
     secret_key: str = "your-secret-key-change-in-production"
     app_environment: Literal["development", "test", "production"] = "development"
+    payment_sandbox: bool = True
+    payment_provider: Literal["mock", "vnpay"] = "mock"
+    payment_ttl_minutes: int = Field(30, ge=1, le=1440)
+    payment_orders_per_minute: int = Field(5, ge=1, le=100)
+    gold_shop_min_price: int = Field(0, ge=0, le=2_147_483_647)
+    gold_shop_max_price: int = Field(1_000_000, ge=0, le=2_147_483_647)
+    subscription_grace_hours: int = Field(0, ge=0, le=168)
+    vnpay_tmn_code: str = ""
+    vnpay_return_url: str = ""
+    vnpay_server_ip: str = ""
     auth_address_limit: int = Field(30, ge=1)
     auth_account_limit: int = Field(10, ge=1)
     algorithm: str = "HS256"
@@ -75,6 +85,14 @@ class Settings(BaseSettings):
     ollama_base_url: str = "http://localhost:11434"
     ollama_model: str = "qwen2.5:3b"  # Qwen 2.5 3B - high-accuracy multilingual model optimized with 6-thread & token capping
     ollama_embedding_model: str = "nomic-embed-text"
+
+    @property
+    def payment_mock_secret(self) -> SecretStr:
+        return SecretStr(os.environ.get("PAYMENT_MOCK_SECRET", ""))
+
+    @property
+    def vnpay_hash_secret(self) -> SecretStr:
+        return SecretStr(os.environ.get("VNPAY_HASH_SECRET", ""))
 
     @property
     def openai_api_key(self) -> SecretStr | None:

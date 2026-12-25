@@ -2,7 +2,7 @@ import axios, { type AxiosInstance } from 'axios'
 
 export function installSessionTransport(api: AxiosInstance) {
   let pending: Promise<void> | undefined
-  const authRequest = (url = '') => /\/auth\/(login|register|refresh|logout)\/?(?:\?|$)/.test(url)
+  const authRequest = (url = '') => /\/auth\/(login|initial-password|register|refresh|logout)\/?(?:\?|$)/.test(url)
   const notify = (name: string) => window.dispatchEvent(new Event(name))
   const rejectedLearningSession = (error: unknown) =>
     axios.isAxiosError(error) && error.response?.data?.detail === 'admin_learning_disabled'

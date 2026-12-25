@@ -1,8 +1,9 @@
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useForm } from 'react-hook-form'
 import { Eye, EyeOff, Loader2 } from 'lucide-react'
 import { AnimatePresence, motion } from 'framer-motion'
+import { api } from '../services/api'
 import { useAuth } from '../services/auth'
 import { isValidEmail, isValidPassword, isValidUsername } from '../utils/helpers'
 import toast from 'react-hot-toast'
@@ -11,6 +12,8 @@ import LanguageSwitcher from '../components/LanguageSwitcher'
 import { getErrorMessage } from '../utils/getErrorMessage'
 
 interface LoginFormData {
+  newPassword?: string
+  repeatPassword?: string
   email: string
   password: string
 }
@@ -22,27 +25,51 @@ interface RegisterFormData {
   confirmPassword: string
 }
 
-export default function Login({ reauth = false, onAuthenticated }: { reauth?: boolean; onAuthenticated?: () => void }) {
+interface LoginProps {
+  reauth?: boolean
+  onAuthenticated?: () => void
+  admin?: { email: string; signIn: (password: string) => Promise<void> }
+}
+
+export default function Login({ reauth = false, onAuthenticated, admin }: LoginProps) {
   const navigate = useNavigate()
-  const { t } = useTranslation('auth')
+  const { t, i18n } = useTranslation('auth')
   const [isLogin, setIsLogin] = useState(true)
   const [showPassword, setShowPassword] = useState(false)
   const [showConfirmPassword, setShowConfirmPassword] = useState(false)
   const [isLoading, setIsLoading] = useState(false)
+  const [changing, setChanging] = useState(false)
+  const [accessMessage, setAccessMessage] = useState('')
   const [loginError, setLoginError] = useState<unknown>(null)
-  const [sessionExpired, setSessionExpired] = useState(() => sessionStorage.getItem('senpai-session-expired') === '1')
+  const [sessionExpired, setSessionExpired] = useState(() => !admin && sessionStorage.getItem('senpai-session-expired') === '1')
+  const submitting = useRef(false)
   const { login, register } = useAuth()
 
-  const loginForm = useForm<LoginFormData>({ defaultValues: { email: '', password: '' } })
+  const loginForm = useForm<LoginFormData>({ defaultValues: { email: admin?.email ?? '', password: '' } })
   const registerForm = useForm<RegisterFormData>({ defaultValues: { email: '', username: '', password: '', confirmPassword: '' } })
 
   const inputClassName =
     'w-full rounded-xl border border-[color:var(--border)] bg-[color:var(--card-glass)] px-4 py-3 text-sm text-[color:var(--text)] outline-none transition focus:border-[color:var(--border)] focus:ring-2 focus:ring-[color:var(--primary)]'
 
   const handleLogin = async (data: LoginFormData) => {
+    if (submitting.current) return
+    submitting.current = true
     setLoginError(null)
+    setAccessMessage('')
     setIsLoading(true)
     try {
+      if (changing) {
+        await api.post('/auth/initial-password', {
+          email: data.email, password: data.password, new_password: data.newPassword,
+        })
+        data.password = data.newPassword!
+        setChanging(false)
+        loginForm.reset({ email: data.email, password: '' })
+      }
+      if (admin) {
+        await admin.signIn(data.password)
+        return
+      }
       await login(data.email, data.password)
       sessionStorage.removeItem('senpai-session-expired')
       setSessionExpired(false)
@@ -51,9 +78,20 @@ export default function Login({ reauth = false, onAuthenticated }: { reauth?: bo
       sessionStorage.removeItem('senpai-return-to')
       onAuthenticated?.()
       if (!reauth) navigate(destination?.startsWith('/') && !destination.startsWith('//') && !destination.startsWith('/login') ? destination : '/today')
-    } catch (error: any) {
-      setLoginError(error)
+    } catch (error) {
+      const detail = (error as { response?: { data?: { detail?: unknown } } })?.response?.data?.detail
+      const lock = detail as { code?: string; reason?: string; until?: string }
+      if (detail === 'password_change_required') {
+        setChanging(true)
+        setShowPassword(false)
+      } else if (lock?.code === 'account_locked') {
+        setAccessMessage([t('lockedAccount'), lock.until && t('lockedTo', { date: new Date(lock.until).toLocaleString(i18n.language) }),
+          lock.reason].filter(Boolean).join(' '))
+      } else if (detail === 'temporary_expired') setAccessMessage(t('firstExpired'))
+      else if (changing) setAccessMessage(t('initialFailed'))
+      else setLoginError(error)
     } finally {
+      submitting.current = false
       setIsLoading(false)
     }
   }
@@ -88,14 +126,14 @@ export default function Login({ reauth = false, onAuthenticated }: { reauth?: bo
             <h1 className="bg-[image:var(--primary-gradient)] bg-clip-text text-4xl font-extrabold tracking-tight text-transparent">
               SenpaiAI
             </h1>
-            <p className="text-sm text-[color:var(--text-muted)]">{t('tagline')}</p>
+            <p className="text-sm text-[color:var(--text-muted)]">{admin ? t('adminAi:adminSignIn') : t('tagline')}</p>
           </div>
 
-          {!reauth && <div className="rounded-full bg-[color:var(--bg-elevated)] p-1">
+          {!admin && !reauth && <div className="rounded-full bg-[color:var(--bg-elevated)] p-1">
             <div className="grid grid-cols-2 gap-1">
               <button
                 type="button"
-                onClick={() => { setIsLogin(true); setLoginError(null); loginForm.reset(); registerForm.reset(); setShowPassword(false); setShowConfirmPassword(false) }}
+                onClick={() => { setIsLogin(true); setLoginError(null); setChanging(false); setAccessMessage(''); loginForm.reset(); registerForm.reset(); setShowPassword(false); setShowConfirmPassword(false) }}
                 className={`rounded-full px-4 py-2 text-sm font-semibold transition ${
                   isLogin
                     ? 'bg-[color:var(--primary)] text-[color:var(--primary-contrast)] shadow-sm'
@@ -106,7 +144,7 @@ export default function Login({ reauth = false, onAuthenticated }: { reauth?: bo
               </button>
               <button
                 type="button"
-                onClick={() => { setIsLogin(false); setLoginError(null); loginForm.reset(); registerForm.reset(); setShowPassword(false); setShowConfirmPassword(false) }}
+                onClick={() => { setIsLogin(false); setLoginError(null); setChanging(false); setAccessMessage(''); loginForm.reset(); registerForm.reset(); setShowPassword(false); setShowConfirmPassword(false) }}
                 className={`rounded-full px-4 py-2 text-sm font-semibold transition ${
                   !isLogin
                     ? 'bg-[color:var(--primary)] text-[color:var(--primary-contrast)] shadow-sm'
@@ -129,9 +167,13 @@ export default function Login({ reauth = false, onAuthenticated }: { reauth?: bo
                 onSubmit={loginForm.handleSubmit(handleLogin)}
                 className="space-y-5"
               >
+                {accessMessage && <p role="alert" className="break-words text-sm font-semibold text-[color:var(--text)]">{accessMessage}</p>}
+                {changing && <p role="status" className="text-sm text-[color:var(--text)]">{t('firstPassword')}</p>}
                 {Boolean(loginError) && (
                   <p role="alert" className="rounded-xl border border-[color:var(--border)] bg-[color:var(--bg-elevated)] p-3 text-sm text-[color:var(--text)]">
-                    {getErrorMessage(loginError)}
+                    {admin && (loginError as { response?: { status?: number } }).response?.status === 401
+                      ? t('adminAi:adminLoginInvalid')
+                      : getErrorMessage(loginError)}
                   </p>
                 )}
                 {sessionExpired && !loginError && (
@@ -149,6 +191,7 @@ export default function Login({ reauth = false, onAuthenticated }: { reauth?: bo
                       validate: (value) => isValidEmail(value) || 'validation.emailInvalid'
                     })}
                     id="login-email" autoComplete="username" type="email"
+                    readOnly={Boolean(admin)} value={admin?.email}
                     className={inputClassName}
                     placeholder={t('emailPlaceholder')}
                   />
@@ -191,6 +234,22 @@ export default function Login({ reauth = false, onAuthenticated }: { reauth?: bo
                     </p>
                   )}
                 </div>
+                {changing && <>
+                  <label className="block">{t('newPasswordLabel')}
+                    <input className={inputClassName} type="password" autoComplete="new-password"
+                      {...loginForm.register('newPassword', { required: 'validation.passwordRequired',
+                        validate: value => !isValidPassword(value || '') ? 'validation.passwordMin'
+                          : value === loginForm.getValues('password') ? 'chooseDifferent'
+                          : new TextEncoder().encode(value).length <= 72 || 'initialTooLong' })} />
+                    {loginForm.formState.errors.newPassword && <span role="alert">{t(loginForm.formState.errors.newPassword.message || '')}</span>}
+                  </label>
+                  <label className="block">{t('confirmPassword')}
+                    <input className={inputClassName} type="password" autoComplete="new-password"
+                      {...loginForm.register('repeatPassword', { required:'validation.confirmRequired',
+                        validate: value => value === loginForm.getValues('newPassword') || 'passwordMismatch' })} />
+                    {loginForm.formState.errors.repeatPassword && <span role="alert">{t(loginForm.formState.errors.repeatPassword.message || '')}</span>}
+                  </label>
+                </>}
 
                 <button
                   type="submit"
@@ -203,7 +262,7 @@ export default function Login({ reauth = false, onAuthenticated }: { reauth?: bo
                       {t('signingIn')}
                     </>
                   ) : (
-                    t('signIn')
+                    changing ? t('replacePassword') : t('signIn')
                   )}
                 </button>
               </motion.form>

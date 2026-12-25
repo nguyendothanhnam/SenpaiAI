@@ -1,3 +1,5 @@
+import { Pencil, Plus } from 'lucide-react'
+import { Badge } from './DashboardCards'
 import { useState, type FormEvent } from 'react'
 import { useQuery } from 'react-query'
 import { Link, useNavigate, useParams } from 'react-router-dom'
@@ -20,26 +22,31 @@ export default function Packages({ userId }: { userId: number }) {
     if (!body.name) return
     void run(() => write('post', '/packages', body), undefined, () => navigate(`${root}/packages/${body.code}`))
   }
-  return <div className="space-y-5">
+  return <div className="admin-plans grid items-start gap-4">
     <Panel title={t('packages')}>
-      <State query={query} empty={query.data?.items.length === 0} />
-      {!!query.data?.items.length && <Table label={t('packages')} columns={[t('package'), t('activeVersion'), t('userCount'), t('status')]}>
+      <State query={query} empty={query.data?.items.length === 0}>
+      {page > 0 && <button type="button" className="admin-btn mt-2" onClick={() => { setPage(0) }}>{t('dashboard.firstPage')}</button>}
+    </State>
+      {!query.isError && !!query.data?.items.length && <Table label={t('packages')} columns={[t('package'), t('activeVersion'), t('userCount'), t('status'), t('dashboard.edit')]}>
         {query.data.items.map(plan => <tr key={plan.code}>
           <td><Link to={`${root}/packages/${plan.code}`} className="font-semibold underline">{plan.name}</Link><br />{plan.code}</td>
           <td>{plan.active_version === null ? '—' : t('version', { number: plan.active_version })}</td><td>{plan.users_using}</td>
-          <td>{t(plan.enabled ? 'enabled' : 'disabled')}{plan.is_default && <p>{t('defaultPackage')}</p>}</td>
+          <td><Badge tone={plan.enabled ? 'active' : 'neutral'}>{t(plan.enabled ? 'enabled' : 'disabled')}</Badge>
+            {plan.is_default && <p className="mt-1 text-xs text-[color:var(--ink)]">{t('defaultPackage')}</p>}</td>
+          <td><Link to={`${root}/packages/${plan.code}`} className="admin-icon" title={t('dashboard.edit')}
+            aria-label={t('dashboard.editPlan', { name: plan.name })}><Pencil size={16} aria-hidden /></Link></td>
         </tr>)}
       </Table>}
-      <Pager page={page} next={query.data?.has_more} onPage={setPage} />
+      {!query.isError && !!query.data?.items.length && <Pager page={page} next={query.data.has_more} onPage={setPage} />}
     </Panel>
     <Panel title={t('newPackage')}>
-      <form onSubmit={create} className="space-y-3">
+      <form onSubmit={create} className="admin-plan-form space-y-4">
         <fieldset disabled={busy} className="grid gap-3 sm:grid-cols-2">
           <label>{t('packageCode')}<input className={field} name="code" pattern="[a-z][a-z0-9-]{0,31}" maxLength={32} required /></label>
           <label>{t('packageName')}<input className={field} name="name" maxLength={100} pattern=".*\S.*" required /></label>
           <label className="sm:col-span-2">{t('description')}<textarea className={field} name="description" maxLength={1000} rows={2} /></label>
         </fieldset>
-        <button disabled={busy} className={primary}>{t('create')}</button>
+        <button disabled={busy} className={primary + ' w-full'}><Plus size={16} aria-hidden/>{t('create')}</button>
       </form>
       {feedback}
     </Panel>
@@ -133,7 +140,9 @@ export function PackageDetail({ userId, operations }: { userId: number; operatio
             </tr>
           })}
         </Table>}
-        <Pager page={page} next={data.has_more} onPage={setPage} />
+        {!query.isError && data.items.length > 0 && <Pager page={page} next={data.has_more} onPage={setPage} />}
+        {!query.isError && !data.items.length && page > 0 &&
+          <button type="button" className="admin-btn" onClick={() => setPage(0)}>{t('dashboard.firstPage')}</button>}
       </Panel>
       <Compare path={path} userId={userId} />
     </>}
