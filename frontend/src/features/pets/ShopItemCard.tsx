@@ -1,3 +1,5 @@
+import { shopCopy, shopImage } from '../../services/api'
+import { ProductPreview } from '../../components/ShopPreview'
 import { Eye, Glasses, GraduationCap, Shirt, Sparkles, Timer, Utensils } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { petEffectKeys, type PetItem, type PetShopData } from './shop'
@@ -9,8 +11,8 @@ const rarity: Record<string, 'common' | 'rare' | 'epic'> = {
 }
 
 export function usePetItemName() {
-  const { t } = useTranslation('pets')
-  return (item: PetItem) => t(`shop.items.${item.id}.name`, { defaultValue: item.name_vi })
+  const { t, i18n } = useTranslation('pets')
+  return (item: PetItem) => shopCopy(item, i18n.language)?.name ?? t(`shop.items.${item.id}.name`, { defaultValue: item.name_vi })
 }
 
 export type ShopItemAction = 'purchase' | 'feed' | 'equip'
@@ -30,17 +32,19 @@ export function ShopItemCard({ item, data, controls, inventory, canFeed }: {
   inventory?: boolean
   canFeed?: boolean
 }) {
-  const { t } = useTranslation('pets')
+  const { t, i18n } = useTranslation('pets')
   const { t: common } = useTranslation('common')
   const itemName = usePetItemName()
   const name = itemName(item)
+  const copy = shopCopy(item, i18n.language)
   const Icon = item.slot ? icons[item.slot] : Utensils
   const gold = (amount: number) => common('currency.amount', { amount })
   const effects = petEffectKeys.filter(key => item.effects[key] > 0)
   const outfit = item.kind === 'outfit'
-  const canOrderAnother = !inventory && !(outfit && item.owned)
+  const canOrderAnother = !inventory && item.for_sale !== false && !(outfit && item.owned)
   const level = rarity[item.id] || 'common'
   const availability = [
+    ...(item.for_sale === false ? [t('shop.outOfSale')] : []),
     ...(!item.enabled ? [t('shop.disabled')] : []),
     ...(item.enabled && !item.unlocked ? [
       t('shop.requiresLevel', { level: item.min_level }),
@@ -52,16 +56,17 @@ export function ShopItemCard({ item, data, controls, inventory, canFeed }: {
   ]
 
   return <li className="pet-glass pet-shop-item overflow-hidden rounded-2xl" aria-busy={controls.busy && controls.focusedItem === item.id}>
+    {copy && <ProductPreview image={shopImage(item.image_key)} copy={copy} dark={false} pet price={item.price} />}
     <div className="pet-item-plate px-4 py-3">
-      <span className="pet-shop-icon"><Icon size={24} aria-hidden="true" /></span>
+      {!copy && <span className="pet-shop-icon"><Icon size={24} aria-hidden="true" /></span>}
       <span className="pet-rarity" data-rarity={level}>{t(`shop.rarity.${level}`)}</span>
     </div>
     <div className="flex min-w-0 flex-1 flex-col gap-2.5 px-4 pb-4">
       <div className="min-w-0">
-        <h3 className="break-words text-base font-bold">{name}</h3>
-        <p className="pet-shop-muted"><span lang="ja">{item.name_ja}</span> · {t(item.slot && outfit ? `shop.slots.${item.slot}` : `shop.kinds.${item.kind}`)}</p>
+        {!copy && <h3 className="break-words text-base font-bold">{name}</h3>}
+        <p className="pet-shop-muted">{item.name_ja && <span lang="ja">{item.name_ja} </span>}{t(item.slot && outfit ? `shop.slots.${item.slot}` : `shop.kinds.${item.kind}`)}</p>
       </div>
-      <p className="pet-shop-muted">{t(`shop.items.${item.id}.description`, { defaultValue: t(`shop.descriptions.${item.kind}`) })}</p>
+      {!copy && <p className="pet-shop-muted">{t(`shop.items.${item.id}.description`, { defaultValue: t(`shop.descriptions.${item.kind}`) })}</p>}
       {effects.length > 0 && <ul className="flex flex-wrap gap-1.5">
         {effects.map(key => <li key={key} className="pet-effect">{t(`shop.effects.${key}`, { amount: item.effects[key] })}</li>)}
       </ul>}

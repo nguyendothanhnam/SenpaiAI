@@ -20,6 +20,9 @@ function load(file, mocks = {}) {
   return exports
 }
 
+const publication = {version:'draft-abc', draft:true, seller:{name:'Test Co',email:'desk@example.org',address:'Ha Noi',included:true},
+  documents:Object.fromEntries(['vi','en'].map(l=>[l,{terms:[['A','Terms '+l]],refund:[['B','Refund '+l]],privacy:[['C','Privacy '+l]]}]))}
+const agreement = {accepted:true, language:'vi', version:publication.version}
 const logic = load('logic.ts')
 const code = 'a'.repeat(32)
 const start = '2026-12-01T00:00:00+07:00'
@@ -51,6 +54,17 @@ test('only the matching test transaction or the internal result route is allowed
   const vnp = 'https://sandbox.vnpayment.vn/paymentv2/vpcpay.html?vnp_TxnRef=' + code
   assert.equal(dest(mock), 'http://localhost:8000' + mock)
   assert.equal(dest(vnp), vnp)
+  const testUrl = 'https://test-payment.momo.vn/v2/gateway/pay?t=checkout'
+  const liveUrl = testUrl.replace('test-', '')
+  const live = {sandbox:false,mode:'live',provider:'momo_live'}
+  const sandbox = {sandbox:true,mode:'sandbox',provider:'momo'}
+  assert.equal(dest(testUrl, sandbox),testUrl)
+  assert.equal(dest(liveUrl,live),liveUrl)
+  for (const url of [mock, vnp, testUrl, liveUrl.replace('.vn/', '.vn.attacker.org/'), liveUrl+'#pwd']) {
+    assert.throws(()=>dest(url,live))
+  }
+  assert.throws(()=>dest(liveUrl,sandbox))
+  assert.throws(()=>dest(testUrl,{sandbox:true,mode:'live',provider:'momo'}))
   assert.equal(dest(null,{state:'paid'}), '/payments/result/' + code)
   assert.throws(()=>dest(mock,{sandbox:false}))
   assert.throws(()=>dest(mock,{currency:'USD'}))
@@ -77,10 +91,10 @@ test('checkout sends only the plan version and retry key and checks order owners
     }},
   })
   const key = 'b'.repeat(32)
-  await api.startOrder('plus',1,key)
-  await api.startOrder('plus',1,key)
+  await api.startOrder('plus',1,key,agreement)
+  await api.startOrder('plus',1,key,agreement)
   assert.deepEqual(calls[0],calls[1])
-  assert.deepEqual(JSON.parse(JSON.stringify(calls[0].body)),{package_code:'plus',version:1,request_key:key})
+  assert.deepEqual(JSON.parse(JSON.stringify(calls[0].body)),{package_code:'plus',version:1,request_key:key,agreement})
   await assert.rejects(api.readOrder('../other'))
   await assert.rejects(api.readOrder('c'.repeat(32)))
   assert.equal(await api.readOrder(code),order)
@@ -97,11 +111,15 @@ for (const lang of ['vi','en']) {
   let response = order
   let resultOptions
   let offer = plan
+  let catalogItems
+  let comparison
+  let historyItems
   const modules = {
+    '../aiPackageLabels': load('../aiPackageLabels.ts'),
     './logic':logic, './payments.css':{},
     'react-i18next':{useTranslation: ns=>({t:i18n.getFixedT(lang,ns),i18n})},
     'react-router-dom':{
-      Link:({to,children})=>React.createElement('a',{href:to},children),
+      Link:({to,children,...props})=>React.createElement('a',{href:to,...props},children),
       useParams:()=>route, useNavigate:()=>()=>{}, useLocation:()=>({pathname:'/payments'}),
     },
     'react-query':{
@@ -114,16 +132,50 @@ for (const lang of ['vi','en']) {
     './api':{
       keys:{detail:()=>[code]}, paymentsPath:'/payments', orderPath:id=>'/payments/orders/'+id,
       useRefreshBilling:()=>()=>{}, useMembership:()=>({data:sub,isSuccess:true}),
-      useOffers:()=>({data:{items:[offer]},isSuccess:true,isFetchedAfterMount:true}),
+      useOffers:()=>({data:{publication,items:catalogItems ?? [offer],comparison},isSuccess:true,isFetchedAfterMount:true}),
       useUsage:()=>({data:{usage:{month_tokens:350},limits:{monthly_tokens:25000}}}),
-      useHistory:()=>({data:{items:[order],has_more:false}}),
+      useHistory:()=>({data:{items:historyItems ?? [order],has_more:false}}),
     },
   }
   modules['./ui'] = load('ui.tsx',modules)
+  modules['./SalesInfo'] = load('SalesInfo.tsx',modules)
   modules['./Membership'] = load('Membership.tsx',modules)
   const plans = load('Plans.tsx',modules)
   const orders = load('Orders.tsx',modules)
   const render = Component=>renderToStaticMarkup(React.createElement(Component,{uid:1,result:true,code}))
+
+  test(lang+' comparison includes the non-purchasable free plan, disabled current action and server highlight', () => {
+    const base = { ...plan, fallback:true, package_code:'default', display_name:'Default', price_vnd:0,
+      term_count:null, term_unit:null, preview:undefined, max_input_tokens:3000, max_output_tokens:600, requests_per_minute:6 }
+    const top = { ...plan, package_code:'top', popular:true, features:[...plan.features,
+      {code:'chatExtra', mode:'specialized',family:'Qwen'}] }
+    comparison = [base,plan,top]
+    sub.return_to_free = { key:'test-reference', effective_at:end, package_code:'default', confirmed:false }
+    try {
+      const html = render(plans.Catalog)
+      assert.match(html, /<table/)
+      assert.match(html, /<button[^>]*disabled/)
+      assert.ok(html.includes(payments.compare.switch))
+      assert.ok(html.includes(payments.compare.max_input_tokens))
+      assert.ok(html.includes(payments.compare.requests_per_minute))
+      assert.ok(html.includes(payments.compare.no))
+      assert.ok(html.includes('Qwen'))
+      assert.ok(html.includes(logic.dateTime(end,lang)))
+      assert.doesNotMatch(html,/confirm\/default|compare\.|aiPlans\.|mode\.|undefined/)
+      assert.ok(!html.includes(payments.mode.standard))
+      assert.equal((html.match(/data-popular="true"/g) || []).length,1)
+      sub.current=base
+      const free = render(plans.Catalog)
+      assert.ok(free.includes(payments.compare.using))
+      assert.ok(!free.includes(payments.compare.switch))
+      assert.equal(logic.comparePlans({items:[],comparison}).rows.length,3)
+      assert.deepEqual(Array.from(logic.comparePlans({items:[],comparison}).features), ['chat','chatExtra'])
+    } finally {
+      comparison=undefined
+      sub.current=current
+      delete sub.return_to_free
+    }
+  })
 
   test(lang+' catalog, agreement and existing pending checkout', () => {
     const catalog = render(plans.Catalog)
@@ -132,6 +184,15 @@ for (const lang of ['vi','en']) {
     assert.ok(catalog.includes('/payments/confirm/plus/1'))
     const initial = render(plans.Confirmation)
     assert.match(initial,/type="checkbox"/)
+    assert.ok(initial.includes(payments.sales.agree))
+    assert.ok(initial.includes('Privacy '+lang))
+    assert.ok(initial.includes(publication.version))
+    const doc = { ...order, consent:{publication,at:end,version:publication.version,language:lang},
+      state:'paid', receipt:{seller:publication.seller,number:'BN-'+code,buyer:{account:'Learner'},
+        issued_at:end,words:{vi:'Bốn mươi chín nghìn đồng',en:'Forty-nine thousand dong'}} }
+    const proof = renderToStaticMarkup(React.createElement(orders.Receipt,{order:doc}))
+    assert.ok(proof.includes(doc.receipt.words[lang]))
+    assert.ok(proof.includes('BN-'+code) && proof.includes(payments.sales.notInvoice))
     assert.match(initial,/disabled=""/)
     assert.ok(initial.includes(payments.effect.renew))
     offer = {...plan,preview:{...plan.preview,pending_code:code}}
@@ -139,6 +200,49 @@ for (const lang of ['vi','en']) {
     assert.ok(existing.includes('/payments/orders/'+code))
     assert.doesNotMatch(existing,/type="checkbox"/)
     offer = plan
+  })
+
+  test(lang+' shared navigation, empty states, pricing tiers and order table use the existing routes', () => {
+    for (const active of ['overview','catalog','history']) {
+      const header = renderToStaticMarkup(React.createElement(modules['./ui'].PlanHeaderTabs, {active}))
+      assert.equal((header.match(/aria-current="page"/g) || []).length,1)
+      assert.ok(header.includes(payments.modeLabel.loading))
+      const badge = mode=>renderToStaticMarkup(React.createElement(modules['./ui'].Sandbox,{mode}))
+      for (const value of ['mock','sandbox','live','disabled']) assert.ok(badge(value).includes(payments.modeLabel[value]))
+      for (const href of ['/ai-plan','/payments','/payments/history']) assert.ok(header.includes('href="'+href+'"'))
+    }
+    catalogItems = []
+    historyItems = []
+    try {
+      const empty = render(plans.Catalog)
+      assert.ok(empty.includes(payments.emptyCatalog))
+      assert.ok(empty.includes('href="/ai-plan"'))
+      assert.doesNotMatch(empty, /pay-offer|data-popular|href="\/payments\/history"/)
+      const blank = render(orders.OrderList)
+      assert.ok(blank.includes(payments.empty))
+      assert.ok(blank.includes('href="/payments"'))
+      catalogItems = ['default','plus','pro'].map((package_code,index)=>({
+        ...plan, package_code, display_name:package_code, price_vnd:index*49000,
+      }))
+      assert.ok(!render(plans.Catalog).includes(payments.popular))
+      comparison = catalogItems.map((item,index) => ({...item, popular:index === 2}))
+      const grid = render(plans.Catalog)
+      comparison = undefined
+      assert.equal((grid.match(/data-popular="true"/g) ?? []).length,1)
+      assert.ok(grid.includes(payments.popular))
+      assert.ok(grid.includes('/payments/confirm/pro/1'))
+      historyItems = ['pending','paid','failed'].map((state,i)=>({...order,state,code:String(i).repeat(32)}))
+      const table = render(orders.OrderList)
+      assert.equal((table.match(/<th scope=/g) ?? []).length,6)
+      for (const row of historyItems) {
+        assert.ok(table.includes('/payments/orders/'+row.code))
+        assert.ok(table.includes(payments.states[row.state]))
+      }
+      assert.doesNotMatch(table, /undefined|\{\{|states\./)
+    } finally {
+      catalogItems = undefined
+      historyItems = undefined
+    }
   })
 
   test(lang+' history, return states and printable receipt use the server response', () => {
@@ -154,3 +258,31 @@ for (const lang of ['vi','en']) {
     }
   })
 }
+
+
+test('admin sees MoMo mode, alerts and discrepancies with localized VND, including orphan payments', async () => {
+  for (const lang of ['vi','en']) {
+    const alerts = langFile(lang, 'admin-ai')
+    const i18n = i18next.createInstance()
+    await i18n.init({lng:lang, resources:{[lang]:{adminAi:alerts}}})
+    const card = ({children, title})=>React.createElement('div',null,title,children)
+    const data = {
+      gateway:{ payment_mode:'sandbox',payment_provider:'momo',calls:10,error_percent:20,
+        stuck:6,discrepancies:1,rejected:0,alerts:['discrepancies'] },
+      reconciliation:{items:[{order:code,amount:null,gateway_amount:49000,result:'paid',
+        checked:start,issue:'missing_local_payment'}],more:false},
+    }
+    const Monitor = load('../adminAi/PaymentMonitor.tsx',{
+      react:React, 'react-query':{useQuery:([name])=>({data:data[name]})},
+      'react-i18next':{useTranslation:()=>({t:i18n.getFixedT(lang,'adminAi'),i18n})},
+      './api':{},'./ui':{Panel:card,Table:props=>React.createElement('table',null,
+        React.createElement('tbody',null,props.children)),Pager:()=>null,State:()=>null},
+    }).default
+    const html=renderToStaticMarkup(React.createElement(Monitor,{uid:1}))
+    assert.ok(html.includes(alerts.gateway.alert))
+    assert.ok(html.includes(alerts.gateway.missing_local_payment))
+    assert.ok(html.includes(alerts.gateway.sandbox))
+    assert.ok(html.includes(code))
+    assert.doesNotMatch(html,/gateway[.]|undefined|NaN/)
+  }
+})

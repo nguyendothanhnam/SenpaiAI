@@ -1,3 +1,4 @@
+import * as labels from '../../frontend/src/features/aiPackageLabels'
 import test from 'node:test'
 import {readFileSync} from 'node:fs'
 import {createRequire} from 'node:module'
@@ -20,6 +21,9 @@ const checkout: Checkout = {
   code, amount:49000, state:'pending', currency:'VND', sandbox:true, redirect:mock,
   expires_at:'2026-12-25T00:00:00Z',
 }
+const publication = {version:'draft-abc', draft:true, seller:{name:'Test Co',email:'desk@example.org',address:'Ha Noi',included:true},
+  documents:Object.fromEntries(['vi','en'].map(l=>[l,{terms:[['A','Terms '+l]],refund:[['B','Refund '+l]],privacy:[['C','Privacy '+l]]}]))}
+const agreement = {accepted:true as const, language:'vi' as const, version:publication.version}
 const offer = {package_code:'plus',version:2,price_vnd:49000} as Offer
 const detail = {...checkout,needs_review:false} as unknown as OrderDetail
 
@@ -28,6 +32,12 @@ test('the app only opens the signed test checkout for this order on a supported 
   assert.equal(dest({}),new URL(mock,api).href)
   const sandbox = 'https://sandbox.vnpayment.vn/paymentv2/vpcpay.html?vnp_TxnRef='+code
   assert.equal(dest({redirect:sandbox}),sandbox)
+  const redirect = 'https://test-payment.momo.vn/v2/gateway/pay?s=fixture'
+  const live = redirect.replace('test-', '')
+  assert.equal(dest({provider:'momo',mode:'sandbox',redirect}),redirect)
+  assert.throws(()=>dest({provider:'momo',mode:'sandbox',redirect:live}))
+  assert.equal(dest({provider:'momo_live',mode:'live',sandbox:false,redirect:live}),live)
+  assert.throws(()=>dest({provider:'momo_live',mode:'live',sandbox:false,redirect}))
   assert.equal(dest({state:'paid',redirect:null}),null)
   assert.throws(()=>dest({sandbox:false}))
   assert.throws(()=>dest({amount:1}))
@@ -79,7 +89,7 @@ test('concurrent presses share one order and ambiguous retries reuse the same ke
       return {data:checkout as T}
     },
   })
-  const submit = purchaseAttempt(key=>payments.create(offer,key),'mobile-request-123')
+  const submit = purchaseAttempt(key=>payments.create(offer,key,agreement),'mobile-request-123')
   const first = await Promise.allSettled(Array.from({length:20},()=>submit()))
   assert.ok(first.every(result=>result.status==='rejected'))
   assert.equal(writes.length,1)
@@ -88,7 +98,7 @@ test('concurrent presses share one order and ambiguous retries reuse the same ke
   assert.equal(writes.length,2)
   assert.deepEqual(writes[0],writes[1])
   assert.deepEqual(writes[0],{path:'/payments/orders',body:{
-    package_code:'plus',version:2,request_key:'mobile-request-123',
+    package_code:'plus',version:2,request_key:'mobile-request-123',agreement,
   }})
   await payments.resume(code)
   assert.equal(writes[2].path,'/payments/orders/'+code+'/resume')
@@ -108,9 +118,15 @@ test('Expo opens the external gateway once and fetches the signed-in order on fo
   const now = '2026-12-24T00:00:00Z'
   const plan = {...offer,display_name:'Plus',term_count:1,term_unit:'month',features:[],
     preview:{starts_at:now,ends_at:checkout.expires_at,action:'start',pending_code:null}}
+  let returns = 0
+  const quote = {key:'server-window-2026',effective_at:checkout.expires_at,confirmed:false,package_code:'fallback'}
+  const free = {...plan,package_code:quote.package_code,display_name:'Free',fallback:true,price_vnd:0,
+    term_count:null,term_unit:null,requests_per_minute:6,max_input_tokens:3000,max_output_tokens:600}
+  const active = {...plan,package_code:'other'}
   const mocks:Record<string,unknown> = {
+    '../../../../frontend/src/features/aiPackageLabels': labels,
     'react-native':{
-      View:'View', Linking:{openURL:async (url:string)=>{launched.push(url)}},
+      View:'View', Pressable:'Pressable', Linking:{openURL:async (url:string)=>{launched.push(url)}},
       AppState:{addEventListener:(_event:string,notify:(state:string)=>void)=>{
         listener=notify
         return {remove:()=>{listener=undefined}}
@@ -120,19 +136,29 @@ test('Expo opens the external gateway once and fetches the signed-in order on fo
     'react-i18next':{useTranslation:(ns:string)=>({t:translator.getFixedT('en',ns),i18n:translator})},
     '../../../../shared-games/ai-plans':{aiPlanQueryKey:(uid:number)=>['effective',uid]},
     '../../../../frontend/src/features/payments/logic':logic,
+    '../../theme/ThemeProvider': {useTheme:()=>({colors:{}})},
     '../../components/ui':Object.fromEntries(['View','Card','Screen','Title','AppText','ErrorNotice','Muted','Button'].map(k=>[k,k])),
     '../../components/AiPlansPanel':{AiPlansPanel:'Quota'},
     '../../config/env':{apiConfiguration:{url:api}},
     './client':client,
     '../../api/services':{api:{
       get:async(path:string)=>{
-        if (path==='/payments/packages') return {data:{sandbox:true,items:[plan]}}
-        if (path==='/payments/subscription') return {data:{sandbox:true,current:plan,upcoming:[]}}
+        if (path==='/payments/packages') return {data:{sandbox:true,publication,items:[plan],comparison:[free,{...plan,popular:true},active]}}
+        if (path==='/payments/subscription') return {data:{sandbox:true,current:active,return_to_free:quote,upcoming:[]}}
         assert.equal(path,'/payments/orders/'+code)
         reads++
         return {data:{...detail,created_at:now,state:paid?'paid':'pending'}}
       },
-      post:async()=>{writes++;return {data:checkout}},
+      post:async(path:string,body:unknown)=>{
+        if (path==='/payments/subscription/return-to-free') {
+          returns++
+          assert.deepEqual(body,{key:quote.key,confirm:true})
+          return {data:{...quote,confirmed:true}}
+        }
+        assert.deepEqual((body as {agreement:unknown}).agreement,{...agreement, language:'en'})
+        writes++
+        return {data:checkout}
+      },
     }},
   }
   const source = readFileSync(new URL('../src/features/payments/PaymentsScreen.tsx',import.meta.url),'utf8')
@@ -144,7 +170,7 @@ test('Expo opens the external gateway once and fetches the signed-in order on fo
   let tree: ReactTestRenderer
   const settle = async()=>{await act(async()=>{await new Promise(resolve=>setTimeout(resolve,20))})}
   function press(title:string) {
-    const button = tree.root.findAll(node=>String(node.type)==='Button' && node.props.title===title)[0]
+    const button = tree!.root.findAll(node=>String(node.type)==='Button' && node.props.title===title)[0]
     assert.ok(button,title)
     button.props.onPress()
   }
@@ -155,9 +181,26 @@ test('Expo opens the external gateway once and fetches the signed-in order on fo
     })
     await settle()
     const labels = resources.en.payments
+    const screen = () => JSON.stringify(tree.toJSON())
+    assert.ok(screen().includes(labels.compare.max_input_tokens))
+    assert.ok(screen().includes(labels.popular))
+    assert.ok(screen().includes(labels.compare.using))
+    assert.ok(!screen().includes(labels.mode.standard))
+    await act(async()=>press(labels.compare.switch))
+    assert.ok(screen().includes(logic.dateTime(quote.effective_at,'en')))
+    await act(async()=>press(labels.compare.cancel))
+    assert.equal(returns,0)
+    await act(async()=>press(labels.compare.switch))
+    await act(async()=>{ press(labels.compare.confirm); press(labels.compare.confirm) })
+    assert.equal(returns,1)
+    assert.equal(writes,0)
     await act(async()=>press(labels.choose.start))
     assert.equal(writes,0)
     const label=translator.t('pay',{ns:'payments',amount:logic.money(checkout.amount,'en')})
+    assert.ok(!tree!.root.findAll(node=>String(node.type)==='Button' && node.props.title===label).length)
+    const checkbox=tree!.root.findAll(node=>node.props.accessibilityRole==='checkbox')[0]
+    assert.ok(checkbox && !checkbox.props.accessibilityState.checked)
+    await act(async()=>checkbox.props.onPress())
     await act(async()=>{press(label);press(label)})
     await settle()
     assert.equal(writes,1)

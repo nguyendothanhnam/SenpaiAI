@@ -1,8 +1,9 @@
 {
+  "free_return": "Gói miễn phí sẽ áp dụng từ {date} khi các kỳ hiện tại kết thúc. Không trừ thêm tiền và không hoàn tiền.",
   "delayed": "Thành công sau 6 giây",
   "back_app": "Mở ứng dụng để kiểm tra đơn",
   "back_web": "Quay lại để kiểm tra đơn",
-  "manual": "Đơn thử nghiệm đang chờ đối soát. Vui lòng giữ lại mã đơn.",
+  "manual": "Đơn đang chờ đối soát. Vui lòng giữ mã đơn.",
   "status_pending": "Đơn đang chờ cổng xác nhận. Vui lòng kiểm tra lại trong ứng dụng.",
   "status_created": "Đơn đã được tạo.",
   "status_paid": "Đã xác nhận thanh toán thử nghiệm.",
@@ -28,5 +29,107 @@
   "day": "Gói {plan} còn tối đa 1 ngày. Bạn có thể gia hạn thủ công.",
   "grace": "Gói {plan} đang trong thời gian ân hạn.",
   "expired": "Gói {plan} đã hết hạn.",
-  "revoked": "Gói {plan} đã kết thúc do hoàn tiền toàn phần."
+  "revoked": "Gói {plan} đã kết thúc do hoàn tiền toàn phần.",
+  "payment_alert": "Cảnh báo thanh toán",
+  "rejected": "Nhiều thông báo MoMo không hợp lệ trong 24 giờ qua.",
+  "stuck": "Nhiều đơn đang chờ cổng xác nhận quá lâu.",
+  "discrepancies": "Có giao dịch lệch cần kiểm tra trong tab Thanh toán.",
+  "error_percent": "Tỷ lệ lỗi gọi cổng đã vượt ngưỡng cảnh báo.",
+  "live": "Thanh toán thật",
+  "live_title": "Gói AI · Thanh toán thật",
+  "legal": {
+    "terms": [
+      [
+        "Bạn mua gì?",
+        "Bạn mua một kỳ sử dụng gói AI cho tài khoản đang đăng nhập. Trước khi xác nhận, hãy kiểm tra tên gói, phiên bản, giá bằng đồng Việt Nam, thời hạn và các tính năng. Gói trả phí trong môi trường thử chỉ dùng để kiểm thử."
+      ],
+      [
+        "Token và hạn mức",
+        "Token là đơn vị ước tính phần nội dung AI đọc và trả lời. Hệ thống theo dõi theo ngày và tháng, có thể giới hạn cả số yêu cầu và độ dài mỗi lượt. Hạn mức thực tế trong Tổng quan gói có thể khác mức công bố do chính sách tài khoản. Trong chế độ theo dõi, hạn mức chưa chặn yêu cầu. Khi bật áp dụng, máy chủ có thể từ chối yêu cầu vượt hạn mức."
+      ],
+      [
+        "Khi nào gói có hiệu lực?",
+        "Máy chủ xác nhận đơn và sắp kỳ sử dụng theo lịch hiện có. Mua lại cùng gói có thể nối tiếp kỳ trước. Gói cao hơn có thể bắt đầu ngay và phần thời gian còn lại được xếp lại. Gói thấp hơn có thể phải chờ. Hãy xem ngày hiệu lực cuối cùng trong chi tiết đơn."
+      ],
+      [
+        "Hết hạn và gia hạn",
+        "Mỗi lần mua cần xác nhận riêng. Bạn chủ động gia hạn bằng đơn mới. Hệ thống không tự động trừ tiền. Sau các kỳ đã mua và thời gian ân hạn nếu có, tài khoản trở về gói mặc định nếu không còn quyền khác. Xác nhận về gói miễn phí chỉ ghi nhận ngày dự kiến. Các kỳ đã mua vẫn được giữ và không phát sinh khoản hoàn từ thao tác đó."
+      ]
+    ],
+    "refund": [
+      [
+        "Giá và xác nhận",
+        "Bạn thanh toán một lần theo số tiền trên đơn. Máy chủ xác định giá và quyền lợi. Đơn chờ có hạn chót. Mở lại ứng dụng hoặc thấy trang quay về chưa đủ xác nhận đã thu. Hãy xem lịch sử và thời điểm bắt đầu gói trước khi trả lần nữa."
+      ],
+      [
+        "Khi nào cần báo?",
+        "Hãy yêu cầu kiểm tra khi đã bị trừ tiền mà chưa có quyền, bị thu lặp, sai số tiền hoặc đã trả sau khi hủy hay hết hạn. Nếu đơn đã được xếp cho kỳ sau, kiểm tra ngày bắt đầu trước. Hủy đơn chờ không tự hoàn tiền. Đề nghị hoàn sẽ do quản trị viên kiểm tra và quyết định từng trường hợp."
+      ],
+      [
+        "Cách yêu cầu và thời hạn",
+        "Vào Hỗ trợ thanh toán, nhập mã đơn trong lịch sử rồi xác nhận kiểm tra. Bạn cũng có thể gửi mã đơn, thời điểm và số tiền tới email hỗ trợ bên dưới. Không gửi số thẻ, mật khẩu hoặc OTP. Hệ thống chưa công bố hạn nộp yêu cầu, thời hạn phản hồi hay ngày tiền về ví. Hãy báo sớm và yêu cầu bên bán xác nhận các mốc này."
+      ],
+      [
+        "Kết quả xử lý",
+        "Khoản hoàn cần đơn đủ điều kiện và xác nhận của quản trị viên. Hoàn một phần giảm số tiền thực thu. Hoàn đủ thu hồi kỳ gắn với đơn và có thể đổi lịch kỳ sau. Nếu cổng chưa xác định kết quả, cần đối soát trước khi thực hiện tiếp. Xem số tiền và trạng thái hoàn trong chi tiết đơn."
+      ]
+    ],
+    "privacy": [
+      [
+        "Dữ liệu và mục đích",
+        "Ứng dụng dùng tên tài khoản, email, hồ sơ, lịch sử học, hội thoại và nội dung luyện tập để đăng nhập, hỗ trợ học và hiển thị tiến độ. Thông tin gói, đơn, thời điểm đồng ý, giao dịch và hoàn tiền phục vụ cấp quyền, tra soát và hỗ trợ. Ứng dụng có thể xử lý địa chỉ IP để bảo vệ luồng thanh toán."
+      ],
+      [
+        "Nội dung AI",
+        "Tùy tính năng, máy chủ có thể xử lý câu hỏi, đoạn văn, ngữ cảnh hội thoại và yêu cầu học bằng mô hình nội bộ. Khi được cấu hình và tính năng được phép, máy chủ có thể gửi nội dung cần cho câu trả lời đến nhà cung cấp AI bên ngoài. Thống kê có thể gồm tên tính năng, mô hình, lượng token và lỗi. Tránh nhập bí mật hay dữ liệu nhạy cảm. Liên hệ bên bán để biết nhà cung cấp đang áp dụng và cách họ lưu dữ liệu."
+      ],
+      [
+        "Dữ liệu thanh toán",
+        "Khi mở cổng, hệ thống gửi mã đơn và số tiền cho cổng. Thông tin xác thực ví được nhập tại cổng. Hệ thống lưu tham chiếu giao dịch để xác minh và hoàn tiền. Khi bạn đề nghị kiểm tra, máy chủ có thể gửi mã đơn đến cổng để truy vấn lại."
+      ],
+      [
+        "Lưu giữ",
+        "Xóa tài khoản gỡ liên kết người mua và thông tin người mua trên bản lưu. Các đơn và sự kiện tài chính vẫn được giữ để đối soát. Thời hạn bên dưới áp dụng cho phần thông tin người mua trên biên nhận. Các số liệu AI chi tiết và tổng theo ngày được dọn theo lịch với mốc lần lượt 90 và 730 ngày. Thời hạn cho hồ sơ đã ẩn danh và bản sao lưu cần đơn vị vận hành xác nhận."
+      ],
+      [
+        "Kiểm soát và liên hệ",
+        "Bạn có thể xem lịch sử, tải dữ liệu của mình, cập nhật thông tin và yêu cầu xóa tài khoản qua cài đặt. Hãy lưu biên nhận trước khi xóa. Sau khi xóa bạn không thể truy cập lại đơn qua tài khoản cũ. Để hỏi, đề nghị sửa dữ liệu hoặc phản ánh quyền riêng tư, hãy liên hệ địa chỉ hỗ trợ bên dưới."
+      ]
+    ]
+  },
+  "receipt_ready": "Biên nhận đã sẵn sàng",
+  "receipt_link": "Mở chi tiết đơn để xem biên nhận.",
+  "support_alert": "Học viên yêu cầu kiểm tra thanh toán.",
+  "support_seen": "Yêu cầu đã chuyển cho quản trị viên.",
+  "numerals": {
+    "digits": [
+      "không",
+      "một",
+      "hai",
+      "ba",
+      "bốn",
+      "năm",
+      "sáu",
+      "bảy",
+      "tám",
+      "chín"
+    ],
+    "hundred": "trăm",
+    "scale": [
+      "",
+      "nghìn",
+      "triệu",
+      "tỷ"
+    ],
+    "currency": "đồng",
+    "tens": "mươi",
+    "ten": "mười",
+    "zeroTen": "lẻ",
+    "finalOne": "mốt",
+    "finalFive": "lăm"
+  },
+  "purchase_approved": "Đã xác nhận thanh toán",
+  "paid_receipt": "Biên nhận đã sẵn sàng. Xem trong chi tiết đơn của bạn.",
+  "check_order": "Cần đối soát thanh toán",
+  "review_purchase": "Học viên yêu cầu kiểm tra khoản thanh toán."
 }

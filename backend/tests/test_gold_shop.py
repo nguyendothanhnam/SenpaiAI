@@ -14,7 +14,7 @@ from app.api import admin_shop, rewards
 from app.core.config import settings
 from app.core.rewards_config import SHOP_CATALOG
 from app.models import database as m
-from app.services.gold_shop import seed
+from app.services.gold_shop import defaults, seed
 from app.services.rewards_service import equip
 from test_ai_packages import fixture  # noqa: F401
 
@@ -81,7 +81,13 @@ def test_live_price_owned_archive_and_statistics(store):
     client, factory, (_,uid,other), (admin, first, second) = store
     assert purchase(client,first,500).json()["points_balance"]==2500
     assert client.put(SKU,headers=admin,json=edit(price=600)).is_success
-    assert client.get(SHOP,headers=second).json()["themes"][0]["price"]==600
+    # Packaged themes have a fixed display order even when an older client sends an order field.
+    listing = next(entry for entry in client.get(SHOP, headers=second).json()["themes"] if entry["id"] == CODE)
+    assert listing["price"] == 600
+    with factory() as db:
+        default = next(entry for entry in defaults()
+                       if entry["item_type"] == "theme" and entry["item_id"] == CODE)
+        assert db.get(m.GoldShopItem, ("theme", CODE)).display_order == default["display_order"]
     assert purchase(client,second,500).json()["detail"]["code"]=="price_changed"
     assert purchase(client,second,1).status_code==409
     assert purchase(client,second,600).json()["points_balance"]==2400

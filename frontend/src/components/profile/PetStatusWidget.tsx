@@ -2,6 +2,7 @@ import { useRef, useState } from 'react'
 import { AlertTriangle, ArrowRight, PawPrint, RotateCw } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
+import { getPetStage, stageNameKey } from '../../features/pets/evolution'
 import { PetPortrait } from '../../features/pets/PetCard'
 import { usePet } from '../../features/pets/usePet'
 
@@ -24,7 +25,7 @@ export default function PetStatusWidget({ account }: { account: number }) {
 
   return <section className="theme-card grid grid-cols-[auto_minmax(0,1fr)] items-start gap-3 rounded-2xl p-4 sm:grid-cols-[auto_minmax(0,1fr)_auto] sm:items-center sm:gap-4 sm:px-5" aria-labelledby="profile-pet-title">
     <div className={pet ? 'grid size-16 place-content-center [&>div]:scale-[.67] sm:size-24 sm:[&>div]:scale-100' : undefined}>
-      {pet ? <PetPortrait species={pet.species} compact /> : <span className="grid size-11 place-items-center rounded-xl bg-[color:var(--accent)] text-[color:var(--primary)]"><PawPrint size={20} aria-hidden="true" /></span>}
+      {pet ? <PetPortrait species={pet.species} level={pet.level} compact /> : <span className="grid size-11 place-items-center rounded-xl bg-[color:var(--accent)] text-[color:var(--primary)]"><PawPrint size={20} aria-hidden="true" /></span>}
     </div>
     <div className="min-w-0">
       <h2 id="profile-pet-title" className="font-bold">{petText('title')}</h2>
@@ -35,7 +36,7 @@ export default function PetStatusWidget({ account }: { account: number }) {
       {query.isLoading && !retrying && <p role="status" className="mt-1 text-sm text-[color:var(--text-muted)]">{petText('loading')}</p>}
       {query.isSuccess && !pet && <p className="mt-1 text-sm text-[color:var(--text-muted)]">{petText('intro')}</p>}
       {pet && <>
-        <p className="mt-0.5 break-words text-sm font-semibold">{pet.name || petText(`species.${pet.species}`)} <span className="text-xs text-[color:var(--text-muted)]">{t('redesign.petLevel', { level: pet.level })}</span></p>
+        <p className="mt-0.5 break-words text-sm font-semibold">{pet.name || petText(`species.${pet.species}`)} <span className="text-xs text-[color:var(--text-muted)]">{t('redesign.petLevel', { level: pet.level })} · {petText(stageNameKey(pet.species, getPetStage(pet.level)))}</span></p>
         <div className="mt-2 grid max-w-xl grid-cols-2 gap-3">
           <Meter label={t('redesign.fullness')} value={pet.satiety} max={pet.max_satiety} />
           <Meter label={t('redesign.energy')} value={pet.happiness} max={pet.max_happiness} />

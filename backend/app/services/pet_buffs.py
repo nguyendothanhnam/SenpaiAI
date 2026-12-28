@@ -7,6 +7,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from ..core import pet_shop_config as policy
+from .shop_catalog import pet_item
 from ..models.database import PetEquipment, PetEvent, PetInventory, UserPet
 
 
@@ -30,7 +31,7 @@ def effective(db: Session, pet: UserPet | None) -> EquippedBuffs:
     )
     equipped = {}
     for slot, item_id in rows:
-        item = policy.PET_CATALOG.get(item_id)
+        item = pet_item(db, item_id)
         if item and item.enabled and item.slot == slot:
             equipped[slot] = (item_id, item.effects)
     charm_id, charm = equipped.get("charm", (None, policy.Effects()))
@@ -60,7 +61,7 @@ def consume_round_buff(
     """Allow at most one consumption of each round effect per app day."""
     if pet is None or not pet.enabled or not item_id:
         return False
-    item = policy.PET_CATALOG.get(item_id)
+    item = pet_item(db, item_id)
     if not item or item.slot != slot or not item.enabled:
         return False
     stock = db.get(PetInventory, (pet.user_id, item_id))

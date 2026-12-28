@@ -1,3 +1,4 @@
+from .services.production_security import SecurityHeaders, browser_boundary, validate, hardened
 from fastapi import FastAPI
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
@@ -37,12 +38,10 @@ logger = logging.getLogger(__name__)
 # Create database tables
 @asynccontextmanager
 async def lifespan(app: FastAPI):
+    validate(settings)
     check_settings()
     logging.getLogger("uvicorn.access").addFilter(payments.RedactPaymentQuery())
     # Startup
-    if settings.app_environment == "production" and (
-            not settings.secret_key.strip() or settings.secret_key.startswith(("your-secret-key", "change-me"))):
-        logger.warning("Production is using a placeholder session signing secret")
     if settings.app_environment == "production" and settings.ai_external_features and settings.ai_monthly_budget_microusd is None:
         logger.warning("Paid AI requests are disabled because the production monthly AI budget is unset")
     from .services.data_health import warn_data_state
@@ -104,28 +103,22 @@ app = FastAPI(
     description="A comprehensive Japanese learning platform powered by LLM + RAG technology",
     version="1.1.0",
     lifespan=lifespan,
-    docs_url="/docs",
-    redoc_url="/redoc"
+    docs_url=None if hardened(settings) else "/docs",
+    redoc_url=None if hardened(settings) else "/redoc",
+    openapi_url=None if hardened(settings) else "/openapi.json",
+    debug=settings.debug and not hardened(settings)
 )
 
 
 app.add_middleware(AiRequestContext)
 
 # Add CORS middleware
-allowed_origins = sorted(
-    set(settings.allowed_origins)
-    | {
-        "http://localhost:3000",
-        "http://127.0.0.1:3000",
-        "http://localhost:5173",
-        "http://127.0.0.1:5173",
-    }
-)
+allowed_origins, trusted_hosts = browser_boundary(settings)
 app.add_middleware(
     CORSMiddleware,
     allow_origins=allowed_origins,
     allow_credentials=True,
-    allow_methods=["*"],
+    allow_methods=["GET", "HEAD", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"] if hardened(settings) else ["*"],
     allow_headers=["*"],
     expose_headers=["Content-Disposition", "X-Export-Summary", "X-Export-Truncated", "X-AI-Fallback", "X-AI-External", "X-AI-Usage-Changed"],
 )
@@ -133,8 +126,9 @@ app.add_middleware(
 # Add trusted host middleware
 app.add_middleware(
     TrustedHostMiddleware,
-    allowed_hosts=settings.allowed_hosts
+    allowed_hosts=trusted_hosts
 )
+app.add_middleware(SecurityHeaders, production=hardened(settings))
 
 # Include routers
 app.include_router(auth.router)
@@ -213,8 +207,8 @@ async def root():
     return {
         "message": "Welcome to SenpaiAI - Japanese Learning Assistant",
         "version": "1.0.0",
-        "docs": "/docs",
-        "redoc": "/redoc",
+        "docs": app.docs_url,
+        "redoc": app.redoc_url,
         "features": [
             "JWT Authentication",
             "Japanese Q&A with RAG",

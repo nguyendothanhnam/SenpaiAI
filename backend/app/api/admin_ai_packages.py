@@ -5,14 +5,15 @@ from pydantic import AwareDatetime
 from typing import Literal
 from fastapi.exceptions import RequestValidationError
 from fastapi.routing import APIRoute
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
+from ..core.ai_package_presets import LIMITS
 from ..core.auth import require_admin_session
 from ..core.database import get_db
 from ..models import database as m
 from ..models.ai_package import (
-    Activation, Assignment, Code, Confirmed, Draft, DraftChange, LimitKind, LockChange,
+    LIMIT_KINDS, Activation, Assignment, Code, Confirmed, Draft, DraftChange, LimitKind, LockChange,
     NewPackage, OverrideChange, PackageChange, Reason, RemoveOverride, Retirement,
 )
 from ..services import ai_packages as plans
@@ -56,17 +57,44 @@ def saved(admin, response):
     return response
 
 
+def comparison(db, catalog, counts, default):
+    result = []
+    items = {row.code: row for row in db.scalars(select(m.AiPackage).where(m.AiPackage.code.in_(LIMITS)))}
+    for code in LIMITS:
+        if code not in items:
+            continue
+        item = items[code]
+        active = catalog.latest.get(code)
+        version = active[1] if active else None
+        config = version.published_policy if version else {}
+        offer = plans.version_view(version)["offer"] if version else None
+        result.append({**plans.package_view(item), "is_default": code == default,
+                       "active_version": version.number if version else None,
+                       "users_using": counts.get(code, 0),
+                       "limits": {key: config.get(key) for key in LIMIT_KINDS},
+                       "features": config.get("allowed_features", []) if version else [],
+                       "custom_models": any(value for key, value in config.items() if key.startswith("models_")),
+                       "offer": offer,
+                       "preserved": db.scalar(select(func.count()).select_from(m.AiFreePolicySnapshot))
+                       if code == "default" and version and version.number == 1 and version.initial_defaults else 0})
+    return result
+
+
 @router.get("/packages")
 def packages(limit: int = Query(30, ge=1, le=100), offset: int = Query(0, ge=0, le=10_000),
-             db: Session = Depends(get_db)):
+             db: Session = Depends(get_db), compare: bool = False):
     counts = plans.effective_counts(db)
     default = plans.default_code(db)
     rows = db.scalars(select(m.AiPackage).order_by(m.AiPackage.code).offset(offset).limit(limit + 1)).all()
     package_counts = {}
     for (code, _), count in counts.items():
         package_counts[code] = package_counts.get(code, 0) + count
-    catalog = plans.EffectiveVersions(db, plans.utc_now(), {row.code for row in rows})
-    return {"items": [{**plans.package_view(row), "is_default": row.code == default,
+    codes = {row.code for row in rows}
+    if compare:
+        codes.update(LIMITS)
+    catalog = plans.EffectiveVersions(db, plans.utc_now(), codes)
+    return {**({"comparison": comparison(db, catalog, package_counts, default)} if compare else {}),
+            "items": [{**plans.package_view(row), "is_default": row.code == default,
                        "active_version": catalog.latest[row.code][1].number if row.code in catalog.latest else None,
                        "users_using": package_counts.get(row.code, 0)} for row in rows[:limit]],
             "has_more": len(rows) > limit}

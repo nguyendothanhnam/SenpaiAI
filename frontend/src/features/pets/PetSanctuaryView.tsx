@@ -7,6 +7,7 @@ import { PetBuffs, PetStats } from './PetCard'
 import type { PetAction, PetSpecies } from './types'
 import { usePet, usePetActions } from './usePet'
 import { usePetShop } from './shop'
+import { getPetStage, stageLevels, stageNameKey, type PetStage as EvolutionStage } from './evolution'
 import { PetStage } from './PetStage'
 
 const button = 'inline-flex min-h-12 items-center justify-center gap-2 rounded-xl px-4 py-2 text-sm font-semibold focus-visible:ring-2 focus-visible:ring-[color:var(--primary)] focus-visible:ring-offset-2 focus-visible:ring-offset-[color:var(--card)] disabled:cursor-not-allowed disabled:opacity-60'
@@ -25,6 +26,7 @@ export function PetSanctuaryView({ account }: { account: number }) {
   const [editing, setEditing] = useState(false)
   const [notice, setNotice] = useState('')
   const [sample, setSample] = useState<PetSpecies>()
+  const [stagePreview, setStagePreview] = useState<EvolutionStage>()
   const [rest, setRest] = useState<boolean>()
   const [gesture, setGesture] = useState<{ kind: 'idle' | 'happy' | 'eating'; sequence: number }>({ kind: 'idle', sequence: 0 })
   const state = query.data
@@ -56,6 +58,7 @@ export function PetSanctuaryView({ account }: { account: number }) {
       if (action.action === 'rename') setEditing(false)
       if (action.action === 'feed') {
         setSample(undefined)
+        setStagePreview(undefined)
         setRest(undefined)
         react('eating')
       }
@@ -85,7 +88,8 @@ export function PetSanctuaryView({ account }: { account: number }) {
   const tooLittleGold = pet ? pet.points_balance < pet.food_price : false
   const foodCount = shop.data?.items.reduce((count, item) => count + (item.kind === 'food' ? item.quantity : 0), 0)
   const mealLimit = shop.data?.limits.meals_per_day
-  const mood = pet ? t(pet.enabled ? `mood.${pet.mood}` : 'pausedLabel') : undefined
+  const stage = getPetStage(pet?.level ?? 1)
+  const mood = pet?.enabled ? t(stage === 'elder' && pet.mood === 'normal' ? 'evolution.calm' : `mood.${pet.mood}`) : t('pausedLabel')
   const gold = (amount: number) => common('currency.amount', { amount })
   const canFeed = Boolean(pet?.enabled && pet.can_feed && !tooLittleGold && !busy && !query.isError)
   const feed = () => { if (state && canFeed) void apply({ action: 'feed', day: state.day }, 'notice.fed') }
@@ -146,19 +150,31 @@ export function PetSanctuaryView({ account }: { account: number }) {
       {pet && state && <>
         <section className="pet-glass grid gap-5 rounded-3xl p-4 sm:p-6 lg:grid-cols-[minmax(0,1.18fr)_minmax(0,1fr)] lg:gap-8">
           <div className="min-w-0">
-            <PetStage species={sample || pet.species} equipment={shop.data?.equipped} animation={animation} reaction={gesture.sequence} onPet={pet.enabled ? petHead : undefined} changeScene />
-            <div className="mt-3 flex flex-wrap items-center gap-2" role="group" aria-label={t('stage.previewSpecies')}>
+            <PetStage species={sample || pet.species} stage={stagePreview ?? stage} equipment={shop.data?.equipped} animation={animation} reaction={gesture.sequence} onPet={pet.enabled ? petHead : undefined} changeScene />
+            <div className="pet-preview-controls mt-3" role="group" aria-label={t('stage.previewSpecies')}>
               <span className={muted}>{t('stage.previewSpecies')}</span>
               {(['cat', 'dog'] as const).map(value => <button key={value} type="button" className="pet-shop-button pet-pill" aria-pressed={(sample || pet.species) === value} onClick={() => setSample(value === pet.species ? undefined : value)}>
                 {t(`stage.species.${value}`)}
               </button>)}
             </div>
+            <div className="pet-preview-controls pet-preview-stages mt-2" role="group" aria-label={t('evolution.preview')}>
+              <span className={muted}>{t('evolution.preview')}</span>
+              {(Object.keys(stageLevels) as EvolutionStage[]).map(value => <button key={value} type="button"
+                className="pet-shop-button pet-pill" data-preview-stage={value} aria-pressed={(stagePreview ?? stage) === value}
+                aria-label={t('evolution.pill', { level: stageLevels[value], name: t(`evolution.labels.${value}`) })}
+                onClick={() => setStagePreview(value === stage ? undefined : value)}>
+                <span>{t('level', { level: stageLevels[value] })}</span>
+                <span className="pet-preview-name">{t(`evolution.labels.${value}`)}</span>
+              </button>)}
+            </div>
+            {(sample || stagePreview) && <button type="button" className="mt-1 min-h-11 text-sm font-semibold text-[color:var(--primary)] underline underline-offset-4"
+              onClick={() => { setSample(undefined); setStagePreview(undefined) }}>{t('evolution.reset')}</button>}
           </div>
           <div className="min-w-0 space-y-5">
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div className="min-w-0">
                 <h2 className="break-words text-2xl font-extrabold">{pet.name || t(`species.${pet.species}`)}</h2>
-                <p className={muted}>{t('level', { level: pet.level })} · {mood}</p>
+                <p className={muted}>{t('level', { level: pet.level })} · {t(stageNameKey(pet.species, stage))} · {mood}</p>
               </div>
               {pet.enabled && !editing && <button type="button" className={secondary} disabled={busy}
                 onClick={() => { setName(pet.name || ''); setEditing(true) }}>

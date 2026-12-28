@@ -13,6 +13,7 @@ from alembic.migration import MigrationContext
 from alembic.operations import Operations
 
 from app.core.config import settings
+from app.services import sales_records
 from app.models import database as m
 from app.services import ai_billing as b, ai_packages as plans
 from test_ai_billing import fixture, shop, buy, offer, pay
@@ -20,7 +21,8 @@ from test_ai_billing import fixture, shop, buy, offer, pay
 PUBLIC = "/api/payments"
 ORDERS = PUBLIC + "/orders"
 ADMIN = "/api/admin/ai/orders"
-PURCHASE = {"package_code": "basic", "version": 2, "request_key": "purchase-test-01"}
+AGREED = {"accepted":True, "version":sales_records.publication()["version"], "language":"vi"}
+PURCHASE = {"agreement": AGREED,"package_code": "basic", "version": 2, "request_key": "purchase-test-01"}
 CANCEL = {"confirm": True, "reason": "changed mind"}
 
 
@@ -306,7 +308,7 @@ def test_header_key_rate_limit_and_free_order(shop, monkeypatch):
     client, factory, _, (_, uid, _), (admin, user, _) = shop
     offer(client, admin, "starter", 0)
     key = {**user, "Idempotency-Key":"free-order-001"}
-    data = {"package_code":"starter", "version":2}
+    data = {"package_code":"starter", "version":2, "agreement": AGREED}
     assert client.post(ORDERS, headers=key, json={**data,"request_key":"different-key"}).status_code == 422
     first = client.post(ORDERS, headers=key, json=data)
     assert first.status_code == 201 and first.json()["amount"] == 0 and not first.json()["redirect"]
@@ -316,3 +318,79 @@ def test_header_key_rate_limit_and_free_order(shop, monkeypatch):
     with factory() as db:
         assert db.query(m.AiPayment).count() == 0 and db.query(m.AiSubscription).count() == 1
     assert client.get(PUBLIC + "/subscription", headers=user).json()["current"]["source"] == "free"
+
+def test_comparison_includes_real_fallback_but_never_sells_it(shop, monkeypatch):
+    client, factory, clock, (_, uid, _), (admin, user, _) = shop
+    from app.core.ai_package_presets import policy
+    monkeypatch.setattr(settings, "payment_popular_package", "basic")
+    with factory.begin() as db:
+        free = db.get(m.AiPackageVersion, (plans.default_code(db), 1))
+        free.initial_defaults = policy("default")
+    result = client.get(PUBLIC + "/packages", headers=user).json()
+    assert len(result["items"]) == 1
+    base, paid = result["comparison"]
+    assert base["fallback"] and base["term_count"] is None and base["price_vnd"] == 0
+    assert base["daily_tokens"] == 20_000 and base["monthly_tokens"] == 300_000
+    assert base["requests_per_minute"] == 6 and base["max_input_tokens"] == 3000 and base["max_output_tokens"] == 600
+    assert paid["popular"] and "preview" not in base
+    assert client.post(ORDERS, headers=user, json={**PURCHASE, "package_code":base["package_code"], "version":1}).status_code == 409
+    assert client.get(PUBLIC + "/subscription", headers=user).json()["return_to_free"] is None
+
+
+def test_concurrent_free_confirmation_saves_one_receipt_and_preserves_paid_access(shop):
+    client, factory, clock, (_, uid, _), (admin, user, other) = shop
+    pay(factory, buy(factory, uid))
+    path = PUBLIC + "/subscription"
+    quote = client.get(path, headers=user).json()["return_to_free"]
+    assert quote and not quote["confirmed"]
+    url = path + "/return-to-free"
+    data = {"confirm": True, "key": quote["key"]}
+    assert client.post(url, headers=other, json=data).status_code == 409
+    assert client.post(url, headers=user, json={**data, "price_vnd": 0}).status_code == 422
+    assert client.post(url, headers=user, json={**data, "confirm": False}).status_code == 422
+    assert client.post(url, headers=user, json={**data, "key": data["key"] + "wrong"}).status_code == 409
+    gate = Barrier(2)
+
+    def accept(_):
+        gate.wait()
+        return client.post(url, headers=user, json=data)
+
+    with ThreadPoolExecutor(2) as pool:
+        replies = list(pool.map(accept, range(2)))
+    assert all(row.status_code == 200 and row.json()["confirmed"] for row in replies)
+    with factory() as db:
+        assert plans.effective_policy(db, uid, clock[0])[0].code == "basic"
+        assert db.scalar(sa.select(sa.func.count()).select_from(m.AiOrder)) == 1
+        assert not db.scalar(sa.select(m.AiRefund.id))
+        assert db.query(m.Notification).filter_by(dedupe_key=data["key"]).count() == 1
+        assert db.query(m.AdminAction).filter_by(action="ai_subscription_free_return").count() == 1
+    clock[0] += timedelta(days=31)
+    assert client.get(path, headers=user).json()["current"]["source"] == "default"
+    assert client.post(url, headers=user, json=data).status_code == 409
+
+
+def test_free_return_accounts_for_queued_renewal_grace_and_stale_consent(shop, monkeypatch):
+    monkeypatch.setattr(settings, "subscription_grace_hours", 36)
+    client, factory, clock, (_, uid, _), (admin, user, other) = shop
+    pay(factory, buy(factory, uid))
+    url = PUBLIC + "/subscription"
+    def window():
+        return client.get(url, headers=user).json()["return_to_free"]
+
+    before = window()
+    pay(factory, buy(factory, uid, key="queued-return-test"))
+    after = window()
+    assert before["key"] != after["key"]
+    with factory() as db:
+        last = db.scalar(sa.select(m.AiSubscription).order_by(m.AiSubscription.ends_at.desc()))
+        assert plans.stamp(last.grace_until) == after["effective_at"]
+        assert plans.utc(last.grace_until) - plans.utc(last.ends_at) == timedelta(hours=36)
+        expiry = plans.utc(last.grace_until)
+    for version, status in [(before, 409), (after, 200)]:
+        reply = client.post(url + "/return-to-free", headers=user, json={"confirm": True, "key": version["key"]})
+        assert reply.status_code == status, reply.text
+    clock[0] = expiry - timedelta(minutes=1)
+    assert window()["confirmed"]
+    clock[0] = expiry
+    assert window() is None
+    assert client.get(url, headers=user).json()["current"]["source"] == "default"

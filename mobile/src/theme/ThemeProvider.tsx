@@ -1,3 +1,5 @@
+import { apiConfiguration } from '../config/env'
+import { remoteImage } from '../features/shop/catalog'
 import AsyncStorage from '@react-native-async-storage/async-storage'
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type PropsWithChildren } from 'react'
 import { useColorScheme, type ImageSourcePropType } from 'react-native'
@@ -19,7 +21,7 @@ interface ThemeContextValue {
   activeTheme: MobileThemeId
   activeBackground: string | null
   backgroundImage: ImageSourcePropType | null
-  setAccountAppearance: (account: number | null, themeId: string, backgroundId: string | null) => void
+  setAccountAppearance: (account: number | null, themeId: string, backgroundId: string | null, imageKey?: string | null) => void
   ready: boolean
   error: boolean
   setMode: (mode: ThemeMode) => Promise<void>
@@ -36,10 +38,10 @@ export function ThemeProvider({ children }: PropsWithChildren) {
   const [mode, updateMode] = useState<ThemeMode>('system')
   const [ready, setReady] = useState(false)
   const [error, setError] = useState(false)
-  const [appearance, updateAppearance] = useState<{ account: number | null; themeId: string; backgroundId: string | null }>({ account: null, themeId: 'classic', backgroundId: null })
-  const setAccountAppearance = useCallback((account: number | null, themeId: string, backgroundId: string | null) => updateAppearance(previous => {
-    const next = { account, themeId: hasTheme(themeId) ? themeId : 'classic', backgroundId }
-    return previous.account === next.account && previous.themeId === next.themeId && previous.backgroundId === next.backgroundId ? previous : next
+  const [appearance, updateAppearance] = useState<{ account: number | null; themeId: string; backgroundId: string | null; imageKey?: string | null }>({ account: null, themeId: 'classic', backgroundId: null })
+  const setAccountAppearance = useCallback((account: number | null, themeId: string, backgroundId: string | null, imageKey?: string | null) => updateAppearance(previous => {
+    const next = { account, themeId: hasTheme(themeId) ? themeId : 'classic', backgroundId, imageKey: backgroundId && account ? imageKey : null }
+    return previous.account === next.account && previous.themeId === next.themeId && previous.backgroundId === next.backgroundId && previous.imageKey === next.imageKey ? previous : next
   }), [])
   const resolvedMode = mode === 'system' ? systemMode === 'dark' ? 'dark' : 'light' : mode
   useEffect(() => {
@@ -53,7 +55,7 @@ export function ThemeProvider({ children }: PropsWithChildren) {
     try { await AsyncStorage.setItem(KEY, next); setError(false) } catch { setError(true) }
   }, [])
   const value = useMemo(() => {
-    const backgroundImage = themeImages[activeImagePath(appearance.themeId, appearance.backgroundId, resolvedMode) || ''] || null
+    const backgroundImage = remoteImage(appearance.imageKey, apiConfiguration.url) || themeImages[activeImagePath(appearance.themeId, appearance.backgroundId, resolvedMode) || ''] || null
     return { mode, resolvedMode, activeTheme: appearance.themeId, activeBackground: appearance.backgroundId, backgroundImage, setAccountAppearance, colors: colorsFor(appearance.themeId, resolvedMode, !!backgroundImage), ready, error, setMode }
   }, [mode, resolvedMode, appearance, setAccountAppearance, ready, error, setMode])
   return <Context.Provider value={value}>{children}</Context.Provider>

@@ -2,6 +2,7 @@ import { useId, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { PetAvatar2D, type PetAnimation } from './PetAvatar2D'
 import type { PetEquipment } from './shop'
+import type { PetStage as EvolutionStage } from './evolution'
 import type { PetSpecies } from './types'
 
 const scenes = ['tatami', 'bamboo', 'sakura'] as const
@@ -79,8 +80,9 @@ function StageBackdrop({ scene }: { scene: Scene }) {
   </svg>
 }
 
-export function PetStage({ species, equipment, animation = 'idle', reaction, onPet, changeScene = false, preview = false }: {
+export function PetStage({ species, stage = 'baby', equipment, animation = 'idle', reaction, onPet, changeScene = false, preview = false }: {
   species: PetSpecies
+  stage?: EvolutionStage
   equipment?: PetEquipment
   animation?: PetAnimation
   reaction?: number
@@ -91,7 +93,7 @@ export function PetStage({ species, equipment, animation = 'idle', reaction, onP
   const { t } = useTranslation('pets')
   const { scene, setScene } = usePetScene()
   const id = useId()
-  const avatar = <PetAvatar2D species={species} equipment={equipment} animation={animation} reaction={reaction} />
+  const avatar = <PetAvatar2D species={species} stage={stage} equipment={equipment} animation={animation} reaction={reaction} />
 
   return <div className="min-w-0">
     <div className={`pet-stage ${preview ? 'pet-stage-preview' : ''}`} data-scene={scene} data-sleeping={animation === 'sleeping'}>

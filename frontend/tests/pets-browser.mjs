@@ -448,6 +448,23 @@ try {
   await click('button', 'Nhận nuôi cún')
   await wait(nameVisible('Mochi'))
   assert.equal(await evaluate("getComputedStyle(document.querySelector('.pet-character')).animationName"), 'pet-breath')
+  const selectStage = async stage => {
+    await evaluate(`document.querySelector('[data-preview-stage="${stage}"]').click()`)
+    await wait(`!!document.querySelector('.pet-stage svg[data-stage="${stage}"]')`)
+    assert.ok(await evaluate(`document.querySelector('[data-preview-stage="${stage}"]').getAttribute('aria-pressed') === 'true'`))
+  }
+  for (const [stage, seconds] of [['baby', '2.65s'], ['adult', '3.7s'], ['elder', '5.6s']]) {
+    await selectStage(stage)
+    assert.equal(await evaluate("getComputedStyle(document.querySelector('.pet-character')).animationDuration"), seconds)
+    assert.equal(await evaluate("document.querySelectorAll('.pet-stage [data-evolution=collar]').length"), Number(stage === 'adult'))
+    assert.equal(await evaluate("document.querySelectorAll('.pet-stage [data-evolution=spectacles]').length"), Number(stage === 'elder'))
+    assert.ok(await evaluate("document.body.innerText.includes('Còn 14 cấp nữa để tiến hóa thành Trưởng thành')"))
+    assert.equal(pet.level, 1)
+    await screenshot('shiba-' + stage)
+  }
+  await click('button', 'Về linh thú của tôi')
+  await wait("!!document.querySelector('.pet-stage svg[data-species=dog][data-stage=baby]')")
+
   for (const scene of ['sakura', 'tatami', 'bamboo']) {
     await evaluate(`(() => { const scene = document.querySelector('select.pet-shop-button'); scene.value = '${scene}'; scene.dispatchEvent(new Event('change', { bubbles: true })) })()`)
     await wait(`document.querySelector('.pet-stage')?.dataset.scene === '${scene}'`)
@@ -461,6 +478,11 @@ try {
   await click('button', 'Mèo')
   await wait("!!document.querySelector('.pet-avatar[data-species=cat]')")
   assert.equal(pet.species, 'dog')
+  for (const stage of ['adult','elder','baby']) {
+    await selectStage(stage)
+    assert.ok(await evaluate(`!!document.querySelector('.pet-stage svg[data-species=cat][data-stage="${stage}"]')`))
+    await screenshot('cat-' + stage)
+  }
   assert.deepEqual(actions.map(action => action.action), ['adopt'])
   await click('button', 'Cún Shiba Inu')
   assert.ok(await evaluate(`${selector('button', 'Cho ăn · 8 Vàng')}.disabled`))
@@ -479,7 +501,7 @@ try {
   const feedButton = selector('button', 'Cho ăn · 8 Vàng')
   await wait(`!!${feedButton} && !${feedButton}.disabled`)
   // Two events in one browser task, before React can update disabled state.
-  await evaluate(`(() => { const quick = ${selector('button', 'Cho ăn')}; const meal = ${feedButton}; quick.click(); meal.click() })()`)
+  await evaluate(`(() => { const meal = ${feedButton}; meal.click(); meal.click() })()`)
   await wait("document.body.innerText.includes('Đã cho ăn hôm nay') && document.body.innerText.includes('16 Vàng')")
   assert.deepEqual(actions.filter(action => action.action === 'feed'), [{ action: 'feed', day }])
   assert.equal(balance, 16)

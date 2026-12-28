@@ -310,13 +310,23 @@
     "level": "Cấp JLPT",
     "lockedLevel": "{{level}} · Chưa mở",
     "difficulty": "Độ khó",
-    "difficulties": { "easy": "Dễ", "normal": "Thường", "hard": "Khó" },
+    "difficulties": {
+      "easy": "Dễ",
+      "normal": "Thường",
+      "hard": "Khó"
+    },
     "mode": "Chế độ",
-    "modes": { "rewarded": "Có thưởng", "practice": "Luyện tập" },
+    "modes": {
+      "rewarded": "Có thưởng",
+      "practice": "Luyện tập"
+    },
     "lowerDictionary": "Từ điển chưa có mục riêng cho {{level}}. Ván dùng các từ ở cấp dễ hơn.",
     "start": "Bắt đầu ván",
     "chain": "Chuỗi từ trong ván",
-    "actors": { "ai": "Đối thủ máy", "player": "Bạn" },
+    "actors": {
+      "ai": "Đối thủ máy",
+      "player": "Bạn"
+    },
     "timer": "Còn {{count}} giây trong lượt",
     "seconds": "{{count}} giây",
     "required": "Nối bằng âm",
@@ -1266,7 +1276,8 @@
     "missingPoints_other": "Thiếu {{count, number}} Vàng",
     "price_one": "Mua • {{count, number}} Vàng",
     "price_other": "Mua • {{count, number}} Vàng",
-    "equipError": "Không thể cập nhật giao diện. Vui lòng thử lại."
+    "equipError": "Không thể cập nhật giao diện. Vui lòng thử lại.",
+    "imageUnavailable": "Ảnh tạm thời không tải được"
   },
   "themes": {
     "classic": {
@@ -1618,9 +1629,16 @@
     "tileShortcutHint": "Dùng phím số 1–9 để chọn các ô có số.",
     "battleHit": "−{{count}} máu",
     "difficultyLabel": "Độ khó",
-    "difficulty": {"easy": "Dễ", "normal": "Thường", "hard": "Khó"},
+    "difficulty": {
+      "easy": "Dễ",
+      "normal": "Thường",
+      "hard": "Khó"
+    },
     "alphabetLabel": "Bảng chữ kana",
-    "alphabet": {"hiragana": "Hiragana", "katakana": "Katakana"},
+    "alphabet": {
+      "hiragana": "Hiragana",
+      "katakana": "Katakana"
+    },
     "emptySelection": "Chọn thẻ theo thứ tự",
     "undoTile": "Bỏ thẻ vừa chọn",
     "eliminated": "Bạn đã bị loại. Bạn có thể xem các vòng còn lại.",
@@ -1732,8 +1750,26 @@
     "correctCount": "Đúng {{count}} câu",
     "averageMs": "Trung bình {{value}} ms",
     "roundResult": "Vòng {{number}} · {{prompt}} · {{count}} người trả lời đúng",
-    "games": {"falling": "Đua Kanji", "cipher": "Đua giải mật mã kana", "shiritori": "Đấu nối từ Shiritori", "memory": "Đấu trí nhớ", "missing": "Đua kanji mất nét", "workshop": "Đua ghép từ", "wordsearch": "Săn từ", "battle": "Đấu quái"},
-    "play": {"falling": "Chọn đáp án", "cipher": "Nhập kana đã giải", "shiritori": "Nối từ tiếp theo", "memory": "Ghép lại chuỗi kana", "missing": "Chọn nét bị thiếu", "workshop": "Ghép từ đúng nghĩa", "wordsearch": "Tìm từ ẩn", "battle": "Ghép từ với nghĩa"},
+    "games": {
+      "falling": "Đua Kanji",
+      "cipher": "Đua giải mật mã kana",
+      "shiritori": "Đấu nối từ Shiritori",
+      "memory": "Đấu trí nhớ",
+      "missing": "Đua kanji mất nét",
+      "workshop": "Đua ghép từ",
+      "wordsearch": "Săn từ",
+      "battle": "Đấu quái"
+    },
+    "play": {
+      "falling": "Chọn đáp án",
+      "cipher": "Nhập kana đã giải",
+      "shiritori": "Nối từ tiếp theo",
+      "memory": "Ghép lại chuỗi kana",
+      "missing": "Chọn nét bị thiếu",
+      "workshop": "Ghép từ đúng nghĩa",
+      "wordsearch": "Tìm từ ẩn",
+      "battle": "Ghép từ với nghĩa"
+    },
     "start": "Bắt đầu trận",
     "retry": "Thử lại thao tác",
     "seconds_one": "Còn {{count}} giây",

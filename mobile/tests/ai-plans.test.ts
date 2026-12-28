@@ -1,3 +1,4 @@
+import * as labels from '../../frontend/src/features/aiPackageLabels'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { createRequire } from 'node:module'
@@ -32,6 +33,7 @@ test('Expo renders quota progress and localized warnings, refreshes after a quot
   let onSuccess: ((response: unknown) => unknown) | undefined
   let cleaned = false
   const mocks: Record<string, unknown> = {
+    '../../../frontend/src/features/aiPackageLabels': labels,
     'react-native': { View: 'View' },
     'expo-router': { usePathname: () => '/chat', useRouter: () => ({ navigate: (route: string) => routes.push(route) }) },
     'react-native-safe-area-context': { useSafeAreaInsets: () => ({ top: 20, left: 0, right: 0 }) },

@@ -7,12 +7,17 @@ export interface AiQuotaAlert {
   reset_at: string
 }
 
+export const requestLimitKeys = ["requests_per_minute", "max_input_tokens", "max_output_tokens", "max_tokens_per_request", "max_context_length"] as const
+type RequestLimits = Partial<Record<typeof requestLimitKeys[number], number | null>>
+
 type Usage = { today_tokens: number; month_tokens: number }
 export interface AiEffectivePlan {
   package: { code: string; name: string; description: string }
   version: number | null
   allowed_features?: string[]
-  limits: { daily_tokens: number | null; monthly_tokens: number | null }
+  limits: RequestLimits & { daily_tokens: number | null; monthly_tokens: number | null }
+  legacy_policy?: boolean
+  published_limits?: Partial<Record<keyof AiEffectivePlan['limits'], number | null>>
   usage: Usage
   quota_usage?: Usage
   quota_alerts?: AiQuotaAlert[]
@@ -45,9 +50,14 @@ export function allowedAiFeatures(plan: AiEffectivePlan) {
 
 export function planPeriods(plan: AiEffectivePlan) {
   const { today_tokens, month_tokens } = plan.quota_usage ?? plan.usage
+  function cap(key: keyof AiEffectivePlan['limits']) {
+    const effective = plan.limits[key]
+    const reference = effective === null ? plan.published_limits?.[key] : null
+    return { limit: effective ?? reference ?? null, reference: reference != null }
+  }
   return [
-    { period: 'day', label: 'aiPlans.todayUsage', used: today_tokens, limit: plan.limits.daily_tokens, reset: plan.reset_at.day },
-    { period: 'month', label: 'aiPlans.monthUsage', used: month_tokens, limit: plan.limits.monthly_tokens, reset: plan.reset_at.month },
+    { period: 'day', label: 'aiPlans.todayUsage', used: today_tokens, ...cap('daily_tokens'), reset: plan.reset_at.day },
+    { period: 'month', label: 'aiPlans.monthUsage', used: month_tokens, ...cap('monthly_tokens'), reset: plan.reset_at.month },
   ] as const
 }
 

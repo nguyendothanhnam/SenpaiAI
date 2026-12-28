@@ -1,18 +1,66 @@
+import { planLabel } from '../aiPackageLabels'
 import { Pencil, Plus } from 'lucide-react'
 import { Badge } from './DashboardCards'
 import { useState, type FormEvent } from 'react'
 import { useQuery } from 'react-query'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
-import { limits, pageSize, read, root, write, type Configuration, type Difference, type Operations, type Page, type Plan, type Task, type Version } from './api'
+import { limits, pageSize, read, root, write, type ComparedPlan, type Configuration, type Difference, type Operations, type Page, type Plan, type Task, type Version } from './api'
 import { parseLocalTime, positiveInteger } from './logic'
 import { Pager, Panel, State, Table, button, dateTime, field, primary, queryOptions, useAdminWrite } from './ui'
+
+export function Comparison({ plans }: { plans: ComparedPlan[] }) {
+  const { t, i18n } = useTranslation('adminAi')
+  const number = new Intl.NumberFormat(i18n.language)
+  const currency = new Intl.NumberFormat(i18n.language, { style: 'currency', currency: 'VND' })
+  const features = Array.from(new Set(plans.flatMap(plan => plan.features)))
+  const extra = limits.filter(k => k === 'max_context_length' || k === 'max_tokens_per_request')
+  const keys = ['daily_tokens', 'monthly_tokens', 'requests_per_minute', 'max_input_tokens', 'max_output_tokens',
+    ...extra.filter(key => plans.some(plan => plan.limits[key] != null))] as const
+  function price(plan: ComparedPlan) {
+    if (!plan.offer) return plan.is_default ? t('settings:aiPlans.presets.default.name') : t('presets.notForSale')
+    const offer = plan.offer
+    return t(offer.term_unit === 'day' ? 'presets.period' : 'presets.months', {
+      amount: currency.format(offer.price_vnd), days: offer.term_count, months: offer.term_count,
+    })
+  }
+  function row(label: string, cell: (plan: ComparedPlan) => string) {
+    return <tr key={label}><th scope="row">{label}</th>
+      {plans.map(plan => <td key={plan.code}>{plan.active_version === null ? t('presets.inactive') : cell(plan)}</td>)}
+    </tr>
+  }
+  return <div className="min-w-0 space-y-2 sm:col-span-full">
+    <Panel title={t('presets.compare')}>
+      <Table label={t('presets.compare')} columns={[t('package'), ...plans.map(p => planLabel(t, p.code, p.name))]}>
+        {row(t('activeVersion'), p => t('version', { number: p.active_version }))}
+        {row(t('userCount'), p => number.format(p.users_using))}
+        {row(t('status'), p => t(p.enabled ? 'enabled' : 'disabled'))}
+        {row(t('presets.price'), price)}
+        {keys.map(key => row(t('limits.' + key), plan => {
+          const amount = plan.limits[key]
+          return amount == null ? t('unlimited') : number.format(amount)
+        }))}
+        {features.map(feature => row(t('features.' + feature), p =>
+          t(p.features.includes(feature) ? 'presets.available' : 'presets.unavailable')))}
+        {row(t('presets.model'), p => t(p.custom_models ? 'presets.custom' : 'presets.builtIn'))}
+      </Table>
+      <div className="mt-3 space-y-1 text-sm text-[color:var(--text-muted)]">
+        <p>{t('presets.countNote')}</p>
+        {plans.some(p => p.preserved > 0) && <p>{t('presets.note')}</p>}
+        {plans.some(p => p.offer) && <p>{t('gateway.price')}</p>}
+      </div>
+    </Panel>
+  </div>
+}
 
 export default function Packages({ userId }: { userId: number }) {
   const { t } = useTranslation('adminAi')
   const navigate = useNavigate()
   const [page, setPage] = useState(0)
-  const query = useQuery(['admin-ai', userId, 'packages', page], () => read<Page<Plan>>('/packages', { offset: page * pageSize, limit: pageSize }), queryOptions)
+  const query = useQuery(['admin-ai', userId, 'packages', page, 'comparison'], () =>
+    read<Page<Plan> & { comparison?: ComparedPlan[] }>('/packages', {
+      compare: true, offset: page * pageSize, limit: pageSize,
+    }), queryOptions)
   const { busy, run, feedback } = useAdminWrite(userId)
   function create(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
@@ -29,12 +77,12 @@ export default function Packages({ userId }: { userId: number }) {
     </State>
       {!query.isError && !!query.data?.items.length && <Table label={t('packages')} columns={[t('package'), t('activeVersion'), t('userCount'), t('status'), t('dashboard.edit')]}>
         {query.data.items.map(plan => <tr key={plan.code}>
-          <td><Link to={`${root}/packages/${plan.code}`} className="font-semibold underline">{plan.name}</Link><br />{plan.code}</td>
+          <td><Link to={`${root}/packages/${plan.code}`} className="font-semibold underline">{planLabel(t, plan.code, plan.name)}</Link><br />{plan.code}</td>
           <td>{plan.active_version === null ? '—' : t('version', { number: plan.active_version })}</td><td>{plan.users_using}</td>
           <td><Badge tone={plan.enabled ? 'active' : 'neutral'}>{t(plan.enabled ? 'enabled' : 'disabled')}</Badge>
             {plan.is_default && <p className="mt-1 text-xs text-[color:var(--ink)]">{t('defaultPackage')}</p>}</td>
           <td><Link to={`${root}/packages/${plan.code}`} className="admin-icon" title={t('dashboard.edit')}
-            aria-label={t('dashboard.editPlan', { name: plan.name })}><Pencil size={16} aria-hidden /></Link></td>
+            aria-label={t('dashboard.editPlan', { name: planLabel(t, plan.code, plan.name) })}><Pencil size={16} aria-hidden /></Link></td>
         </tr>)}
       </Table>}
       {!query.isError && !!query.data?.items.length && <Pager page={page} next={query.data.has_more} onPage={setPage} />}
@@ -50,6 +98,7 @@ export default function Packages({ userId }: { userId: number }) {
       </form>
       {feedback}
     </Panel>
+    {!query.isError && !!query.data?.comparison?.length && <Comparison plans={query.data.comparison} />}
   </div>
 }
 
@@ -98,8 +147,8 @@ export function PackageDetail({ userId, operations }: { userId: number; operatio
     <Link to={`${root}/packages`} className="underline">{t('backPackages')}</Link>
     <State query={query} />
     {data && <>
-      <Panel title={data.package.name}>
-        {data.package.description && <p>{data.package.description}</p>}
+      <Panel title={planLabel(t, data.package.code, data.package.name)}>
+        {data.package.description && <p>{planLabel(t, data.package.code, data.package.description, 'description')}</p>}
         <p>{t('currentVersion', { version: data.package.active_version ?? '—' })} · {t('usersUsing', { count: data.package.users_using })}</p>
         {data.package.is_default && <p>{t('defaultPackage')}</p>}
         <button type="button" className={primary} disabled={busy} onClick={() => { setAction(undefined); setEditor({ mode: 'create' }) }}>{t('newVersion')}</button>

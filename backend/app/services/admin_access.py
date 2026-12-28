@@ -32,8 +32,11 @@ def guard_last_admin(db, user, *, remains_available):
 
 
 def audit(db, *, actor_id=None, actor_label=None, target_id, source, action, before, after):
-    db.add(AdminAction(actor_id=actor_id, actor_label=actor_label, target_id=target_id, source=source, action=action,
-                       before=before, after=after, created_at=datetime.now(timezone.utc)))
+    from .admin_audit import clean, safe_text
+
+    db.add(AdminAction(actor_ref=actor_id, actor_label=safe_text(actor_label), target_ref=target_id,
+                       source=source, action=action, before=clean(before, writing=True), after=clean(after, writing=True),
+                       created_at=datetime.now(timezone.utc)))
 
 
 def change_access(db, email, *, source="cli", actor_id=None, actor_label=None, role=None, ai_locked=None):

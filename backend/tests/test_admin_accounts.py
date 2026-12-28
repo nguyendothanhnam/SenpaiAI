@@ -106,6 +106,44 @@ def test_create_reset_first_login_and_no_secret_retention(env):
     assert client.get(AUTH+"/me",headers=normal).status_code == 401
 
 
+def test_purge_visible_account_tag_checks_state_target_and_audit(env):
+    client, factory, (actor, uid, other), (admin, learner, _), login = env
+    with factory() as db:
+        name = db.get(m.User, uid).username
+    tag = f"{name}#{uid}"
+    url = f"{ROOT}/{uid}/purge"
+
+    def purge(headers=admin, **body):
+        return client.post(url, headers=headers, json=op(**body))
+
+    assert purge(learner, account_tag=tag).status_code == 403
+    assert purge(account_tag=tag).status_code == 409
+    assert client.post(ROOT + "/lock", headers=admin, json=op(ids=[uid])).is_success
+    assert purge().status_code == 422
+    assert purge(account_tag=tag, email=login["email"]).status_code == 422
+    assert purge(account_tag=tag, reason=" ").status_code == 422
+    assert purge(account_tag=tag, confirm=False).status_code == 422
+    for wrong in (name, f"#{uid}", f"{name}#{other}", f"other#{uid}"):
+        response = purge(account_tag=wrong)
+        assert response.status_code == 409
+        assert response.json()["detail"] == "account_tag_mismatch"
+    assert purge(account_tag=tag).status_code == 204
+    with factory() as db:
+        assert db.get(m.User, uid) is None
+        event = db.scalar(select(m.AdminAction).where(m.AdminAction.action == "account_purge"))
+        assert event.actor_ref == actor and event.target_ref == uid
+        assert event.after["reason"] == "operator test"
+        assert tag not in str(event.after) and login["email"] not in str(event.after)
+
+
+def test_purge_anonymized_account_requires_its_visible_number(env):
+    client, _, (_, uid, other), (admin, *_), _ = env
+    path = f"{ROOT}/{uid}"
+    assert client.post(path + "/soft-delete", headers=admin, json=op()).status_code == 204
+    assert client.post(path + "/purge", headers=admin, json=op(account_tag=f"#{other}")).status_code == 409
+    assert client.post(path + "/purge", headers=admin, json=op(account_tag=f"#{uid}")).status_code == 204
+
+
 def test_erase_export_anonymize_and_guard(env, tmp_path, monkeypatch):
     client, factory, (actor, uid, _), (admin, normal, _), login = env
     path = f"{ROOT}/{uid}"

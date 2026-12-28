@@ -240,3 +240,14 @@ def test_migration_seeds_month_once():
             ("baseline", 42), ("epoch", 0),
         ]
     engine.dispose()
+
+
+def test_independent_input_and_output_limits(fixture, monkeypatch):
+    factory, _, user, *_ = configure(fixture, monkeypatch, max_input_tokens=90, max_output_tokens=9)
+    original = sample()
+    assert quota.admit(factory, user, "chat", original).call.output == 9
+    with pytest.raises(quota.AiPolicyError) as rejected:
+        quota.admit(factory, user, "chat", quota.ModelCall(original.provider, original.model, "x" * 27, 1))
+    assert rejected.value.detail["limit"] == {"kind": "max_input_tokens", "value": 90}
+    monkeypatch.setattr(settings, "ai_quota_mode", "observe")
+    assert quota.admit(factory, user, "chat", original).call.output == original.output

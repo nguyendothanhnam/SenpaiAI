@@ -93,6 +93,7 @@ def purchase_item(db: Session, user_id: int, item_type: str, item_id: str, equip
         db, user_id, -item["price"], f"Mua {item['name']}", "purchase", item_id,
         f"purchase:{user_id}:{item_type}:{item_id}",
     ) if price else None
+    gold_shop.mark_purchase(db, row)
     row.revenue += price
     unlocked = UserUnlockedItem(user_id=user_id, item_type=item_type, item_id=item_id, price_paid=item["price"])
     db.add(unlocked)

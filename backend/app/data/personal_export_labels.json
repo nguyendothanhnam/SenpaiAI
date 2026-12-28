@@ -1,6 +1,8 @@
 {
   "tables": {
     "ai_order_requests": "Lần yêu cầu tạo đơn",
+    "order_records": "Biên nhận và xác nhận mua",
+    "ai_free_policy_snapshots": "Hạn mức miễn phí được giữ lại",
     "ai_orders": "Đơn gói AI",
     "ai_payments": "Giao dịch thanh toán gói AI",
     "ai_order_events": "Lịch sử đơn gói AI",
@@ -69,6 +71,13 @@
     "minigame_reward_rounds": "Lượt chơi và thưởng xu minigame"
   },
   "columns": {
+    "previous": "Cấu hình gói trước khi nạp hạn mức",
+    "support_status": "Trạng thái hỗ trợ",
+    "support_at": "Lúc yêu cầu hỗ trợ",
+    "review_after": "Mốc ẩn danh",
+    "accepted_at": "Lúc đồng ý",
+    "policy_version": "Phiên bản văn bản",
+    "receipt_number": "Số biên nhận",
     "settled_at": "Thời điểm xác nhận hoàn tiền",
     "before": "Trạng thái trước",
     "after": "Trạng thái sau",
@@ -439,6 +448,8 @@
   },
   "en_tables": {
     "ai_order_requests": "Order requests",
+    "order_records": "Receipts and checkout consent",
+    "ai_free_policy_snapshots": "Preserved free plan limits",
     "ai_orders": "AI plan orders",
     "ai_payments": "AI plan payments",
     "ai_order_events": "AI order history",

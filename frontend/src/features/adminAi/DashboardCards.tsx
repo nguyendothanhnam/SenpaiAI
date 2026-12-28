@@ -1,7 +1,9 @@
+import { useAuditText } from './useAuditText'
 import { useState, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
-import { AlertTriangle, ChevronDown, Inbox, RefreshCw, WifiOff, type LucideIcon } from 'lucide-react'
+import { AlertTriangle, ChevronDown, Copy, Inbox, RefreshCw, WifiOff, type LucideIcon } from 'lucide-react'
 import type { Audit } from './api'
+import { auditChanges, auditExplanation } from './audit'
 
 export function KpiCard({ label, value, icon: Icon, tint }: {
   label: string; value: string; icon: LucideIcon; tint: string
@@ -59,33 +61,81 @@ export function DangerZoneCard({ title, children }: { title: string; children: R
   </section>
 }
 
-export function LogDiffRow({ row, when, action }: { row: Audit; when: string; action: string }) {
+
+export function LogDiffRow({ row, when, timezone }: { row: Audit; when: string; timezone?: string }) {
   const { t } = useTranslation('adminAi')
   const [open, setOpen] = useState(false)
-  const account = (id: number) => t('accountNumber', { id })
-  return <>
-    <tr>
-      <td><time dateTime={row.created_at}>{when}</time></td>
-      <td>{row.actor_id === null ? t('systemActor') : account(row.actor_id)}</td>
-      <td><Badge tone="orange">{action}</Badge></td>
-      <td>{row.target_id === null ? '—' : account(row.target_id)}</td>
-      <td><button type="button" className="flex items-center gap-1.5 text-left text-[color:var(--ink)] hover:underline"
-        aria-expanded={open} onClick={() => setOpen(value => !value)}>
-        <ChevronDown size={16} aria-hidden className={open ? 'shrink-0 rotate-180' : 'shrink-0'} />
-        {t('showChanges')}
-      </button></td>
-    </tr>
-    {open && <tr><td colSpan={5}>
-      <div className="grid gap-3 sm:grid-cols-2">
-        {(['before', 'after'] as const).map(key => <section key={key} className={'min-w-0 rounded-lg border p-3 ' +
-          (key === 'before' ? 'border-red-200 bg-red-50 text-red-900 dark:border-red-900 dark:bg-red-950 dark:text-red-200'
-            : 'border-emerald-200 bg-emerald-50 text-emerald-900 dark:border-emerald-900 dark:bg-emerald-950 dark:text-emerald-200')}>
-          <h3 className="mb-2 text-xs font-bold">{t(key)}</h3>
-          <pre className="max-h-72 overflow-y-auto whitespace-pre-wrap break-all text-xs leading-relaxed" tabIndex={0}>
-            {JSON.stringify(row[key], null, 2)}
-          </pre>
-        </section>)}
-      </div>
-    </td></tr>}
-  </>
+  const describe = useAuditText()
+  const { data, reason, reasonText, person, verb, target } = describe(row, timezone)
+  return <li className="min-w-0 space-y-3 py-4 [overflow-wrap:anywhere]">
+    <time className="text-xs tabular-nums text-[color:var(--text-muted)]" dateTime={row.created_at}>{when}</time>
+    <p>{person(row.actor)} {verb} {target()}.</p>
+    {reason && <p className="rounded-lg bg-[color:var(--subtle)] p-3">
+      <strong>{t('reason')}</strong> {reasonText}</p>}
+    {typeof data.count === 'number' && <p>{t(row.action === 'account_locked' ? 'history.batch' : 'history.rows', { total: data.count })}</p>}
+    <DiffTable row={row} timezone={timezone}/>
+    <button type="button" className="flex items-center gap-1 text-sm text-[color:var(--text-muted)] hover:underline"
+      aria-expanded={open} onClick={() => setOpen(!open)}>
+      <ChevronDown size={16} aria-hidden className={open ? 'rotate-180' : ''}/>{t('history.technical')}
+    </button>
+    {open && <div className="rounded-lg bg-[color:var(--subtle)] p-3 text-xs">
+      <p>{t('history.operation')} {String(data.operation_id || row.id)}</p>
+      <JsonViewer row={row}/>
+    </div>}
+  </li>
+}
+
+export function DiffTable({row, timezone}: {row: Audit; timezone?: string}) {
+  const { t } = useTranslation('adminAi')
+  const describe = useAuditText()
+  const { label, value } = describe(row, timezone)
+  const changes = auditChanges(row)
+  const explanation = auditExplanation(row)
+  return <div className="audit-diff space-y-3 [overflow-wrap:anywhere]">
+    {explanation && <p className="text-sm text-[color:var(--text-muted)]">{t('history.help.' + explanation)}</p>}
+    {!changes.length && !explanation && <p>{t('history.help.nochange')}</p>}
+    {!!changes.length && <table className="w-full table-fixed text-left text-sm">
+      <caption className="pb-2 text-left font-semibold">{t('changes')}</caption>
+      <thead><tr>{['field', 'before', 'after'].map(key => <th className="p-2" key={key} scope="col">{t(key)}</th>)}</tr></thead>
+      <tbody>{changes.map(({ key, old, next }) => <tr key={key} className="border-t border-[color:var(--border)] align-top">
+        <th className="p-2 text-left font-medium" scope="row">{key.split('.').map(label).filter(Boolean).join(' / ')}</th>
+        <td className="p-2 text-[color:var(--text-muted)]">{old == null ? <span className="audit-absent">{t('auditLog.absent')}</span>
+          : next == null ? value(old, key) : <del>{value(old, key)}</del>}</td>
+        <td className="audit-next p-2 font-semibold">{value(next, key)}</td>
+      </tr>)}</tbody>
+    </table>}
+  </div>
+}
+
+export function JsonViewer({row}: {row: Audit}) {
+  const { t } = useTranslation('adminAi')
+  const json = JSON.stringify({
+    id: row.id, action: row.action, source: row.source, before: row.before, after: row.after,
+  }, null, 2)
+  return <div className="audit-json">
+    <div className="flex flex-wrap items-center justify-between gap-2 pb-2">
+      <span className="text-sm font-medium">{t('history.technical')}</span>
+      <CopyButton text={json}/>
+    </div>
+    <pre tabIndex={0} className="max-h-80 overflow-auto whitespace-pre-wrap break-all font-mono text-xs">{json}</pre>
+  </div>
+}
+
+export function CopyButton({text, operation=false}: {text:string; operation?:boolean}) {
+  const { t } = useTranslation('adminAi')
+  const [result, setResult] = useState<'copied' | 'manual' | null>(null)
+  const title = t(operation ? 'auditLog.copyCode' : 'auditLog.copy')
+  async function copy() {
+    try {
+      await navigator.clipboard.writeText(text)
+      setResult('copied')
+    } catch { setResult('manual') }
+  }
+  return <div className="flex flex-wrap items-center gap-2">
+    <button type="button" className={operation ? 'admin-icon' : 'admin-btn'} aria-label={title}
+      title={title} onClick={() => void copy()}>
+      <Copy size={15} aria-hidden/>{!operation && title}
+    </button>
+    <span role="status" className="text-xs text-[color:var(--ink)]">{result && t('auditLog.'+result)}</span>
+  </div>
 }

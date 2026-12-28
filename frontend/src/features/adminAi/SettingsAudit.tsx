@@ -1,11 +1,13 @@
-import { Badge, DangerZoneCard, LogDiffRow } from './DashboardCards'
-import { ListFilter, Layers, SlidersHorizontal } from 'lucide-react'
-import { useState, type FormEvent } from 'react'
+import './audit-log.css'
+import { AuditFilterBar, AuditLogTable } from './AuditLog'
+import { Badge, DangerZoneCard } from './DashboardCards'
+import { Layers, SlidersHorizontal } from 'lucide-react'
+import { useState } from 'react'
 import { useQuery } from 'react-query'
 import { useTranslation } from 'react-i18next'
-import { pageSize, read, write, type Audit, type Mode, type Operations, type Page, type Plan } from './api'
-import { positiveInteger } from './logic'
-import { Pager, Panel, State, Table, dateTime, field, primary, queryOptions, useAdminWrite } from './ui'
+import { exportAudit, pageSize, read, write, type Audit, type Mode, type Operations, type Page, type Plan } from './api'
+import { rememberedFilters } from './audit'
+import { Pager, Panel, State, field, primary, queryOptions, useAdminWrite } from './ui'
 
 export function SystemSettings({ userId, operations }: { userId: number; operations: Operations }) {
   const { t } = useTranslation('adminAi')
@@ -63,34 +65,57 @@ export function SystemSettings({ userId, operations }: { userId: number; operati
 }
 
 export function AuditHistory({ userId, operations }: { userId: number; operations: Operations }) {
-  const { t, i18n } = useTranslation('adminAi')
+  const { t } = useTranslation('adminAi')
   const [page, setPage] = useState(0)
-  const [filters, setFilters] = useState<{ actor_id?: number; action?: string }>({})
+  const [quick, setQuick] = useState('')
+  const [exporting, setExporting] = useState(false)
+  const storageKey = 'admin-audit:' + userId
+  const [filters, setFilters] = useState(() => rememberedFilters(storageKey))
+  const { busy, run, feedback } = useAdminWrite(userId)
+  const [catalog, setCatalog] = useState<Record<string, string>>({})
   const query = useQuery(['admin-ai', userId, 'audit', filters, page],
-    () => read<Page<Audit> & { actions: string[] }>('/audit', { ...filters, limit: pageSize, offset: pageSize * page }), queryOptions)
-  function search(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault()
-    const form = new FormData(event.currentTarget)
-    const actor = positiveInteger(String(form.get('actor')))
-    setFilters({ actor_id: actor ?? undefined, action: String(form.get('action')) || undefined })
+    () => read<Page<Audit> & { actions: string[]; groups: Record<string, string> }>('/audit',
+      { ...filters, limit: pageSize, offset: pageSize * page }), { ...queryOptions, onSuccess: data => setCatalog(data.groups) })
+  function apply(values: Record<string, string>) {
+    setExporting(false)
+    setFilters(values)
     setPage(0)
+    try { sessionStorage.setItem(storageKey, JSON.stringify(values)) } catch { /* Private browsing */ }
   }
-  const title = (value: string) => t(`auditEvents.${value}`, { defaultValue: value })
-  return <Panel title={t('audit')}>
-    <form onSubmit={search} className="admin-filter admin-audit">
-      <label>{t('actorId')}<input className={field} name="actor" type="number" min={1} max={2147483647} /></label>
-      <label>{t('action')}<select className={field} name="action">
-        <option value="">{t('all')}</option>{query.data?.actions.map(value => <option value={value} key={value}>{title(value)}</option>)}
-      </select></label>
-      <button className={primary}><ListFilter size={16} aria-hidden/>{t('apply')}</button>
-    </form>
+  const groups = query.data?.groups ?? catalog
+  const kinds = Array.from(new Set(Object.values(groups)))
+  return <section className="admin-card audit-log" aria-label={t('audit')}>
+    <AuditFilterBar filters={filters} groups={groups} quick={quick} onSearch={setQuick}
+      onApply={apply} onRefresh={() => void query.refetch()} refreshing={query.isFetching}
+      canExport={!busy && !!query.data?.items.length} exporting={exporting}
+      onExport={() => setExporting(!exporting)}/>
+    {exporting && <form className="audit-advanced flex flex-wrap items-end gap-3" onSubmit={event => {
+      event.preventDefault()
+      const reason = String(new FormData(event.currentTarget).get('exportReason') || '').trim()
+      if (!reason) return
+      const labels: Record<string, string> = {
+        UTC: t('when') + ' (UTC)', Action: t('action'), Type: t('history.kind'),
+        Actor: t('actor'), Target: t('target'), Reason: t('reason'),
+      }
+      for (const kind of kinds) labels[kind] = t('history.groups.' + kind)
+      for (const action of Object.keys(groups)) {
+        labels[action] = t('auditEvents.' + action, { defaultValue: t('history.unknown') })
+      }
+      void run(() => exportAudit(filters, reason, labels), t('history.confirm'), () => setExporting(false))
+    }}>
+      {quick.trim() && <p className="w-full text-sm">{t('auditLog.exportScope')}</p>}
+      <label className="admin-label min-w-0 flex-1">{t('history.exportReason')}
+        <input name="exportReason" className={field} maxLength={500} required pattern=".*\S.*" />
+      </label>
+      <button className={primary} disabled={busy || !query.data?.items.length}>{t('confirm')}</button>
+    </form>}
+    {feedback}
     <State query={query} empty={query.data?.items.length === 0}>
-      {page > 0 && <button type="button" className="admin-btn mt-2" onClick={() => { setPage(0) }}>{t('dashboard.firstPage')}</button>}
+      {page > 0 && <button type="button" className="admin-btn mt-2" onClick={() => setPage(0)}>{t('dashboard.firstPage')}</button>}
     </State>
-    {!query.isError && !!query.data?.items.length && <Table label={t('audit')} columns={[t('when'), t('actor'), t('action'), t('target'), t('changes')]}>
-      {query.data.items.map(row => <LogDiffRow key={row.id} row={row}
-        when={dateTime(row.created_at, i18n.language, operations.timezone)} action={title(row.action)} />)}
-    </Table>}
-    {!query.isError && !!query.data?.items.length && <Pager page={page} next={query.data.has_more} onPage={setPage} />}
-  </Panel>
+    {!query.isError && !!query.data?.items.length && <>
+      <AuditLogTable rows={query.data.items} timezone={operations.timezone} search={quick} clear={() => setQuick('')}/>
+      <div className="audit-pager"><Pager page={page} next={query.data.has_more} onPage={setPage} /></div>
+    </>}
+  </section>
 }

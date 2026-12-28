@@ -1,10 +1,85 @@
 {
+  "pageTitle": "Settings",
+  "reminderTab": "Reminders",
+  "aboutTab": "About & Data",
+  "inUse": "In use",
+  "notifications": {
+    "loading": "Loading study reminders…",
+    "formTitle": "Study reminder settings",
+    "title": "Enable study reminders",
+    "help": "Allow SenpaiAI to send study notifications.",
+    "time": "Reminder time",
+    "zone": "Time zone (IANA)",
+    "daysTitle": "Reminder days",
+    "days": {
+      "0": "Sunday",
+      "1": "Monday",
+      "2": "Tuesday",
+      "3": "Wednesday",
+      "4": "Thursday",
+      "5": "Friday",
+      "6": "Saturday"
+    },
+    "typesTitle": "Reminder types",
+    "types": {
+      "daily_task": {
+        "title": "Daily tasks",
+        "help": "Remind me when I have unfinished tasks for today."
+      },
+      "streak_risk": {
+        "title": "Keep my streak",
+        "help": "Remind me in the evening if my study streak is at risk."
+      },
+      "review_due": {
+        "title": "Review material",
+        "help": "Suggest reviewing items I often get wrong."
+      }
+    },
+    "quietStart": "Quiet hours start",
+    "quietEnd": "Quiet hours end",
+    "max": "Daily maximum",
+    "save": "Save settings",
+    "suggestion": "Suggested study time",
+    "suggestionHelp": "You often study at {{time}} ({{total}} recorded sessions).",
+    "needMore": "Keep studying to get a suggested time.",
+    "useTime": "Use this time",
+    "browser": "Browser notifications",
+    "state": {
+      "enabled": "Permission granted",
+      "disabled": "Blocked",
+      "unsupported": "Web Push is unavailable in this browser",
+      "unknown": "Off"
+    },
+    "requiresHttps": "Web Push requires HTTPS. You can use localhost for development.",
+    "ios": "On iPhone or iPad, add SenpaiAI to your Home Screen before enabling notifications.",
+    "unavailable": "The server needs a VAPID key before you can subscribe to Web Push.",
+    "turnOn": "Enable Web Push",
+    "turnOff": "Disable Web Push",
+    "sendTest": "Send test notification",
+    "bell": "In-app notifications appear under the bell in the top bar.",
+    "saved": "Study reminder settings saved.",
+    "secureHelp": "Web Push requires HTTPS. Use localhost for local development.",
+    "keyMissing": "The server has no Web Push VAPID key.",
+    "permissionNeeded": "Allow browser notifications to continue.",
+    "pushActivated": "Browser notifications enabled.",
+    "pushDeactivated": "Browser notifications disabled.",
+    "testSent": "Test notification sent. Check your browser notifications."
+  },
   "remindersTitle": "Study reminders",
   "remindersDescription": "Choose times, days and types of study reminders.",
   "aiPlans": {
+    "whatIsToken": "What is a token?",
+    "usageTitle": "AI usage",
+    "unlimitedTokens": "tokens · unlimited",
+    "tokenLimit": "/ {{limit}} tokens",
+    "groups": {
+      "study": "Study & translation",
+      "practice": "Practice & conversation",
+      "library": "Library & more"
+    },
     "externalPrivacy": "Some AI features may send the text needed to answer to an outside provider. Avoid entering personal or confidential information.",
     "modeEnforce": "AI limits are active.",
-    "modeObserve": "AI limits are being monitored.",
+    "modeObserve": "Monitoring only · Limits are not blocking requests.",
     "modeOff": "AI limits are off.",
     "fallbackNotice": "Part of this request used an alternative because AI was unavailable.",
     "dismiss": "Dismiss",
@@ -73,7 +148,69 @@
       "measured": "Measured",
       "estimated": "Charged at reserved amount",
       "reserved": "Reserved"
-    }
+    },
+    "presets": {
+      "default": {
+        "name": "Free",
+        "description": "Chat and grammar analysis."
+      },
+      "standard": {
+        "name": "Standard",
+        "description": "Free features, AI question generation and listening lessons from the library."
+      },
+      "pro": {
+        "name": "Pro",
+        "description": "Standard features, voice feedback and interview assessments."
+      }
+    },
+    "legacy": "Your previous policy is preserved. Progress bars use the published plan as a reference. The new caps do not apply to you.",
+    "reference": "Plan reference",
+    "usageOnly": "{{used}} tokens used",
+    "personal": "Your account has different limits from the published plan."
   },
-  "title":"Appearance","description":"Customize SenpaiAI colors and display style.","languageTitle":"Language","languageDescription":"Choose the language used in the app.","displayMode":"Display mode","displayModeDescription":"Choose light, dark, or device theme.","themes":"Themes","themesDescription":"Light and dark modes are free for every theme.","themeShop":"Theme shop","backgrounds":"Backgrounds","backgroundsDescription":"Choose a scene for the interface, available in both light and dark modes.","defaultBackground":"Default background","locked":"Locked • {{points}} Gold","free":"Free","unlocked":"Unlocked","lockedMessage":"This item is locked. Visit the shop to see its price and buy it with Gold.","catalog":{"classic":{"name":"Classic","description":"SenpaiAI's original look with warm orange tones."},"than-khe":{"name":"Than Khe","description":"A soft mint palette inspired by Japanese gardens."},"sakura":{"name":"Sakura","description":"A gentle, warm cherry blossom pink palette."},"backgrounds":{"fuji-reading":"Reading beneath Mount Fuji","hydrangea-garden":"Hydrangea garden","zen-samurai":"Samurai Zen garden","bamboo-shrine":"Shrine in a bamboo forest","bamboo-night":"Bamboo forest at night","sakura-shrine":"Cherry blossom shrine","bamboo-path":"Bamboo forest path","bonsai-tea":"Bonsai and tea garden","spring-koinobori":"Spring carp streamers","sakura-picnic":"Picnic beneath cherry blossoms","cherry-torii":"Torii gate in blossom season","calligraphy-cat":"Cat practicing calligraphy","sakura-path":"Cherry blossom path"}}
+  "title": "Appearance",
+  "description": "Customize SenpaiAI colors and display style.",
+  "languageTitle": "Language",
+  "languageDescription": "Choose the language used in the app.",
+  "displayMode": "Display mode",
+  "displayModeDescription": "Choose light, dark, or device theme.",
+  "themes": "Themes",
+  "themesDescription": "Light and dark modes are free for every theme.",
+  "themeShop": "Theme shop",
+  "backgrounds": "Backgrounds",
+  "backgroundsDescription": "Choose a scene for the interface, available in both light and dark modes.",
+  "defaultBackground": "Default background",
+  "locked": "Locked • {{points}} Gold",
+  "free": "Free",
+  "unlocked": "Unlocked",
+  "lockedMessage": "This item is locked. Visit the shop to see its price and buy it with Gold.",
+  "catalog": {
+    "classic": {
+      "name": "Classic",
+      "description": "SenpaiAI's original look with warm orange tones."
+    },
+    "than-khe": {
+      "name": "Than Khe",
+      "description": "A soft mint palette inspired by Japanese gardens."
+    },
+    "sakura": {
+      "name": "Sakura",
+      "description": "A gentle, warm cherry blossom pink palette."
+    },
+    "backgrounds": {
+      "fuji-reading": "Reading beneath Mount Fuji",
+      "hydrangea-garden": "Hydrangea garden",
+      "zen-samurai": "Samurai Zen garden",
+      "bamboo-shrine": "Shrine in a bamboo forest",
+      "bamboo-night": "Bamboo forest at night",
+      "sakura-shrine": "Cherry blossom shrine",
+      "bamboo-path": "Bamboo forest path",
+      "bonsai-tea": "Bonsai and tea garden",
+      "spring-koinobori": "Spring carp streamers",
+      "sakura-picnic": "Picnic beneath cherry blossoms",
+      "cherry-torii": "Torii gate in blossom season",
+      "calligraphy-cat": "Cat practicing calligraphy",
+      "sakura-path": "Cherry blossom path"
+    }
+  }
 }

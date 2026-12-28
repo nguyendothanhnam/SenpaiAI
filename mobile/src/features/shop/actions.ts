@@ -27,7 +27,8 @@ function checkPrice(item: ShopItem, balance: number, displayedPrice?: number) {
   if (changed) throw new ShopError('quote_changed', { priceChanged: 1 })
 }
 function apply(snapshot: ShopSnapshot, equipped: Equipped): ShopSnapshot {
-  return { profile: { ...snapshot.profile, ...equipped }, catalog: {
+  const selected = snapshot.catalog.backgrounds.find(entry => entry.id === equipped.active_background_id)
+  return { profile: { ...snapshot.profile, ...equipped, active_image_key: selected?.image_key }, catalog: {
     themes: snapshot.catalog.themes.map(item => ({ ...item, equipped: item.id === equipped.active_theme_id })),
     backgrounds: snapshot.catalog.backgrounds.map(item => ({ ...item, equipped: item.id === equipped.active_background_id })),
   } }

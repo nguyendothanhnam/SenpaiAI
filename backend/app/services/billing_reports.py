@@ -11,7 +11,8 @@ from sqlalchemy import and_, case, func, literal, or_, select, union_all
 
 from ..core.config import settings
 from ..models import database as m
-from . import ai_billing as billing
+from . import ai_billing as billing, sales_records as sales
+from .payment_gateways import display, mode
 from . import ai_packages as plans
 from .ai_packages import stamp, utc
 from .ai_usage import local_day
@@ -25,19 +26,39 @@ PLAN_JOIN = and_(Version.package_code == Order.package_code, Version.number == O
 SETTLED = "succeeded"
 
 
-def offer(package, version):
+def offer(package, version, *, policy=None):
     # Explicit allowlist: never return configuration, notes, model names or admin metadata.
-    config = plans.Configuration.model_validate(version.configuration)
-    def model_label(feature):
-        if config.models_by_task.get(feature):
-            return "adaptive"
-        if feature in config.models_by_feature:
-            return "specialized"
-        return "standard"
+    config = policy if policy is not None else plans.Configuration.model_validate(version.published_policy)
+    def feature_view(key):
+        # Only public, translated categories cross this boundary.
+        default = getattr(settings, settings.llm_provider + "_model", "")
+        choices = config.models_by_task.get(key, {})
+        choice = config.models_by_feature.get(key)
+
+        def different(item):
+            return item and (item.provider != settings.llm_provider or item.model != default)
+
+        mode = "standard"
+        if any(different(item) for item in choices.values()):
+            mode = "adaptive"
+        elif different(choice):
+            mode = "specialized"
+        result = {"code": key, "mode": mode}
+        # Only a fixed public family label, never the configured identifier.
+        if mode == "specialized":
+            for prefix, label in (("qwen", "Qwen"), ("llama", "Llama"), ("gpt-", "GPT"),
+                                  ("gemma", "Gemma"), ("whisper", "Whisper"), ("mistral", "Mistral")):
+                if choice.model.lower().startswith(prefix):
+                    result["family"] = label
+                    break
+        return result
 
     return {
+        "requests_per_minute": config.requests_per_minute, "max_input_tokens": config.max_input_tokens,
+        "max_output_tokens": config.max_output_tokens, "max_tokens_per_request": config.max_tokens_per_request,
+        "max_context_length": config.max_context_length,
         "daily_tokens": config.daily_tokens, "monthly_tokens": config.monthly_tokens,
-        "features": [{"code": key, "mode": model_label(key)} for key in config.allowed_features],
+        "features": [feature_view(key) for key in config.allowed_features],
         "package_code": version.package_code, "version": version.number,
         "display_name": version.display_name or package.name, "benefits": version.benefits or package.description,
         "price_vnd": version.price_vnd, "currency": "VND", "term_count": version.term_count,
@@ -66,7 +87,14 @@ def catalog(db, uid=None):
             "pending_code": pending.get(package.code),
         }})
     items.sort(key=lambda item: (item["tier"], item["price_vnd"], item["package_code"]))
-    return {"sandbox": True, "currency": "VND", "items": items, "as_of": stamp(now)}
+    # Old clients use items as a checkout allowlist. Never turn the fallback into a sale.
+    free = latest.get(plans.default_code(db))
+    comparison = []
+    if free and not free[1].price_vnd and not free[1].for_sale:
+        comparison.append({**offer(*free), "fallback": True, "term_count": None, "term_unit": None})
+    popular = settings.payment_popular_package
+    comparison.extend({**item, "popular": item["package_code"] == popular} for item in items)
+    return {**display(), "publication": sales.publication(), "currency": "VND", "items": items, "comparison": comparison, "as_of": stamp(now)}
 
 
 def subscription_view(row, now):
@@ -88,7 +116,7 @@ def subscription_view(row, now):
 
 def membership(db, uid):
     now = billing.utc_now()
-    package, version, _, _, assignment = plans.effective_policy(db, uid, now)
+    package, version, policy, limits, assignment = plans.effective_policy(db, uid, now)
     row = db.scalar(select(Subscription).where(Subscription.user_id == uid,
                     Subscription.assignment_id == assignment)) if assignment is not None else None
     current = subscription_view(row, now) if row else {
@@ -96,7 +124,8 @@ def membership(db, uid):
         "starts_at": None, "ends_at": None, "grace_until": None, "order_code": None,
     }
     if package and version:
-        current.update(offer(package, version))
+        current.update(offer(package, version, policy=policy))
+        current.update(daily_tokens=limits["daily_tokens"], monthly_tokens=limits["monthly_tokens"])
         if not version.for_sale:
             current.update(term_count=None, term_unit=None)
     else:
@@ -111,7 +140,7 @@ def membership(db, uid):
         or_(Subscription.grace_until.is_(None), Subscription.grace_until <= now),
     ).order_by(Subscription.ends_at.desc(), Subscription.id.desc()).limit(1))
     current["expires_to_default"] = bool(row and row.ends_at and not upcoming)
-    return {"sandbox": True, "current": current, "upcoming": [subscription_view(r, now) for r in upcoming[:10]],
+    return {**display(), "return_to_free": billing.free_return(db, uid, now), "current": current, "upcoming": [subscription_view(r, now) for r in upcoming[:10]],
             "has_more": len(upcoming) > 10, "auto_renew": False, "as_of": stamp(now),
             "last_expired": subscription_view(last, now) if last and current["source"] == "default" else None}
 
@@ -138,7 +167,7 @@ def summaries(db, rows, *, admin=False, now=None):
         review = row.review or ("refund_date_missing" if missing else None)
         item = {"code": row.code, "package_code": row.package_code, "display_name": names.get(row.code),
                 "version": row.version, "state": state_at(row, now), "amount": row.amount,
-                "currency": row.currency, "sandbox": row.sandbox, "created_at": stamp(row.created_at),
+                "currency": row.currency, "sandbox": row.sandbox, "provider": row.provider, "created_at": stamp(row.created_at),
                 "expires_at": stamp(row.expires_at), "paid_at": stamp(row.paid_at),
                 "refunded": refunded, "needs_review": bool(review)}
         if admin:
@@ -148,13 +177,13 @@ def summaries(db, rows, *, admin=False, now=None):
 
 
 def page(db, query, limit, offset, *, admin=False, now=None):
-    rows = db.scalars(query.order_by(Order.created_at.desc(), Order.code.desc()).offset(offset).limit(limit+1)).all()
-    return {"sandbox": True, "items": summaries(db, rows[:limit], admin=admin, now=now),
+    rows = db.scalars(query.where(Order.sandbox.is_(mode() != "live")).order_by(Order.created_at.desc(), Order.code.desc()).offset(offset).limit(limit+1)).all()
+    return {**display(), "items": summaries(db, rows[:limit], admin=admin, now=now),
             "has_more": len(rows) > limit, "limit": limit, "offset": offset}
 
 
 def order_detail(db, row, admin=False, event_limit=50, event_offset=0):
-    result = summaries(db, [row], admin=admin)[0]
+    result = {**display(), **summaries(db, [row], admin=admin)[0]}
     plan = plans.get_version(db, row.package_code, row.version)
     result.update(term_count=plan.term_count, term_unit=plan.term_unit)
     sub = db.scalar(select(Subscription).where(Subscription.order_code == row.code))
@@ -164,6 +193,16 @@ def order_detail(db, row, admin=False, event_limit=50, event_offset=0):
                           "settled_at": stamp(r.settled_at),
                           **({"id": r.id, "actor_id": r.actor_id} if admin else {})} for r in refunds]
     if not admin:
+        result.update(sales.detail(db, row, billing.utc_now()))
+        # A previous support check can predate the start, expiry or refund of the term.
+        if result["support_status"] in ("active", "scheduled", "ended") and sub:
+            current = result["subscription"]["state"]
+            if current == "scheduled":
+                result["support_status"] = "scheduled"
+            elif current in ("active", "grace"):
+                result["support_status"] = "active"
+            else:
+                result["support_status"] = "ended"
         return result
     ev = m.AiOrderEvent
     events = db.scalars(select(ev).where(ev.order_code == row.code).order_by(ev.id)
@@ -175,7 +214,7 @@ def order_detail(db, row, admin=False, event_limit=50, event_offset=0):
     result["payments"] = [{
         "provider": p.provider, "amount": p.amount, "currency": p.currency,
         "state": p.state, "signature_valid": p.signature_valid, "created_at": stamp(p.created_at),
-        "transaction_suffix": p.transaction_id[-4:], "sandbox": True,
+        "transaction_suffix": p.transaction_id[-4:], "sandbox": row.sandbox,
     } for p in db.scalars(select(pay).where(pay.order_code == row.code).order_by(pay.id))]
     return result
 
@@ -184,7 +223,7 @@ class Filters:
     def __init__(self, start: date | None = None, end: date | None = None,
                  package_code: str | None = Query(None, pattern=r"^[a-z][a-z0-9-]{0,31}$"),
                  user_id: int | None = Query(None, ge=1, le=2_147_483_647),
-                 provider: str | None = Query(None, pattern="^(mock|vnpay|free)$"),
+                 provider: str | None = Query(None, pattern="^(mock|vnpay|momo|momo_live|free)$"),
                  state: str | None = Query(None, max_length=24),
                  min_amount: int | None = Query(None, ge=0, le=9_999_999_999),
                  max_amount: int | None = Query(None, ge=0, le=9_999_999_999)):
@@ -195,7 +234,7 @@ class Filters:
                 or min_amount is not None and max_amount is not None and min_amount > max_amount):
             raise HTTPException(422, "invalid_order_filters")
         self.zone = ZoneInfo(settings.app_timezone)
-        self.criteria = [Order.sandbox.is_(True)]
+        self.criteria = [Order.sandbox.is_(mode() != "live")]
         for col, value in ((Order.package_code, package_code), (Order.user_id, user_id), (Order.provider, provider)):
             if value is not None:
                 self.criteria.append(col == value)
@@ -246,7 +285,7 @@ def revenue(db, filters):
             bucket.record(int(amount), is_refund)
     undated = db.scalar(select(func.count()).select_from(Refund).join(Order, Refund.order_code == Order.code)
                         .where(Refund.state == SETTLED, Refund.settled_at.is_(None), *filters.criteria))
-    return {"sandbox": True, "currency": "VND", "timezone": settings.app_timezone,
+    return {**display(), "currency": "VND", "timezone": settings.app_timezone,
             "start": filters.start or (filters.end or local_day(filters.now)) - timedelta(days=29),
             "end": filters.end or local_day(filters.now), "totals": totals.values(),
             "by_day": [{"day": day, **v.values()} for day, v in sorted(daily.items())],
@@ -288,7 +327,7 @@ def csv_orders(db, filters):
         if index >= 50000:
             raise HTTPException(422, "narrow_export_range")
         values = (row.code, row.package_code, row.version, row.amount, int(row.refunded or 0), row.provider,
-                  state_at(row, filters.now), stamp(row.created_at), stamp(row.paid_at), row.review, True)
+                  state_at(row, filters.now), stamp(row.created_at), stamp(row.paid_at), row.review, mode() != "live")
         writer.writerow("'" + v if isinstance(v, str) and v.lstrip().startswith(("=", "+", "-", "@")) else v
                         for v in values)
     return output.getvalue()

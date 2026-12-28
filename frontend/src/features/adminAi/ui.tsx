@@ -55,12 +55,12 @@ export function Pager({ page, next, onPage }: { page: number; next?: boolean; on
   </nav>
 }
 
-export function Bars({ title, data, model = false }: {
-  title: string; data: { label: string; value: number }[]; model?: boolean
+export function Bars({ title, data, model = false, empty }: {
+  title: string; data: { label: string; value: number }[]; model?: boolean; empty?: ReactNode
 }) {
   const { t, i18n } = useTranslation('adminAi')
   const widths = barWidths(data.map(row => row.value))
-  return <Panel title={title}>{!data.length ? <p className="text-sm text-[color:var(--text-muted)]">{t('empty')}</p> :
+  return <Panel title={title}>{!data.length ? empty ?? (<p className="text-sm text-[color:var(--text-muted)]">{t('empty')}</p>) :
     <ul className="max-h-36 space-y-3 overflow-y-auto pr-1">{data.map(({ label, value }, index) => <li key={label} className="space-y-1.5">
       <div className="flex min-w-0 justify-between gap-3 text-[13px]">
         <span className="truncate" title={label}>{label}</span>
@@ -141,7 +141,8 @@ export function Timeline({ title, start, end, rows }: {
 }
 
 export function dateTime(value: string | null, language: string, zone: string) {
-  return value ? new Intl.DateTimeFormat(language, { dateStyle: 'medium', timeStyle: 'short', timeZone: zone }).format(new Date(value)) : '—'
+  if (!value || !Number.isFinite(Date.parse(value))) return '\u2014'
+  return new Intl.DateTimeFormat(language, { dateStyle: 'medium', timeStyle: 'short', timeZone: zone }).format(new Date(value))
 }
 
 export function useAdminWrite(userId: number) {

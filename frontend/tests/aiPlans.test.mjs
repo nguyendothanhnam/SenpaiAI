@@ -32,12 +32,15 @@ const plan = {
 
 function render(data, language) {
   const locale = JSON.parse(readFileSync(new URL('../src/i18n/locales/' + language + '/settings.json', import.meta.url), 'utf8'))
+  const payments = JSON.parse(readFileSync(new URL('../src/i18n/locales/' + language + '/payments.json', import.meta.url), 'utf8'))
   const jsx = (type, props, key) => React.createElement(type, { ...props, key })
   const { AiPlansPanel } = load('../src/components/AiPlansPanel.tsx', {
+    '../features/aiPackageLabels': load('../src/features/aiPackageLabels.ts'),
+    'lucide-react': new Proxy({}, { get: () => () => null }),
     react: React, 'react/jsx-runtime': { jsx, jsxs: jsx, Fragment: React.Fragment },
     'react-query': { useQuery: () => ({ data }) }, 'react-router-dom': { useLocation: () => ({ hash: '' }) },
     'react-i18next': { useTranslation: () => ({
-      i18n: { language }, t: (key, options = {}) => key.split('.').reduce((value, part) => value?.[part], locale)
+      i18n: { language }, t: (key, options = {}) => key.split('.').reduce((value, part) => value?.[part], options.ns === 'payments' ? payments : locale)
         ?.replace(/\{\{(\w+)\}\}/g, (_, name) => options[name]) ?? key,
     }) },
     '../../../shared-games/ai-plans': logic, '../services/api': {}, '../utils/getErrorMessage': {},
@@ -53,6 +56,10 @@ test('web plan renders accounting progress, plan version, allowed features and t
     assert.match(html, /Standard.*2/)
     assert.match(html, /April|May|thg|[0-9]\/[0-9]/i)
     assert.doesNotMatch(html, /aiPlans\./)
+    assert.match(html, /<details[^>]*class="plan-token-info">/)
+    assert.match(html, /<summary>/)
+    assert.ok(html.includes('plan-track'))
+    assert.match(html, />85<\/strong>/)
   }
 })
 
@@ -76,4 +83,41 @@ test('safe quota errors and changed usage use the correct refresh signals', () =
   assert.equal(logic.aiPolicyNotice({ data: { detail: { code: 'unknown' } } }), undefined)
   assert.ok(logic.isAiUsageSurface('/conversation/2'))
   assert.ok(!logic.isAiUsageSurface('/settings'))
+})
+
+test('usage panel displays only granted AI features across three groups in both languages', () => {
+  for (const lang of ['vi','en']) {
+    const settings = JSON.parse(readFileSync(new URL('../src/i18n/locales/'+lang+'/settings.json',import.meta.url),'utf8')).aiPlans
+    const all = Object.keys(settings.features)
+    const rendered = render({...plan,allowed_features:all},lang)
+    const escape = value => renderToStaticMarkup(React.createElement(React.Fragment,null,value))
+    for (const label of Object.values(settings.groups)) assert.ok(rendered.includes(escape(label)), label)
+    for (const feature of all) assert.ok(rendered.includes(escape(settings.features[feature])), feature)
+    assert.equal((rendered.match(/<li /g) ?? []).length, all.length)
+    assert.equal((render({...plan,allowed_features:[]},lang).includes(settings.noFeatures)),true)
+    assert.equal((render(plan,lang).match(/<li /g) ?? []).length, 2)
+    const unlimited = render({...plan, limits:{daily_tokens:null,monthly_tokens:null}},lang)
+    assert.doesNotMatch(unlimited, /<progress/)
+    assert.equal((unlimited.match(/class="plan-track"/g) ?? []).length, 2)
+  }
+})
+
+
+test('preserved policies use published day/month markers without changing effective limits', () => {
+  const saved = { ...plan, limits:{ daily_tokens:null, monthly_tokens:null }, legacy_policy:true,
+    published_limits:{ daily_tokens:20000, monthly_tokens:300000, requests_per_minute:6 }, enforcement_mode:'observe', quota_alerts:[] }
+  assert.deepEqual(Array.from(logic.planPeriods(saved),v=>v.limit),[20000,300000])
+  for (const lang of ['vi','en']) {
+    const labels=JSON.parse(readFileSync(new URL('../src/i18n/locales/'+lang+'/settings.json',import.meta.url),'utf8')).aiPlans
+    const page=render(saved,lang)
+    const limits=JSON.parse(readFileSync(new URL('../src/i18n/locales/'+lang+'/payments.json',import.meta.url),'utf8')).compare
+    assert.ok(page.includes(limits.requests_per_minute))
+    assert.ok(page.includes(labels.legacy))
+    assert.ok(page.includes(labels.modeObserve))
+    assert.ok(page.includes(labels.reference))
+    assert.ok(!page.includes(labels.unlimitedTokens))
+    assert.equal((page.match(/<progress/g)||[]).length,2)
+    const effective={...saved,limits:{ daily_tokens:1000, monthly_tokens:10000 }}
+    assert.deepEqual(Array.from(logic.planPeriods(effective),p=>p.limit),[1000,10000])
+  }
 })

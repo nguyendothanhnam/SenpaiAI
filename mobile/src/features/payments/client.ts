@@ -1,5 +1,5 @@
 import {
-  safeDestination, validCode, resultKind,
+  validEnvironment, safeDestination, validCode, resultKind,
   type Checkout, type Offer, type Catalog, type Membership, type OrderDetail, type HistoryPage,
 } from '../../../../frontend/src/features/payments/logic'
 
@@ -14,7 +14,7 @@ export const billingKey = (uid: number) => ['payments', uid] as const
 export function paymentClient(api: Transport) {
   async function read<T extends {sandbox: boolean}>(path: string, signal?: AbortSignal) {
     const { data } = await api.get<T>('/payments/' + path, {signal})
-    if (data.sandbox !== true) throw Error('sandbox_required')
+    if (!validEnvironment(data)) throw Error('invalid_environment')
     return data
   }
   return {
@@ -28,9 +28,19 @@ export function paymentClient(api: Transport) {
       if (row.code !== code) throw Error('invalid_order')
       return row
     },
-    async create(offer: Offer, requestKey: string) {
+    async confirmReturn(key: string) {
+      const {data} = await api.post<import('../../../../frontend/src/features/payments/logic').FreeReturn>(
+        '/payments/subscription/return-to-free', {confirm:true,key})
+      return data
+    },
+    async support(code: string, key: string) {
+      if (!validCode(code)) throw Error('invalid_order')
+      return (await api.post<import('../../../../frontend/src/features/payments/logic').SupportResult>(
+        '/payments/orders/' + code + '/support', {confirm:true, request_key:key})).data
+    },
+    async create(offer: Offer, requestKey: string, agreement: import('../../../../frontend/src/features/payments/logic').Agreement) {
       const {data} = await api.post<Checkout>('/payments/orders', {
-        package_code: offer.package_code, version: offer.version, request_key: requestKey,
+        package_code: offer.package_code, version: offer.version, request_key: requestKey, agreement,
       })
       return data
     },

@@ -48,6 +48,10 @@ export type PetEquipment = Partial<Record<PetSlot, string>>
 export const petEffectKeys = ['satiety', 'happiness', 'next_study_exp', 'pet_exp_percent', 'minigame_gold', 'minigame_seconds'] as const
 
 export interface PetItem {
+  for_sale?: boolean
+  template?: string
+  translations?: Record<'vi' | 'en', { name: string; description: string }>
+  image_key?: string
   id: string
   name_vi: string
   name_ja: string

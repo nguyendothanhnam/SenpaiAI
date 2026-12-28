@@ -72,6 +72,10 @@ export function accountOperations(status: 'active' | 'locked' | 'deleted', self:
   return status === 'locked' ? ['unlock', ...shared, 'purge'] : ['lock', ...shared]
 }
 
+export function purgeTag(account: { id: number; username: string; status: 'active' | 'locked' | 'deleted' }) {
+  return (account.status === 'deleted' ? '' : account.username) + '#' + account.id
+}
+
 export function accountRequestKey() {
   return Array.from(crypto.getRandomValues(new Uint8Array(16)), n => n.toString(16).padStart(2, '0')).join('')
 }

@@ -2,7 +2,7 @@
 from typing import Annotated, Literal
 
 from fastapi import APIRouter, Depends, HTTPException, Path, Response
-from pydantic import AwareDatetime, EmailStr, Field, StrictBool
+from pydantic import AwareDatetime, EmailStr, Field, StrictBool, model_validator
 from sqlalchemy import func, or_, select
 from sqlalchemy.exc import IntegrityError
 
@@ -39,14 +39,26 @@ class Lock(Operation):
 
 
 class Erase(Operation):
-    email: EmailStr
+    email: EmailStr | None = None  # Older admin clients confirm with the original email.
+    account_tag: str | None = Field(default=None, min_length=2, max_length=280, strict=True)
+
+    @model_validator(mode="after")
+    def one_confirmation(self):
+        if (self.account_tag is None) == (self.email is None):
+            raise ValueError("one_account_confirmation_required")
+        return self
 
 
 def once(admin, body):
+    from ..services.admin_audit import operation_code
+
+    keys = (operation_code(body.request_key), body.request_key)
     # editor serializes access changes, including competing requests with the same key.
+    if any(admin.db.get(m.AdminOperationReceipt, (admin.actor, key)) for key in keys):
+        raise HTTPException(409, "operation_already_processed")
     if admin.db.scalar(select(m.AdminAction.id).where(
-            m.AdminAction.actor_id == admin.actor, m.AdminAction.source == "api",
-            m.AdminAction.after["operation_id"].as_string() == body.request_key).limit(1)):
+            m.AdminAction.actor_ref == admin.actor, m.AdminAction.source == "api",
+            m.AdminAction.after["operation_id"].as_string().in_(keys)).limit(1)):
         raise HTTPException(409, "operation_already_processed")
 
 
@@ -165,6 +177,12 @@ def purge(uid: Target, body: Erase, admin=Depends(editor)):
     user = target(admin, uid, deleted=True)
     if a.status(user) not in {"locked", "deleted"}:
         raise HTTPException(409, "lock_before_delete")
-    a.check_email(user, body.email)
+    if body.email is not None:
+        a.check_email(user, body.email)
+    else:
+        # Soft deletion has already replaced the login name with a private random value.
+        name = "" if user.deleted_at else user.username
+        if body.account_tag != f"{name}#{user.id}":
+            raise HTTPException(409, "account_tag_mismatch")
     erase_account(admin.db, user, actor=admin.actor, reason=body.reason, operation_id=body.request_key)
     return Response(status_code=204)

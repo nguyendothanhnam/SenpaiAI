@@ -310,13 +310,23 @@
     "level": "JLPT level",
     "lockedLevel": "{{level}} · Locked",
     "difficulty": "Difficulty",
-    "difficulties": { "easy": "Easy", "normal": "Normal", "hard": "Hard" },
+    "difficulties": {
+      "easy": "Easy",
+      "normal": "Normal",
+      "hard": "Hard"
+    },
     "mode": "Mode",
-    "modes": { "rewarded": "Rewards", "practice": "Practice" },
+    "modes": {
+      "rewarded": "Rewards",
+      "practice": "Practice"
+    },
     "lowerDictionary": "The dictionary has no entries specific to {{level}} yet. The match uses words from easier levels.",
     "start": "Start match",
     "chain": "Word chain",
-    "actors": { "ai": "Computer", "player": "You" },
+    "actors": {
+      "ai": "Computer",
+      "player": "You"
+    },
     "timer": "{{count}} seconds left in this turn",
     "seconds": "{{count}} s",
     "required": "Start with",
@@ -1266,7 +1276,8 @@
     "missingPoints_other": "{{count, number}} Gold short",
     "price_one": "Buy • {{count, number}} Gold",
     "price_other": "Buy • {{count, number}} Gold",
-    "equipError": "Could not update the theme. Please try again."
+    "equipError": "Could not update the theme. Please try again.",
+    "imageUnavailable": "Image temporarily unavailable"
   },
   "themes": {
     "classic": {
@@ -1618,9 +1629,16 @@
     "tileShortcutHint": "Use number keys 1–9 to choose the numbered tiles.",
     "battleHit": "−{{count}} HP",
     "difficultyLabel": "Difficulty",
-    "difficulty": {"easy": "Easy", "normal": "Normal", "hard": "Hard"},
+    "difficulty": {
+      "easy": "Easy",
+      "normal": "Normal",
+      "hard": "Hard"
+    },
     "alphabetLabel": "Kana alphabet",
-    "alphabet": {"hiragana": "Hiragana", "katakana": "Katakana"},
+    "alphabet": {
+      "hiragana": "Hiragana",
+      "katakana": "Katakana"
+    },
     "emptySelection": "Choose tiles in order",
     "undoTile": "Undo last tile",
     "eliminated": "You are out. You can watch the remaining rounds.",
@@ -1732,8 +1750,26 @@
     "correctCount": "Correct answers {{count}}",
     "averageMs": "Average {{value}} ms",
     "roundResult": "Round {{number}} · {{prompt}} · {{count}} correct",
-    "games": {"falling": "Kanji race", "cipher": "Kana puzzle race", "shiritori": "Shiritori duel", "memory": "Memory duel", "missing": "Missing stroke race", "workshop": "Kanji workshop race", "wordsearch": "Word hunt", "battle": "Monster battle"},
-    "play": {"falling": "Choose an answer", "cipher": "Enter the decoded kana", "shiritori": "Link the next word", "memory": "Rebuild the kana sequence", "missing": "Choose the missing stroke", "workshop": "Build the word", "wordsearch": "Find hidden words", "battle": "Match words and meanings"},
+    "games": {
+      "falling": "Kanji race",
+      "cipher": "Kana puzzle race",
+      "shiritori": "Shiritori duel",
+      "memory": "Memory duel",
+      "missing": "Missing stroke race",
+      "workshop": "Kanji workshop race",
+      "wordsearch": "Word hunt",
+      "battle": "Monster battle"
+    },
+    "play": {
+      "falling": "Choose an answer",
+      "cipher": "Enter the decoded kana",
+      "shiritori": "Link the next word",
+      "memory": "Rebuild the kana sequence",
+      "missing": "Choose the missing stroke",
+      "workshop": "Build the word",
+      "wordsearch": "Find hidden words",
+      "battle": "Match words and meanings"
+    },
     "start": "Start match",
     "retry": "Retry request",
     "seconds_one": "{{count}} second left",

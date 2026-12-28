@@ -185,6 +185,13 @@ def check_policy(db, user, feature, original, now, day, month, day_reset, month_
         config.validate_models(only_feature=feature)
     except ValueError:
         reject("ai_model_unavailable", 503)
+    # The existing context and per-request caps cover input + output together.
+    input_cap = limits["max_input_tokens"]
+    if input_cap is not None and input_upper(call) > input_cap:
+        reject("ai_request_too_large", 422, "max_input_tokens", input_cap, input_upper(call))
+    output_cap = limits["max_output_tokens"]
+    if output_cap is not None and call.output > output_cap:
+        call = replace(call, output=output_cap)
     sizes = [(kind, limits[kind]) for kind in ("max_tokens_per_request", "max_context_length") if limits[kind] is not None]
     if sizes:
         kind, limit = min(sizes, key=lambda item: item[1])

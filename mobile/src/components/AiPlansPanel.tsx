@@ -1,3 +1,4 @@
+import { planLabel } from '../../../frontend/src/features/aiPackageLabels'
 import { useEffect, useRef, useState } from 'react'
 import { View } from 'react-native'
 import { usePathname, useRouter } from 'expo-router'
@@ -6,7 +7,7 @@ import { useQuery, useQueryClient } from 'react-query'
 import { useTranslation } from 'react-i18next'
 import {
   activeQuotaAlerts, aiPlanQueryKey, aiPlansPath, aiPolicyNotice, allowedAiFeatures, firstQuotaAlert,
-  formatPlanReset, isAiUsageSurface, modeLabels, planPeriods, quotaAlertKey, quotaAlertLabels,
+  formatPlanReset, isAiUsageSurface, modeLabels, planPeriods, requestLimitKeys, quotaAlertKey, quotaAlertLabels,
   shouldRefreshAiPlan, usageProgress, usedExternalAi, type AiEffectivePlan,
 } from '../../../shared-games/ai-plans'
 import { api } from '../api/services'
@@ -19,7 +20,7 @@ function useAiPlan(userId: number, enabled = true) {
   { enabled, staleTime: 30_000, refetchOnWindowFocus: true, refetchInterval: enabled ? 60_000 : false, retry: 1 })
 }
 
-export function AiPlansPanel({ userId }: { userId: number }) {
+export function AiPlansPanel({ userId, compact = false }: { userId: number; compact?: boolean }) {
   const { t, i18n } = useTranslation('settings')
   const query = useAiPlan(userId)
   const plan = query.data
@@ -30,14 +31,15 @@ export function AiPlansPanel({ userId }: { userId: number }) {
     {query.isLoading && <AppText accessibilityLiveRegion="polite">{t('aiPlans.loading')}</AppText>}
     {query.isError && <ErrorNotice message={getErrorMessage(query.error, i18n)} retry={() => void query.refetch()} />}
     {plan && <>
-      <AppText accessibilityRole="header" style={{ fontWeight: '700' }}>{plan.version === null ? plan.package.name
-        : t('aiPlans.planVersion', { code: plan.package.name, version: plan.version })}</AppText>
+      {!compact && <AppText accessibilityRole="header" style={{ fontWeight: '700' }}>{plan.version === null ? planLabel(t, plan.package.code, plan.package.name)
+        : t('aiPlans.planVersion', { code: planLabel(t, plan.package.code, plan.package.name), version: plan.version })}</AppText>}
       {plan.enforcement_mode && <Muted>{t(modeLabels[plan.enforcement_mode])}</Muted>}
       {plan.ai_locked && plan.enforcement_mode === 'enforce' && <Muted>{t('details.ai_access_locked', { ns: 'errors' })}</Muted>}
-      {planPeriods(plan).map(({ period, label, used, limit, reset }) => {
+      {plan.legacy_policy && <Muted>{t('aiPlans.legacy')}</Muted>}
+      {planPeriods(plan).map(({ period, label, used, limit, reference, reset }) => {
         const alert = alerts.find(item => item.period === period)
         return <View key={period} style={{ gap: 4 }}>
-          <AppText style={{ fontWeight: '600' }}>{t(label)}</AppText>
+          <AppText style={{ fontWeight: '600' }}>{t(label)}{reference && ' · ' + t('aiPlans.reference')}</AppText>
           <AppText>{limit === null ? t('aiPlans.usedUnlimited', { used: number(used) })
             : t('aiPlans.usedOfLimit', { used: number(used), limit: number(limit) })}</AppText>
           {limit !== null && <Progress current={usageProgress(used, limit)} total={limit} label={t(label)} />}
@@ -45,12 +47,16 @@ export function AiPlansPanel({ userId }: { userId: number }) {
           <Muted>{t('aiPlans.resetsAt', { time: formatPlanReset(reset, i18n.language, plan.timezone) })}</Muted>
         </View>
       })}
-      {plan.allowed_features && <View style={{ gap: 4 }}>
+      {!compact && requestLimitKeys.map(key => {
+        const value = plan.limits[key] ?? plan.published_limits?.[key]
+        return value == null ? null : <AppText key={key}>{t('compare.' + key,{ns:'payments'})} · {number(value)}</AppText>
+      })}
+      {!compact && plan.allowed_features && <View style={{ gap: 4 }}>
         <AppText accessibilityRole="header" style={{ fontWeight: '600' }}>{t('aiPlans.allowedFeatures')}</AppText>
         {features.length ? features.map(feature => <AppText key={feature}>{t(`aiPlans.features.${feature}`)}</AppText>)
           : <Muted>{t('aiPlans.noFeatures')}</Muted>}
       </View>}
-      <Muted>{t('aiPlans.tokenHelp')}</Muted>
+      {!compact && <Muted>{t('aiPlans.tokenHelp')}</Muted>}
       {!!plan.external_ai_features?.length && <Muted>{t('aiPlans.externalPrivacy')}</Muted>}
     </>}
   </Card>

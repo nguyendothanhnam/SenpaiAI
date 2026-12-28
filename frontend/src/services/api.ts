@@ -40,7 +40,22 @@ export const authAPI = {
   updateMe: (data: any) => api.put('/auth/me', data),
 }
 
+export interface ProductData {
+  translations?: Record<'vi' | 'en', { name: string; description: string }>
+  image_key?: string
+  template?: string | null
+}
+
+export function shopImage(key?: string | null) {
+  return key && /^[0-9a-f]{32}$/.test(key) ? API_BASE_URL.replace(/\/$/, '') + '/rewards/shop/images/' + key + '.webp' : undefined
+}
+
+export function shopCopy(product: ProductData, language: string) {
+  return product.translations?.[language.startsWith('vi') ? 'vi' : 'en']
+}
+
 export interface RewardsMe {
+  active_image_key?: string | null
   points_balance: number
   current_streak: number
   longest_streak: number
@@ -50,7 +65,7 @@ export interface RewardsMe {
   unlocked: { themes: string[]; backgrounds: string[] }
 }
 
-export interface ShopItem {
+export interface ShopItem extends ProductData {
   base_price?: number
   for_sale?: boolean
   name_key?: string

@@ -1,6 +1,11 @@
 export type OrderState = 'created' | 'pending' | 'paid' | 'failed' | 'cancelled' | 'expired' | 'partially_refunded' | 'refunded'
 export interface Term { term_count: number | null; term_unit: 'month' | 'day' | null }
-export interface Plan extends Term {
+export const planLimitKeys = [
+  'daily_tokens', 'monthly_tokens', 'requests_per_minute', 'max_input_tokens', 'max_output_tokens',
+  'max_tokens_per_request', 'max_context_length',
+] as const
+export type LimitKey = typeof planLimitKeys[number]
+export interface Plan extends Term, Partial<Record<LimitKey, number | null>> {
   package_code: string
   version: number
   display_name: string
@@ -8,7 +13,7 @@ export interface Plan extends Term {
   price_vnd: number
   daily_tokens: number | null
   monthly_tokens: number | null
-  features: { code: string; mode: 'adaptive' | 'specialized' | 'standard' }[]
+  features: { code: string; family?: string; mode: 'adaptive' | 'specialized' | 'standard' }[]
   tier: number
 }
 export interface Offer extends Plan {
@@ -24,15 +29,26 @@ export interface Period {
   package_code: string
   version: number | null
 }
-export interface Membership {
-  sandbox: true
+export type FreeReturn = { effective_at: string; key: string; package_code: string; confirmed: boolean }
+export interface Membership extends PaymentInfo {
+  return_to_free?: FreeReturn | null
   current: Period & Partial<Plan> & { expires_to_default: boolean }
   upcoming: Period[]
   last_expired: Period | null
   as_of: string
   has_more: boolean
 }
+export type PaymentMode = 'mock' | 'sandbox' | 'live' | 'disabled'
+export type PaymentInfo = {sandbox: boolean; payment_mode?: PaymentMode; payment_provider?: string}
+
+export function validEnvironment(value: PaymentInfo) {
+  return value.sandbox === true ? value.payment_mode !== 'live'
+    : value.sandbox === false && value.payment_mode === 'live' && value.payment_provider === 'momo'
+}
+
 export interface Checkout {
+  mode?: PaymentMode
+  provider?: string
   code: string
   amount: number
   state: OrderState
@@ -50,12 +66,40 @@ export interface Order extends Omit<Checkout, 'redirect'> {
   refunded: number
   needs_review: boolean
 }
+export type Language = 'vi' | 'en'
+export type Policy = 'terms' | 'refund' | 'privacy'
+export const policies: Policy[] = ['terms', 'refund', 'privacy']
+export interface Seller {
+  name: string
+  tax_id: string
+  address: string
+  email: string
+  included: boolean | null
+}
+export interface Publication {
+  seller: Seller
+  draft: boolean
+  version: string
+  days: number | null
+  documents: Record<Language, Record<Policy, [string, string][]>>
+}
+export interface Agreement { accepted: true; version: string; language: Language }
+export const languageOf = (lang: string): Language => lang.startsWith('en') ? 'en' : 'vi'
+export interface SupportResult { order: string; status: keyof typeof supportLabels; gateway?: string }
+export const supportLabels = {
+  active:'granted', scheduled:'scheduled', ended:'ended', pending:'wait', review:'issue', waiting:'waiting',
+}
 export interface OrderDetail extends Order, Term {
+  consent?: {version: string; at: string; language: Language; publication: Publication} | null
+  receipt?: {number: string; issued_at: string; legacy: boolean; draft: boolean; seller: Seller
+    buyer: {account: string; email: string | null} | null; words: Record<Language, string>} | null
+  support_status?: SupportResult['status'] | null
   subscription: Period | null
   refunds: {amount: number; state: string; created_at: string; settled_at: string | null}[]
 }
-export interface HistoryPage { items: Order[]; has_more: boolean; offset: number; limit: number; sandbox: true }
-export interface Catalog { items: Offer[]; sandbox: true; as_of: string }
+export interface HistoryPage extends PaymentInfo { items: Order[]; has_more: boolean; offset: number; limit: number }
+export type Listing = (Offer & { popular?: boolean; fallback?: false }) | (Plan & { fallback: true; popular?: false })
+export interface Catalog extends PaymentInfo { publication?: Publication; comparison?: Listing[]; items: Offer[]; as_of: string }
 
 export const validCode = (code: string) => /^[0-9a-f]{32}$/.test(code)
 export const isOpen = (state: OrderState) => state === 'pending' || state === 'created'
@@ -90,7 +134,8 @@ export function dueNotice(data: Membership) {
 }
 
 export function safeDestination(order: Checkout, backend: string, page: string) {
-  if (!validCode(order.code) || order.sandbox !== true || order.currency !== 'VND' ||
+  if (!validCode(order.code) || (order.sandbox !== true && !(order.sandbox === false && order.mode === 'live' && order.provider === 'momo_live')) ||
+      order.currency !== 'VND' ||
       !Number.isSafeInteger(order.amount) || order.amount < 0) throw Error('invalid_checkout')
   if (!order.redirect || order.state !== 'pending') return '/payments/result/' + order.code
   const api = new URL(backend, page)
@@ -101,10 +146,30 @@ export function safeDestination(order: Checkout, backend: string, page: string) 
     /^\/api\/payments\/mock\/[a-f0-9]{32}\.[a-f0-9]{128}$/.test(url.pathname)
   const vnpay = url.origin === 'https://sandbox.vnpayment.vn' && url.pathname === '/paymentv2/vpcpay.html' &&
     url.searchParams.get('vnp_TxnRef') === order.code
-  if (!mock && !vnpay) throw Error('unsafe_checkout')
+  const momo = (order.sandbox && order.provider === 'momo' && order.mode === 'sandbox' &&
+    url.origin === 'https://test-payment.momo.vn') || (!order.sandbox && url.origin === 'https://payment.momo.vn')
+  if (momo && url.pathname === '/v2/gateway/pay' && url.search) return url.href
+  if (!order.sandbox || order.provider?.startsWith('momo') || (!mock && !vnpay)) throw Error('unsafe_checkout')
   return url.href
 }
 
 export function requestKey() {
   return Array.from(crypto.getRandomValues(new Uint8Array(16)), n => n.toString(16).padStart(2, '0')).join('')
+}
+
+export function comparePlans(catalog: Catalog) {
+  const rows: Listing[] = catalog.comparison ?? catalog.items
+  const features = [...new Set(rows.flatMap(row => row.features.map(item => item.code)))]
+  const limits = planLimitKeys.filter(key =>
+    key === 'daily_tokens' || key === 'monthly_tokens' || rows.some(row => row[key] != null))
+  return { rows, features, limits }
+}
+
+export function matrixFeatures(plan: Plan, codes: string[]) {
+  const available = new Map(plan.features.map(value => [value.code, value]))
+  return codes.map(code => ({ code, value: available.get(code) }))
+}
+
+export function isCurrent(plan: Listing, current: Membership['current']) {
+  return plan.package_code === current.package_code && (plan.fallback || plan.version === current.version)
 }

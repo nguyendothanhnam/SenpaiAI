@@ -5,8 +5,9 @@ from pathlib import Path
 import os
 
 class Settings(BaseSettings):
+    admin_audit_retention_days: int | None = Field(None, ge=30, le=36500)
     # Database
-    database_url: str = "postgresql://senpai:123456@localhost:5432/senpai_db"
+    database_url: str = Field("postgresql://senpai:123456@localhost:5432/senpai_db", repr=False)
     seed_bundled_grammar: bool = True
     minigame_daily_coin_cap: int = Field(default=100, ge=0, le=10000)
     room_max_players: int = Field(8, ge=2, le=12)
@@ -21,10 +22,35 @@ class Settings(BaseSettings):
     pet_time_ticket_enabled: bool = False
     
     # Security
-    secret_key: str = "your-secret-key-change-in-production"
+    secret_key: str = Field("your-secret-key-change-in-production", repr=False)
     app_environment: Literal["development", "test", "production"] = "development"
+    payment_popular_package: str = "standard"
+    seller_name: str = Field("", max_length=180)
+    seller_tax_id: str = Field("", max_length=45)
+    seller_address: str = Field("", max_length=400)
+    seller_support_email: str = Field("", max_length=254)
+    seller_tax_included: bool | None = None
+    payment_policy_revision: str = Field("draft-1", pattern=r"^[A-Za-z0-9._-]{1,50}$")
+    payment_policy_approved: bool = False
+    financial_retention_days: int | None = Field(None, ge=1, le=36500)
+    debug: bool = False
     payment_sandbox: bool = True
-    payment_provider: Literal["mock", "vnpay"] = "mock"
+    payment_provider: Literal["mock", "vnpay", "momo"] = "mock"
+    payment_mode: Literal["mock", "sandbox", "live"] | None = None
+    payment_live_enabled: bool = False
+    payment_limit_vnd: int = Field(200_000, ge=1000, le=50_000_000)
+    payment_daily_limit_vnd: int = Field(500_000, ge=1000)
+    payment_ipn_per_minute: int = Field(120, ge=1, le=5000)
+    payment_stuck_minutes: int = Field(10, ge=1)
+    payment_alert_rejected: int = Field(5, ge=1)
+    payment_alert_stuck: int = Field(5, ge=1)
+    payment_alert_discrepancies: int = Field(1, ge=1)
+    payment_alert_error_percent: int = Field(20, ge=1, le=100)
+    momo_partner_code: str = ""
+    momo_redirect_url: str = ""
+    momo_ipn_url: str = ""
+    momo_health_order_id: str = ""
+    momo_ipn_ips: str = ""
     payment_ttl_minutes: int = Field(30, ge=1, le=1440)
     payment_orders_per_minute: int = Field(5, ge=1, le=100)
     gold_shop_min_price: int = Field(0, ge=0, le=2_147_483_647)
@@ -115,6 +141,7 @@ class Settings(BaseSettings):
     rate_limit_per_minute: int = 60
     avatar_uploads_enabled: bool = False
     avatar_media_dir: Path = Path.home() / ".senpaiai" / "media" / "avatars"
+    shop_media_dir: Path = Path.home() / ".senpaiai" / "media" / "gold-shop"
     dictionary_ai_translation_enabled: bool = False
     dictionary_translation_per_minute: int = Field(5, ge=1, le=60)
     dictionary_translation_cooldown_seconds: int = Field(60, ge=1, le=86400)

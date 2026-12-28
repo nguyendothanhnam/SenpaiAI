@@ -1,9 +1,12 @@
 import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons'
-import { View } from 'react-native'
+import { Alert, Image, View } from 'react-native'
+import { useState } from 'react'
+import { apiConfiguration } from '../config/env'
+import { catalogText, remoteImage } from '../features/shop/catalog'
 import { useMutation, useQuery } from 'react-query'
 import { useTranslation } from 'react-i18next'
 import { isAxiosError } from 'axios'
-import type { PetAction } from '../../../frontend/src/features/pets/types'
+import type { PetAction, PetItem } from '../../../frontend/src/features/pets/types'
 import { api, queryClient, session } from '../api/services'
 import { availableFood, canUseFood, createPetsAPI, newInventoryMeal, type InventoryMeal } from '../api/pets'
 import { useTheme } from '../theme/ThemeProvider'
@@ -35,11 +38,40 @@ export function PetCard({ account }: { account: number }) {
         void queryClient.invalidateQueries(['rewards', account])
         void queryClient.invalidateQueries(['shop-profile', account])
       }
+      void queryClient.invalidateQueries(['pet-shop', account])
       void queryClient.invalidateQueries(inventoryKey)
       void queryClient.invalidateQueries(key)
     },
   })
-  const busy = mutation.isLoading || query.isFetching
+  const catalogKey = ['pet-shop', account]
+  const listings = useQuery(catalogKey, ({ signal }) => petsAPI.catalog(account, signal), {
+    enabled: !!pet?.enabled, refetchOnMount: 'always',
+  })
+  const order = useMutation(async ({ item, request }: { item: PetItem; request?: InventoryMeal }) => {
+    if (request) await petsAPI.buy(account, item, request)
+    else await petsAPI.equip(account, item)
+  }, {
+    retry: false,
+    onSettled: async () => {
+      if (account !== session.getSnapshot().user?.id) return
+      await Promise.all([catalogKey, inventoryKey, key, ['rewards', account], ['shop-profile', account], ['shop-catalog', account]]
+        .map(prefix => queryClient.invalidateQueries(prefix)))
+    },
+  })
+  function purchase(item: PetItem, name: string) {
+    if (!listings.data || busy || listings.isFetching) return
+    const request = newInventoryMeal(item.id, listings.data.day)
+    Alert.alert(t('shop.confirmTitle'), t('shop.goldConfirm', { name, gold: item.price }), [
+      { text: t('shop.cancelOrder'), style: 'cancel' },
+      { text: t('shop.confirmButton'), onPress: () => {
+        if (session.getSnapshot().user?.id === account) order.mutate({ item, request })
+      } },
+    ])
+  }
+  const [broken, setBroken] = useState<string[]>([])
+  const pending = order.isError && order.variables?.request && (!isAxiosError(order.error) || !order.error.response || order.error.response.status >= 500)
+  const products = listings.data?.items.filter(product => product.translations) || []
+  const busy = order.isLoading || mutation.isLoading || query.isFetching
   const error = mutation.error || query.error
   const response = isAxiosError<{ detail?: { code?: string } }>(error) ? error.response : undefined
   const code = response?.data?.detail?.code
@@ -88,12 +120,43 @@ export function PetCard({ account }: { account: number }) {
           {limit !== undefined && <Muted>{t('mealLimit', { amount: limit })}</Muted>}
           {pet.fed_today && <AppText>{t('mealUsed')}</AppText>}
           {!pet.can_feed && !pet.fed_today && <Muted>{t('full')}</Muted>}
+          {listings.isError && <Button secondary title={t('shop.errors.catalogFailed')} onPress={() => void listings.refetch()} />}
+          {!!products.length && <Title>{t('shop.catalogRemote')}</Title>}
+          {products.map(item => {
+            const copy = catalogText(item, i18n.language)!
+            const source = remoteImage(item.image_key, apiConfiguration.url)
+            const name = copy.name
+            return <View key={item.id} style={{ gap: 8 }}>
+              {source && !broken.includes(item.id) ? <Image source={source} accessibilityLabel={name}
+                resizeMode="contain" style={{ height: 124, width: '100%' }}
+                onError={() => setBroken(ids => ids.concat(item.id))} />
+                : <MaterialCommunityIcons name="paw" size={32} color={colors.primary} />}
+              <AppText>{name}</AppText>
+              <Muted>{copy.description}</Muted>
+              {item.slot && item.kind === 'outfit' && <Muted>{t('shop.slots.' + item.slot)}</Muted>}
+              {Object.entries(item.effects).filter(([, amount]) => amount > 0).map(([name, amount]) =>
+                <Muted key={name}>{t('shop.effects.' + name, { amount })}</Muted>)}
+              {item.for_sale === false && <Muted>{t('shop.outOfSale')}</Muted>}
+              {item.for_sale && !item.unlocked && <Muted>{t('shop.requiresLevel', { level: item.min_level })}</Muted>}
+              {item.for_sale && !item.unlocked && item.min_study_days > 0 && <Muted>{t('shop.requiresDays', { count: item.min_study_days })}</Muted>}
+              {item.owned && <Muted>{t('shop.quantity', { amount: item.quantity })}</Muted>}
+              {(!item.owned || item.kind !== 'outfit') && item.for_sale !== false &&
+                <Button title={t('shop.buyItem', { name, gold: item.price })}
+                  disabled={busy || !!pending || !item.can_purchase || listings.isFetching || listings.isError} onPress={() => purchase(item, name)} />}
+              {item.owned && !!item.slot && <Button secondary disabled={busy || !item.enabled}
+                title={t(item.equipped ? 'shop.removeItem' : item.kind === 'buff' ? 'shop.armItem' : 'shop.equipItem', { name })}
+                onPress={() => { if (session.getSnapshot().user?.id === account) order.mutate({ item }) }} />}
+            </View>
+          })}
+          {order.isError && <AppText accessibilityRole="alert">{t('shop.errors.orderFailed')}</AppText>}
+          {pending && <Button title={t('shop.retry')} disabled={busy}
+            onPress={() => { if (order.variables && session.getSnapshot().user?.id === account) order.mutate(order.variables) }} />}
           <Title>{t('shop.inventory')}</Title>
           {inventory.isLoading && <Muted>{t('loading')}</Muted>}
           {inventory.isError && <AppText accessibilityRole="alert">{t('mealInventoryError')}</AppText>}
           {inventory.isSuccess && !food.length && <Muted>{t('mealInventoryEmpty')}</Muted>}
           {food.map(item => {
-            const name = t(`shop.items.${item.id}.name`, { defaultValue: item.name_vi })
+            const name = catalogText(item, i18n.language)?.name ?? t(`shop.items.${item.id}.name`, { defaultValue: item.name_vi })
             return <View key={item.id} style={{ gap: 6 }}>
               <AppText>{name} · {t('shop.quantity', { amount: item.quantity })}</AppText>
               <Button title={t('shop.feedItem', { name })} secondary
@@ -122,7 +185,7 @@ export function PetCard({ account }: { account: number }) {
       </>}
       {(pet?.enabled || !!error) && <Button
         secondary title={t('refresh')} disabled={busy}
-        onPress={() => { mutation.reset(); void query.refetch(); if (pet?.enabled) void inventory.refetch() }}
+        onPress={() => { mutation.reset(); void query.refetch(); if (pet?.enabled) { void inventory.refetch(); void listings.refetch() } }}
       />}
     </Card>
   )

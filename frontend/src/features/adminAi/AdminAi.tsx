@@ -1,3 +1,4 @@
+import PaymentMonitor from './PaymentMonitor'
 import DashboardShell from './DashboardShell'
 import { useQuery } from 'react-query'
 import { Navigate, Route, Routes, useParams } from 'react-router-dom'
@@ -19,6 +20,7 @@ export default function AdminAi({ userId }: { userId: number }) {
       {operations && <Routes>
         <Route path={root} element={<Overview userId={userId} operations={operations} />} />
         <Route path={`${root}/users`} element={<Users userId={userId} timezone={operations.timezone} />} />
+        <Route path={`${root}/payments`} element={<PaymentMonitor uid={userId} />} />
         <Route path={`${root}/shop`} element={<GoldShop userId={userId} timezone={operations.timezone} />} />
         <Route path={`${root}/users/:id`} element={<AccountRoute userId={userId} operations={operations} />} />
         <Route path={`${root}/packages`} element={<Packages userId={userId} />} />

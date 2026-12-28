@@ -1,11 +1,13 @@
+import { planLabel } from '../aiPackageLabels'
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { useQuery, useQueryClient } from 'react-query'
+import { DangerZoneCard } from './DashboardCards'
 import { useNavigate } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
-import { Clock, Lock, ShieldCheck, UserMinus } from 'lucide-react'
-import { exportAccount, pageSize, read, root, write, type Account, type Audit, type Page, type Plan } from './api'
-import { accountOperations, accountRequestKey, adminEmail, parseLocalTime, type AccountOperation } from './logic'
-import { button, dateTime, field, Pager, Panel, primary, queryOptions, State } from './ui'
+import { ChevronRight, FileArchive, KeyRound, Lock, Unlock, LogOut, ShieldCheck, Trash2, UserMinus, UserPlus } from 'lucide-react'
+import { exportAccount, read, root, write, type Account, type Page, type Plan } from './api'
+import { accountOperations, accountRequestKey, purgeTag, adminEmail, parseLocalTime, type AccountOperation } from './logic'
+import { button, dateTime, field, primary, queryOptions, State } from './ui'
 
 const operations = {
   create: ['lifeCreate', 'createImpact'], lock: ['lifeLock', 'lockImpact'], unlock: ['lifeUnlock', 'unlockImpact'],
@@ -15,30 +17,25 @@ const operations = {
 const statusLabels = { active: 'stateActive', locked: 'stateLocked', deleted: 'stateDeleted' } as const
 const messages: Record<string, string> = {
   account_duplicate: 'accountDuplicate', invalid_lock: 'invalidExpiry', account_state_changed: 'accountUnavailable',
-  email_mismatch: 'emailMismatch', admin_account_restricted: 'restrictedAdmin', lock_before_delete: 'purgeRule',
+  account_tag_mismatch: 'purgeMismatch', admin_account_restricted: 'restrictedAdmin', lock_before_delete: 'purgeRule',
   operation_already_processed: 'confirmChanged', protected_account: 'accountUnavailable',
 }
 type Context = { userId: number; timezone: string }
 type Temporary = { temporary_password: string; expires_at: string }
 
-export function AccountSummary({ account: a, timezone }: { account: Account; timezone?: string }) {
-  const { t, i18n } = useTranslation('adminAi')
+export function AccountStatusBadge({account:a}: {account:Account}) {
+  const { t } = useTranslation('adminAi')
   const Icon = { active: ShieldCheck, deleted: UserMinus, locked: Lock }[a.status]
-  const when = (value: string | null) => dateTime(value, i18n.language, timezone || 'UTC')
+  return <span className="user-status" data-status={a.status}>
+    <Icon size={14} aria-hidden/>{t(statusLabels[a.status])}
+  </span>
+}
+
+export function AccountSummary({account}: {account:Account}) {
+  const { t } = useTranslation('adminAi')
   return <div className="my-2 space-y-1">
-    <span className="inline-flex items-center gap-2 rounded-lg bg-[color:var(--accent)] px-2 py-1 text-sm">
-      <Icon aria-hidden size={16}/>{t(statusLabels[a.status])}
-    </span>
-    {a.must_change && <p>{t('temporaryPending')}</p>}
-    {timezone && <>
-      <p>{t('signedInAt')} · {when(a.last_login_at)}</p>
-      {a.status === 'locked' && <div className="space-y-1 break-words">
-        <p>{t('lockOwner')} · {a.locked_by} · {t('lockDate')} · {when(a.locked_at)}</p>
-        <p>{t('lockUntil')} · {when(a.locked_until)} · {timezone}</p>
-        <p>{t('reason')} · {a.lock_reason}</p>
-        <p>{t(a.lock_public ? 'accountPublic' : 'accountHidden')}</p>
-      </div>}
-    </>}
+    <AccountStatusBadge account={account}/>
+    {account.must_change && <p>{t('temporaryPending')}</p>}
   </div>
 }
 
@@ -58,7 +55,7 @@ function CreationFields({ userId }: {userId: number}) {
     <label>{t('package')}<select className={field} name="package_code" required defaultValue="">
       <option value="">{t('selectPackage')}</option>
       {plans.data?.items.filter(p => p.enabled && p.active_version !== null).map(plan =>
-        <option key={plan.code} value={plan.code}>{plan.name}</option>)}
+        <option key={plan.code} value={plan.code}>{planLabel(t, plan.code, plan.name)}</option>)}
     </select></label>
   </>
 }
@@ -77,6 +74,9 @@ function AccountDialog({ userId, timezone, action, accounts, close }: Context & 
   const [secret, setSecret] = useState<Temporary>()
   const [title, impact] = operations[action]
   const deleting = action === 'purge' || action === 'soft-delete'
+  const expected = action === 'purge' ? purgeTag(accounts[0]) : ''
+  const [typed, setTyped] = useState('')
+  const mismatch = action === 'purge' && typed.trim() !== expected
   useEffect(() => {
     const el = dialog.current!
     el.showModal()
@@ -92,6 +92,7 @@ function AccountDialog({ userId, timezone, action, accounts, close }: Context & 
     if (lock.current) return
     const values = new FormData(event.currentTarget)
     const pick = (name: string) => String(values.get(name) ?? '').trim()
+    if (mismatch) return setError('purgeMismatch')
     const reason = pick('reason')
     if (!reason || !values.has('confirmed')) return setError('invalidForm')
     const until = parseLocalTime(pick('until'), timezone)
@@ -105,7 +106,7 @@ function AccountDialog({ userId, timezone, action, accounts, close }: Context & 
       confirm: true, reason, request_key: key.current ||= accountRequestKey(),
       ...(action === 'create' && { email: pick('email'), username: pick('username'), role: pick('role'), package_code: pick('package_code') }),
       ...(action === 'lock' && { ids: accounts.map(a => a.id), until, public: values.has('public') }),
-      ...(action === 'purge' && { email: pick('email') }),
+      ...(action === 'purge' && { account_tag: typed.trim() }),
     }
     try {
       const result = action === 'export' ? await exportAccount(id, body) : await write<Temporary>('post', path, body)
@@ -135,7 +136,15 @@ function AccountDialog({ userId, timezone, action, accounts, close }: Context & 
       <ul className="max-h-36 overflow-auto break-all font-semibold">{accounts.map(a =>
         <li key={a.id}>{a.username || t('deletedUser', { id:a.id })} {a.email}</li>)}</ul>
       {action === 'create' && <CreationFields userId={userId} />}
-      {action === 'purge' && <label>{t('purgeEmail')}<input className={field} type="email" name="email" required /></label>}
+      {action === 'purge' && <label className="grid min-w-0 gap-2">
+        <span>{t('purgeTag')}</span>
+        <bdi dir="ltr" className="select-all break-all rounded-lg bg-[color:var(--bg)] px-3 py-2 font-mono font-bold">{expected}</bdi>
+        <input className={field} name="account_tag" type="text" dir="ltr" required autoCapitalize="none"
+          autoCorrect="off" spellCheck={false} value={typed}
+          onChange={event => { setTyped(event.target.value); setError('') }}
+          aria-invalid={!!typed && mismatch} />
+        {!!typed && mismatch && <span className="text-sm">{t('purgeMismatch')}</span>}
+      </label>}
       {deleting && accounts[0].status !== 'deleted' && <p>{t('beforeDelete')}</p>}
       {action === 'lock' && <>
         <label>{t('lockEnd')} · {timezone}<input className={field} name="until" type="datetime-local" /></label>
@@ -147,7 +156,8 @@ function AccountDialog({ userId, timezone, action, accounts, close }: Context & 
       {error && <p role="alert" className="font-semibold">{t(error)}</p>}
       <div className="flex flex-wrap justify-end gap-2">
         <button type="button" className={button} disabled={busy} onClick={dismiss}>{t('cancel')}</button>
-        <button className={primary} disabled={busy} aria-busy={busy}>{t(busy ? 'accountBusy' : title)}</button>
+        <button className={deleting || action === 'lock' ? 'admin-btn admin-danger' : primary}
+          disabled={busy || mismatch} aria-busy={busy}>{t(busy ? 'accountBusy' : title)}</button>
       </div>
     </form>}
   </dialog>
@@ -174,44 +184,41 @@ export function ListTools({ userId, timezone, accounts, selected, clear }: Conte
   </div>
 }
 
-export function LifeActions({ account, userId, timezone }: Context & { account: Account }) {
+const actionIcons = {
+  'reset-password': KeyRound, 'logout-all': LogOut, export: FileArchive, lock: Lock, unlock: Unlock,
+  'soft-delete': UserMinus, purge: Trash2, create: UserPlus,
+}
+
+export function AccountActionsCard({ account, userId, timezone }: Context & { account: Account }) {
   const { t } = useTranslation('adminAi')
   const [action, open] = useState<AccountOperation>()
   const [done, setDone] = useState(false)
   const choices = accountOperations(account.status, account.id === userId)
-  return <Panel title={t('accessTitle')}>
-    {account.status === 'active' && <p>{t('purgeRule')}</p>}
-    {account.status !== 'deleted' && <p>{t('beforeDelete')}</p>}
-    <div className="flex flex-wrap gap-2">
-      {choices.map(name => <button type="button" key={name} className={button} onClick={() => { setDone(false); open(name) }}>
-        {t(operations[name][0])}
-      </button>)}
-    </div>
-    {done && <p role="status">{t('accountDone')}</p>}
-    {action && <AccountDialog action={action} userId={userId} timezone={timezone} accounts={[account]}
-      close={success => { open(undefined); setDone(success) }} />}
-  </Panel>
-}
+  const danger = (name: AccountOperation) => name === 'lock' || name === 'soft-delete' || name === 'purge'
+  const normal = choices.filter(name => !danger(name))
 
-export function AccountHistory({ target, userId, timezone }: Context & { target: number }) {
-  const { t, i18n } = useTranslation('adminAi')
-  const [page, setPage] = useState(0)
-  const query = useQuery(['admin-ai', userId, 'audit', 'user', target, page], () => read<Page<Audit>>('/audit', {
-    target_id: target, limit: pageSize, offset: page * pageSize,
-  }), queryOptions)
-  return <Panel title={t('accountAudit')}>
-    <State query={query} empty={query.data?.items.length === 0} />
-    <ol className="divide-y divide-[color:var(--border)]">{query.data?.items.map(item => {
-      const reason = (item.after as {reason?: unknown} | null)?.reason
-      return <li key={item.id} className="space-y-1 py-3">
-        <div className="flex flex-wrap items-center gap-2">
-          <Clock size={16} aria-hidden /><strong>{t('auditEvents.' + item.action, { defaultValue: t('accountActions') })}</strong>
-          <span>{dateTime(item.created_at, i18n.language, timezone)}</span>
-          {item.actor_id && <span>{t('actor')} #{item.actor_id}</span>}
-        </div>
-        {typeof reason === 'string' && reason !== 'lock_expired' && reason !== 'first_login' && <p className="break-words">{reason}</p>}
-      </li>
-    })}</ol>
-    <Pager page={page} next={query.data?.has_more} onPage={setPage} />
-  </Panel>
+  function control(name: AccountOperation) {
+    const Icon = actionIcons[name]
+    return <button type="button" key={name} data-operation={name}
+      className={danger(name) ? 'admin-btn user-warning' : button + ' user-neutral'}
+      aria-haspopup="dialog" onClick={() => { setDone(false); open(name) }}>
+      <Icon size={17} aria-hidden/>{t(operations[name][0])}
+      {!danger(name) && <ChevronRight size={16} className="ml-auto" aria-hidden/>}
+    </button>
+  }
+
+  return <section className="admin-card user-access">
+    <h2 className="user-heading"><ShieldCheck size={18} aria-hidden/>{t('accessTitle')}</h2>
+    {done && <p role="status" className="text-sm">{t('accountDone')}</p>}
+    {!!normal.length && <div className="user-neutral-actions">{normal.map(control)}</div>}
+    {!choices.length && <p className="text-[color:var(--text-muted)]">{t('userDetail.self')}</p>}
+    {choices.some(danger) && <DangerZoneCard title={t('userDetail.danger')}>
+      {account.status !== 'deleted' && <p className="text-sm leading-relaxed">
+        {account.status === 'active' && <>{t('purgeRule')} </>}{t('beforeDelete')}
+      </p>}
+      <div className="user-warning-actions">{choices.filter(danger).map(control)}</div>
+    </DangerZoneCard>}
+    {action && <AccountDialog action={action} userId={userId} timezone={timezone} accounts={[account]}
+      close={success => { open(undefined); setDone(success) }}/>}
+  </section>
 }

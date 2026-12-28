@@ -20,7 +20,7 @@ from ..core.auth import (
 )
 from ..core.config import settings
 from ..models.database import (
-    AdminAction, AdminReadWindow, AiAdmin, AiPackageAssignment, AiPackageLimitOverride, AiPackageVersion,
+    AdminReadWindow, AiAdmin, AiPackageAssignment, AiPackageLimitOverride, AiPackageVersion,
     AiPlanAssignment, AiQuotaEntry, AiTokenUsage, AiUsageDaily, AiUsageEvent,
     GrammarTranslationReport, MinigameRewardRound,
     ShiritoriAction, ShiritoriMatch, User as UserDB, UserBadge,
@@ -621,7 +621,7 @@ def erase_account(db, current_user, *, soft=False, actor=None, reason=None, oper
         from ..services.ai_billing import anonymize
         anonymize(db, current_user.id)
         if current_user.role == "admin":
-            audit(db, target_id=None, source="account_delete", action="admin_account_deleted",
+            audit(db, target_id=current_user.id, source="account_delete", action="admin_account_deleted",
                   before=access_state(current_user), after=None)
         avatar_key = current_user.avatar_upload_key
         changed_rooms = delete_room_data(db, current_user.id)
@@ -643,8 +643,6 @@ def erase_account(db, current_user, *, soft=False, actor=None, reason=None, oper
             db.query(model).filter(column == current_user.id).update({column: None}, synchronize_session=False)
         db.query(AdminReadWindow).filter_by(admin_id=current_user.id).delete(synchronize_session=False)
         account_windows(db, current_user.email, remove=True)
-        for column in ((AdminAction.actor_id,) if soft else (AdminAction.actor_id, AdminAction.target_id)):
-            db.query(AdminAction).filter(column == current_user.id).update({column: None}, synchronize_session=False)
         db.query(GrammarTranslationReport).filter_by(user_id=current_user.id).delete(synchronize_session=False)
         db.query(MinigameRewardRound).filter_by(user_id=current_user.id).delete(synchronize_session=False)
         db.query(ShiritoriAction).filter_by(user_id=current_user.id).delete(synchronize_session=False)
@@ -706,7 +704,7 @@ def erase_account(db, current_user, *, soft=False, actor=None, reason=None, oper
         db.query(WeeklyLearningGoal).filter_by(user_id=current_user.id).delete(synchronize_session=False)
         avatar_media.retire_avatar(db, avatar_key)
         if actor is not None:
-            accounts.record(db, actor, current_user.id if soft else None,
+            accounts.record(db, actor, current_user.id,
                             "soft_delete" if soft else "purge", reason, account_id=current_user.id,
                             previous=accounts.snapshot(current_user), state="deleted" if soft else "purged", operation_id=operation_id)
         if soft:

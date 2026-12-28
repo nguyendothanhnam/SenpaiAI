@@ -1,11 +1,13 @@
+import { planLabel } from '../aiPackageLabels'
 import { useEffect, useRef, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { useQuery, useQueryClient } from 'react-query'
 import { ArrowRight, CheckCircle, Clock, Printer, XCircle } from 'lucide-react'
+import { RecordInfo } from './SalesInfo'
 import { cancelOrder, goToGateway, keys, orderPath, pageSize, paymentsPath, readOrder, resumeOrder, useHistory, useRefreshBilling } from './api'
 import { isOpen, isSettled, pollTimeout, resultKind, type Order, type OrderDetail } from './logic'
 import { Membership } from './Membership'
-import { Heading, HistoryLink, Problem, Row, Sandbox, Status, useCopy, Wait } from './ui'
+import { EmptyStateCard, Heading, HistoryLink, Problem, Row, Sandbox, Status, useCopy, Wait } from './ui'
 
 export function OrderList({ uid }: {uid: number}) {
   const { t, date, money } = useCopy()
@@ -15,27 +17,31 @@ export function OrderList({ uid }: {uid: number}) {
   if (query.isError || !query.data) return <Problem retry={query.refetch}/>
   const {items, has_more} = query.data
   return <>
-    <Heading title={t('history')}><Link className="pay-link" to={paymentsPath}>{t('catalog')}</Link></Heading>
-    <section className="theme-card pay-panel">
-      {!items.length ? <p className="py-8 text-center">{t('empty')}</p> :
-        <ul>{items.map(order => <li key={order.code} className="pay-history-item">
-          <Link to={orderPath(order.code)} className="pay-history-link">
-            <div className="min-w-0">
-              <strong>{order.display_name || order.package_code}</strong>
-              <p className="pay-muted text-sm">{date(order.created_at)}</p>
-              <code className="pay-muted break-all text-xs">{order.code}</code>
-            </div>
-            <div className="flex flex-wrap items-center justify-between gap-3 sm:justify-end">
-              <Status order={order}/><strong>{money(order.amount)}</strong><ArrowRight size={17}/>
-            </div>
-          </Link>
-        </li>)}</ul>}
-      {(page > 0 || has_more) && <nav className="pay-heading mt-4" aria-label={t('history')}>
+    {!items.length ? <EmptyStateCard history /> :
+      <section className="plan-card overflow-hidden">
+        <table className="plan-orders" aria-label={t('history')}>
+          <thead><tr>
+            {['orderCode', 'planName', 'amountLabel', 'timeLabel', 'orderState', 'actions'].map(key =>
+              <th scope="col" key={key}>{t(key)}</th>)}
+          </tr></thead>
+          <tbody>{items.map(order => <tr key={order.code}>
+            <td data-label={t('orderCode')}><code className="block break-all text-xs">{order.code}</code></td>
+            <td data-label={t('planName')} className="font-semibold">{planLabel(t, order.package_code, order.display_name)}</td>
+            <td data-label={t('amountLabel')} className="font-bold tabular-nums">{money(order.amount)}</td>
+            <td data-label={t('timeLabel')}><time dateTime={order.created_at}>{date(order.created_at)}</time></td>
+            <td data-label={t('orderState')}><Status order={order}/></td>
+            <td><Link to={orderPath(order.code)} className="plan-order-action"
+              aria-label={t('openOrder', {code:order.code})}>
+              {t('detail')} <ArrowRight size={15} aria-hidden/>
+            </Link></td>
+          </tr>)}</tbody>
+        </table>
+      </section>}
+      {(page > 0 || has_more) && <nav className="plan-card pay-heading p-3" aria-label={t('history')}>
         <button type="button" className="pay-btn" disabled={!page} onClick={() => setPage(page-1)}>{t('previous')}</button>
         <span>{t('page',{page:page+1})}</span>
         <button type="button" className="pay-btn" disabled={!has_more} onClick={() => setPage(page+1)}>{t('nextPage')}</button>
       </nav>}
-    </section>
   </>
 }
 
@@ -59,7 +65,7 @@ function CancelForm({ order, done, close }: {order: Order; done: (value: OrderDe
   }
   return <form className="pay-note space-y-3" onSubmit={e => {e.preventDefault();void submit()}}>
     <h3 className="text-lg font-bold">{t('cancelTitle')}</h3>
-    <p>{t('cancelOrder',{name:order.display_name || order.package_code, amount:money(order.amount)})}</p>
+    <p>{t('cancelOrder',{name:planLabel(t, order.package_code, order.display_name), amount:money(order.amount)})}</p>
     <code className="block break-all">{order.code}</code>
     <label className="block">{t('reason')}
       <textarea rows={2} value={reason} maxLength={500} required disabled={busy}
@@ -87,11 +93,12 @@ function PendingActions({ uid, order }: {uid: number; order: OrderDetail}) {
   const navigate = useNavigate()
   const detail = keys.detail(uid,order.code)
   async function resume() {
-    if (lock.current) return
+    if (lock.current || (!order.sandbox && !window.confirm(t('liveConfirm')))) return
     lock.current = true
     setBusy(true)
     try {
       const next = await resumeOrder(order.code)
+      if (next.sandbox !== order.sandbox) throw Error('environment_changed')
       if (next.amount !== order.amount) throw Error('order_mismatch')
       goToGateway(next)
     } catch {
@@ -109,8 +116,9 @@ function PendingActions({ uid, order }: {uid: number; order: OrderDetail}) {
   if (ask) return <CancelForm order={order} close={()=>setAsk(false)} done={done}/>
   return <div className="space-y-3">
     {error && <Problem message="resumeError"/>}
+    {order.consent === null && <p>{t('sales.legacyPending')}</p>}
     <div className="flex flex-wrap gap-3">
-      <button className="pay-btn pay-primary" type="button" disabled={busy} onClick={() => void resume()}>
+      <button className="pay-btn pay-primary" type="button" disabled={busy || order.consent === null} onClick={() => void resume()}>
         {busy ? t('updating') : t('resume')}</button>
       <button className="pay-btn" type="button" disabled={busy} onClick={()=>setAsk(true)}>{t('cancel')}</button>
     </div>
@@ -120,17 +128,17 @@ function PendingActions({ uid, order }: {uid: number; order: OrderDetail}) {
 export function Receipt({ order }: {order: OrderDetail}) {
   const { t, money, date, term } = useCopy()
   const period = order.subscription
-  const printable = isSettled(order.state) && !order.needs_review
+  const printable = !!order.receipt || (isSettled(order.state) && !order.needs_review)
   return <article className="pay-receipt theme-card pay-panel space-y-4">
     <header className="pay-heading">
       <h2 className="text-xl font-semibold">{printable ? t('receipt') : t('detail')}</h2>
       {printable && <button type="button" className="pay-btn pay-no-print" onClick={() => window.print()}>
         <Printer size={16}/>{t('print')}</button>}
     </header>
-    <div className="hidden print:block"><Sandbox/></div>
+    <div className="hidden print:block"><Sandbox mode={order.sandbox ? (order.provider === 'mock' ? 'mock' : 'sandbox') : 'live'}/></div>
     <dl>
       <Row label={t('reference')}><code className="break-all">{order.code}</code></Row>
-      <Row label={t('plan')}>{order.display_name || order.package_code} · {t('version',{version:order.version})}</Row>
+      <Row label={t('plan')}>{planLabel(t, order.package_code, order.display_name)} · {t('version',{version:order.version})}</Row>
       <Row label={t('orderState')}><Status order={order}/></Row>
       <Row label={t('createdAt')}>{date(order.created_at)}</Row>
       {order.paid_at && <Row label={t('paidAt')}>{date(order.paid_at)}</Row>}
@@ -150,6 +158,7 @@ export function Receipt({ order }: {order: OrderDetail}) {
       amount:money(row.amount), date:date(row.settled_at || row.created_at),
       state:t('refund.' + row.state,{defaultValue:t('states.review')}),
     })}</p>)}
+    <RecordInfo order={order}/>
     {printable && <p className="pay-muted text-sm">{t('printNote')}</p>}
   </article>
 }

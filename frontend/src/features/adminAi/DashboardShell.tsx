@@ -2,7 +2,7 @@ import { useRef, useState, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link, NavLink, useLocation } from 'react-router-dom'
 import {
-  Boxes, LayoutDashboard, LogOut, Menu, Moon, PanelLeftClose, PanelLeftOpen,
+  CreditCard, Boxes, LayoutDashboard, LogOut, Menu, Moon, PanelLeftClose, PanelLeftOpen,
   ScrollText, Settings2, Store, Sun, Users, X,
 } from 'lucide-react'
 import LanguageSwitcher from '../../components/LanguageSwitcher'
@@ -12,7 +12,7 @@ import './admin.css'
 
 const tabs = {
   overview: LayoutDashboard, users: Users, packages: Boxes,
-  shop: Store, settings: Settings2, audit: ScrollText,
+  shop: Store, payments: CreditCard, settings: Settings2, audit: ScrollText,
 }
 
 export default function DashboardShell({ children }: { children: ReactNode }) {

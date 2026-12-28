@@ -1,7 +1,8 @@
 import type { ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link } from 'react-router-dom'
-import { AlertTriangle, RotateCw, ShieldCheck } from 'lucide-react'
+import { paymentsPath, useMembership } from './api'
+import { ArrowLeft, ArrowRight, Box, Columns, LayoutDashboard, Receipt, AlertTriangle, RotateCw, ShieldCheck } from 'lucide-react'
 import { dateTime, money, resultKind, type Order, type Term } from './logic'
 
 export function useCopy() {
@@ -17,9 +18,47 @@ export function useCopy() {
   }
 }
 
-export function Sandbox() {
+export function Sandbox({mode}: {mode?: string}) {
   const { t } = useCopy()
-  return <div className="pay-sandbox"><ShieldCheck size={18} aria-hidden="true" />{t('sandbox')}</div>
+  return <div className="pay-sandbox"><ShieldCheck size={18} aria-hidden="true" />{t('modeLabel.' + (mode ?? 'loading'))}</div>
+}
+
+export function PlanHeaderTabs({ active, uid }: { uid: number; active: 'overview' | 'catalog' | 'history' }) {
+  const { t } = useCopy()
+  const {data} = useMembership(uid)
+  const tabs = [
+    { key: 'overview', to: '/ai-plan', icon: LayoutDashboard },
+    { key: 'catalog', to: paymentsPath, icon: Columns },
+    { key: 'history', to: '/payments/history', icon: Receipt },
+  ] as const
+  return <header className="plan-header pay-no-print rounded-2xl border border-slate-100 p-4 dark:border-slate-700">
+    <div className="pay-heading">
+      <h1 className="font-heading text-2xl font-bold tracking-tight">{t('title')}</h1>
+      <Sandbox mode={data?.payment_mode ?? (data?.sandbox ? 'sandbox' : 'loading')} />
+    </div>
+    <nav aria-label={t('title')} className="pay-tabs">
+      {tabs.map(({ key, to, icon: Icon }) => <Link key={key} to={to}
+        aria-current={key === active ? 'page' : undefined}>
+        <Icon size={17} aria-hidden />{t(key)}
+      </Link>)}
+    </nav>
+  </header>
+}
+
+export function EmptyStateCard({ history = false }: { history?: boolean }) {
+  const { t } = useCopy()
+  const Icon = history ? Receipt : Box
+  const Arrow = history ? ArrowRight : ArrowLeft
+  return <section className="plan-card plan-empty">
+    <span className="plan-icon"><Icon size={29} aria-hidden /></span>
+    <h2 className="text-xl font-bold">{t(history ? 'empty' : 'emptyCatalog')}</h2>
+    <p className="pay-muted max-w-md text-sm leading-relaxed">{t(history ? 'emptyHistoryHelp' : 'emptyCatalogHelp')}</p>
+    <Link className="pay-btn pay-primary mt-3" to={history ? paymentsPath : '/ai-plan'}>
+      {!history && <Arrow size={16} aria-hidden />}
+      {t(history ? 'seePlans' : 'backToOverview')}
+      {history && <Arrow size={16} aria-hidden />}
+    </Link>
+  </section>
 }
 
 export function Wait() {
@@ -51,5 +90,5 @@ export function Status({ order }: { order: Order }) {
 
 export function HistoryLink() {
   const { t } = useCopy()
-  return <Link className="pay-link" to="/payments/history">{t('history')}</Link>
+  return <Link className="pay-btn pay-no-print" to="/payments/history">{t('history')}</Link>
 }

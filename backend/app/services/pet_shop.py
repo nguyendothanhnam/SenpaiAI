@@ -9,7 +9,7 @@ from sqlalchemy.orm import Session
 
 from ..core import pet_config, pet_shop_config as policy
 from ..models.database import PetEquipment, PetEvent, PetInventory, PointTransaction, UserGameProfile, UserPet
-from . import pet_buffs, pet_service
+from . import gold_shop, shop_catalog, pet_buffs, pet_service
 from .rewards_service import RewardsError, award_points
 
 
@@ -29,8 +29,8 @@ def _enabled(pet: UserPet):
         _error("pet_paused")
 
 
-def _find_item(item_id: str) -> policy.Item:
-    item = policy.PET_CATALOG.get(item_id)
+def _find_item(db, item_id: str, *, buying=False) -> policy.Item:
+    item = shop_catalog.pet_item(db, item_id, buying=buying)
     if item is None:
         _error("pet_item_not_found", 404)
     if not item.enabled:
@@ -73,13 +73,35 @@ def snapshot(db: Session, user_id: int, *, owned_only: bool = False) -> dict:
     buffs = pet_buffs.effective(db, pet)
     enabled = bool(pet and pet.enabled)
     items = []
-    for item_id, item in policy.PET_CATALOG.items():
+    catalog = dict(policy.PET_CATALOG)
+    details = gold_shop.content_map(db)
+    if details:
+        ordered = {}
+        rows = gold_shop.rows(db)
+        for row in rows:
+            if row.item_type not in shop_catalog.PET_KINDS:
+                continue
+            info = details.get(row.item_id)
+            if not info or info.status == "draft" or (not row.for_sale and not inventory.get(row.item_id)):
+                continue
+            product = shop_catalog.pet_item(db, row.item_id)
+            if product:
+                ordered[row.item_id] = product
+        catalog.update(ordered)
+        priority = {row.item_id: row.display_order for row in rows if row.item_id in ordered}
+        initial = {code: (index + 1) * 10 for index, code in enumerate(policy.PET_CATALOG)}
+        catalog = dict(sorted(catalog.items(), key=lambda pair: priority.get(pair[0], initial.get(pair[0], 0))))
+    for item_id, item in catalog.items():
         quantity = inventory.get(item_id, 0)
         if owned_only and not quantity:
             continue
         unlocked = _eligible(pet, item, days)
         eligible = enabled and item.enabled and unlocked
+        info = details.get(item_id)
+        if info and info.status != "selling":
+            eligible = False
         items.append({
+            **({**gold_shop.presentation_data(info), "for_sale": info.status == "selling"} if info else {}),
             "id": item_id, "name_vi": item.name_vi, "name_ja": item.name_ja, "kind": item.kind,
             "price": item.price, "slot": item.slot, "enabled": item.enabled, "unlocked": unlocked,
             "eligible": eligible, "min_level": item.min_level, "min_study_days": item.min_study_days,
@@ -124,7 +146,7 @@ def purchase(
         _enabled(pet)
         if day != today:
             _error("pet_day_changed")
-        item = _find_item(item_id)
+        item = _find_item(db, item_id, buying=True)
         if expected_price != item.price:
             _error("pet_price_changed")
         if not _eligible(pet, item, _study_days(db, user_id)):
@@ -135,6 +157,10 @@ def purchase(
             _error("pet_order_limit")
         if wallet is None:
             _error("insufficient_points", 400)
+        row = shop_catalog.pet_row(db, item_id)
+        if row:
+            row.revenue += item.price
+            gold_shop.mark_purchase(db, row)
         tx = award_points(db, user_id, -item.price, "pet_purchase", "pet_purchase", item_id, key)
         if stock is None:
             stock = PetInventory(user_id=user_id, item_id=item_id, quantity=0)
@@ -165,7 +191,7 @@ def feed_item(db: Session, user_id: int, item_id: str, day: date, request_id: UU
             _error("pet_day_changed")
         if pet.last_fed_date and pet.last_fed_date >= day:
             _error("pet_already_fed")
-        item = _find_item(item_id)
+        item = _find_item(db, item_id)
         if item.kind != "food":
             _error("pet_item_not_food")
         if stock is None or stock.quantity < 1:
@@ -193,7 +219,7 @@ def equip(db: Session, user_id: int, slot: policy.Slot, item_id: str | None) -> 
         if current:
             db.delete(current)
     else:
-        item = _find_item(item_id)
+        item = _find_item(db, item_id)
         if item.slot != slot:
             _error("pet_wrong_slot")
         stock = db.get(PetInventory, (user_id, item_id))

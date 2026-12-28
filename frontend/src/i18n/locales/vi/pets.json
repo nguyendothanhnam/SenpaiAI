@@ -83,13 +83,38 @@
     "hungry": "Đang đói",
     "sleeping": "Đang ngủ"
   },
+  "evolution": {
+    "baby": {
+      "cat": "Mèo con",
+      "dog": "Cún con"
+    },
+    "adult": "Trưởng thành",
+    "elder": "Trưởng lão",
+    "calm": "Điềm tĩnh",
+    "preview": "Xem thử giai đoạn",
+    "pill": "Cấp {{level}} · {{name}}",
+    "labels": {
+      "baby": "Con",
+      "adult": "Trưởng thành",
+      "elder": "Về già"
+    },
+    "hint_one": "Còn {{count}} cấp nữa để tiến hóa thành {{name}}",
+    "hint_other": "Còn {{count}} cấp nữa để tiến hóa thành {{name}}",
+    "max": "Đã đạt cấp độ tối đa (Trưởng lão)",
+    "reset": "Về linh thú của tôi",
+    "avatar": "{{species}} · {{stage}}"
+  },
   "stage": {
     "species": {
       "cat": "Mèo",
       "dog": "Cún Shiba Inu"
     },
     "previewSpecies": "Xem thử loài",
-    "meters": { "exp": "EXP", "satiety": "Độ no", "happiness": "Hạnh phúc" },
+    "meters": {
+      "exp": "EXP",
+      "satiety": "Độ no",
+      "happiness": "Hạnh phúc"
+    },
     "scene": "Bối cảnh",
     "scenes": {
       "tatami": "Phòng Tatami",
@@ -243,8 +268,15 @@
       "pet_already_fed": "Linh thú đã ăn hôm nay.",
       "pet_request_conflict": "Thông tin yêu cầu đã thay đổi. Hãy kiểm tra túi đồ trước khi thử lại.",
       "pet_paused": "Hãy bật lại linh thú để thực hiện thao tác.",
-      "pet_is_full": "Linh thú đã no và vui."
-    }
+      "pet_is_full": "Linh thú đã no và vui.",
+      "catalogFailed": "Chưa tải được cửa hàng. Vui lòng thử lại.",
+      "orderFailed": "Không thể hoàn tất thao tác. Hãy kiểm tra kho và số dư."
+    },
+    "catalogRemote": "Vật phẩm mới cho linh thú",
+    "cancelOrder": "Hủy",
+    "goldConfirm": "Mua {{name}} với {{gold}} Vàng?",
+    "outOfSale": "Ngừng bán. Bạn vẫn có thể dùng vật phẩm đã sở hữu.",
+    "copiedEffect": "Hiệu ứng theo mẫu"
   },
   "minigameBuff": {
     "goldOption": "Dùng bùa đã trang bị cho lượt này",

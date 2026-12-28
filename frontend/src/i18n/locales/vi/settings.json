@@ -1,10 +1,85 @@
 {
+  "pageTitle": "Cài đặt",
+  "reminderTab": "Nhắc học",
+  "aboutTab": "Giới thiệu & Dữ liệu",
+  "inUse": "Đang dùng",
+  "notifications": {
+    "loading": "Đang tải cài đặt nhắc học…",
+    "formTitle": "Cài đặt nhắc học",
+    "title": "Bật nhắc học",
+    "help": "Cho phép SenpaiAI gửi thông báo học tập.",
+    "time": "Giờ nhắc chính",
+    "zone": "Múi giờ (IANA)",
+    "daysTitle": "Ngày nhận nhắc",
+    "days": {
+      "0": "Chủ Nhật",
+      "1": "Thứ Hai",
+      "2": "Thứ Ba",
+      "3": "Thứ Tư",
+      "4": "Thứ Năm",
+      "5": "Thứ Sáu",
+      "6": "Thứ Bảy"
+    },
+    "typesTitle": "Loại lời nhắc",
+    "types": {
+      "daily_task": {
+        "title": "Nhiệm vụ hằng ngày",
+        "help": "Nhắc khi nhiệm vụ hôm nay chưa hoàn thành."
+      },
+      "streak_risk": {
+        "title": "Giữ chuỗi ngày học",
+        "help": "Nhắc vào buổi tối nếu chuỗi học đang có nguy cơ đứt."
+      },
+      "review_due": {
+        "title": "Ôn tập nội dung",
+        "help": "Gợi ý ôn lại những mục bạn thường trả lời sai."
+      }
+    },
+    "quietStart": "Bắt đầu giờ yên lặng",
+    "quietEnd": "Kết thúc giờ yên lặng",
+    "max": "Tối đa mỗi ngày",
+    "save": "Lưu cài đặt",
+    "suggestion": "Gợi ý giờ học",
+    "suggestionHelp": "Bạn thường học lúc {{time}} ({{total}} lần ghi nhận).",
+    "needMore": "Cần thêm hoạt động học để gợi ý giờ phù hợp.",
+    "useTime": "Dùng giờ này",
+    "browser": "Thông báo trình duyệt",
+    "state": {
+      "enabled": "Đã cấp quyền",
+      "disabled": "Đang bị chặn",
+      "unsupported": "Trình duyệt không hỗ trợ Web Push",
+      "unknown": "Chưa bật"
+    },
+    "requiresHttps": "Web Push cần HTTPS. Khi phát triển trên máy cá nhân, bạn có thể dùng localhost.",
+    "ios": "Trên iPhone/iPad, hãy thêm ứng dụng vào Màn hình chính trước khi bật thông báo.",
+    "unavailable": "Máy chủ chưa cấu hình VAPID, vì vậy chưa thể đăng ký Web Push.",
+    "turnOn": "Bật Web Push",
+    "turnOff": "Tắt Web Push",
+    "sendTest": "Gửi thử",
+    "bell": "Thông báo trong ứng dụng sẽ xuất hiện ở biểu tượng chuông trên thanh đầu trang.",
+    "saved": "Đã lưu cài đặt nhắc học.",
+    "secureHelp": "Web Push cần HTTPS; khi phát triển trên máy cá nhân, hãy dùng localhost.",
+    "keyMissing": "Máy chủ chưa cấu hình khóa VAPID Web Push.",
+    "permissionNeeded": "Bạn chưa cấp quyền thông báo cho trình duyệt.",
+    "pushActivated": "Đã bật thông báo trên trình duyệt.",
+    "pushDeactivated": "Đã tắt thông báo trên trình duyệt.",
+    "testSent": "Đã gửi thông báo thử. Kiểm tra thông báo của trình duyệt."
+  },
   "remindersTitle": "Cài đặt nhắc học",
   "remindersDescription": "Chọn giờ, ngày và loại thông báo học tập.",
   "aiPlans": {
+    "whatIsToken": "Token là gì?",
+    "usageTitle": "Mức dùng AI",
+    "unlimitedTokens": "token · không giới hạn",
+    "tokenLimit": "/ {{limit}} token",
+    "groups": {
+      "study": "Học & Dịch",
+      "practice": "Luyện tập & Giao tiếp",
+      "library": "Thư viện & Khác"
+    },
     "externalPrivacy": "Một số tính năng AI có thể gửi phần văn bản cần xử lý đến nhà cung cấp bên ngoài. Hãy tránh nhập thông tin cá nhân hoặc bí mật.",
     "modeEnforce": "Hạn mức AI đang được áp dụng.",
-    "modeObserve": "Hạn mức AI đang được theo dõi.",
+    "modeObserve": "Chỉ theo dõi · Hạn mức hiện chưa chặn yêu cầu.",
     "modeOff": "Hạn mức AI đang tắt.",
     "fallbackNotice": "Một phần yêu cầu đã dùng phương án dự phòng vì AI không khả dụng.",
     "dismiss": "Đóng",
@@ -73,7 +148,69 @@
       "measured": "Đã đo",
       "estimated": "Tính theo số token giữ chỗ",
       "reserved": "Đang giữ chỗ"
-    }
+    },
+    "presets": {
+      "default": {
+        "name": "Miễn phí",
+        "description": "Trò chuyện và phân tích ngữ pháp."
+      },
+      "standard": {
+        "name": "Tiêu chuẩn",
+        "description": "Gồm quyền lợi gói Miễn phí, sinh câu hỏi AI và tạo bài nghe từ thư viện."
+      },
+      "pro": {
+        "name": "Nâng cao",
+        "description": "Gồm quyền lợi gói Tiêu chuẩn, phản hồi giọng nói và đánh giá phỏng vấn."
+      }
+    },
+    "legacy": "Tài khoản của bạn giữ chính sách cũ. Thanh tiến độ dùng hạn mức công bố của gói làm mốc tham khảo, không áp trần mới cho bạn.",
+    "reference": "Mốc tham khảo",
+    "usageOnly": "Đã dùng {{used}} token",
+    "personal": "Hạn mức riêng của tài khoản khác hạn mức công bố của gói."
   },
-  "title":"Giao diện","description":"Tùy chỉnh màu sắc và phong cách hiển thị của SenpaiAI.","languageTitle":"Ngôn ngữ","languageDescription":"Chọn ngôn ngữ hiển thị cho ứng dụng.","displayMode":"Chế độ hiển thị","displayModeDescription":"Chọn giao diện sáng, tối hoặc theo thiết bị.","themes":"Chủ đề","themesDescription":"Chế độ sáng và tối luôn miễn phí cho mọi chủ đề.","themeShop":"Cửa hàng giao diện","backgrounds":"Hình nền","backgroundsDescription":"Chọn khung cảnh cho giao diện, dùng được ở cả chế độ sáng và tối.","defaultBackground":"Nền mặc định","locked":"Đang khóa • {{points}} Vàng","free":"Miễn phí","unlocked":"Đã mở khóa","lockedMessage":"Mục này đang khóa. Mở cửa hàng để xem giá và mua bằng Vàng.","catalog":{"classic":{"name":"Cổ điển","description":"Phong cách SenpaiAI nguyên bản với sắc cam ấm."},"than-khe":{"name":"Thần Khê","description":"Sắc mint dịu nhẹ, lấy cảm hứng từ khu vườn Nhật Bản."},"sakura":{"name":"Sakura","description":"Tông hồng hoa anh đào nhẹ nhàng, ấm áp."},"backgrounds":{"fuji-reading":"Đọc sách dưới núi Phú Sĩ","hydrangea-garden":"Vườn cẩm tú cầu","zen-samurai":"Vườn thiền Samurai","bamboo-shrine":"Đền giữa rừng trúc","bamboo-night":"Rừng trúc đêm","sakura-shrine":"Đền hoa anh đào","bamboo-path":"Lối đi rừng trúc","bonsai-tea":"Vườn bonsai và trà","spring-koinobori":"Cờ cá chép mùa xuân","sakura-picnic":"Dã ngoại dưới hoa anh đào","cherry-torii":"Cổng Torii mùa hoa","calligraphy-cat":"Mèo luyện thư pháp","sakura-path":"Đường hoa anh đào"}}
+  "title": "Giao diện",
+  "description": "Tùy chỉnh màu sắc và phong cách hiển thị của SenpaiAI.",
+  "languageTitle": "Ngôn ngữ",
+  "languageDescription": "Chọn ngôn ngữ hiển thị cho ứng dụng.",
+  "displayMode": "Chế độ hiển thị",
+  "displayModeDescription": "Chọn giao diện sáng, tối hoặc theo thiết bị.",
+  "themes": "Chủ đề",
+  "themesDescription": "Chế độ sáng và tối luôn miễn phí cho mọi chủ đề.",
+  "themeShop": "Cửa hàng giao diện",
+  "backgrounds": "Hình nền",
+  "backgroundsDescription": "Chọn khung cảnh cho giao diện, dùng được ở cả chế độ sáng và tối.",
+  "defaultBackground": "Nền mặc định",
+  "locked": "Đang khóa • {{points}} Vàng",
+  "free": "Miễn phí",
+  "unlocked": "Đã mở khóa",
+  "lockedMessage": "Mục này đang khóa. Mở cửa hàng để xem giá và mua bằng Vàng.",
+  "catalog": {
+    "classic": {
+      "name": "Cổ điển",
+      "description": "Phong cách SenpaiAI nguyên bản với sắc cam ấm."
+    },
+    "than-khe": {
+      "name": "Thần Khê",
+      "description": "Sắc mint dịu nhẹ, lấy cảm hứng từ khu vườn Nhật Bản."
+    },
+    "sakura": {
+      "name": "Sakura",
+      "description": "Tông hồng hoa anh đào nhẹ nhàng, ấm áp."
+    },
+    "backgrounds": {
+      "fuji-reading": "Đọc sách dưới núi Phú Sĩ",
+      "hydrangea-garden": "Vườn cẩm tú cầu",
+      "zen-samurai": "Vườn thiền Samurai",
+      "bamboo-shrine": "Đền giữa rừng trúc",
+      "bamboo-night": "Rừng trúc đêm",
+      "sakura-shrine": "Đền hoa anh đào",
+      "bamboo-path": "Lối đi rừng trúc",
+      "bonsai-tea": "Vườn bonsai và trà",
+      "spring-koinobori": "Cờ cá chép mùa xuân",
+      "sakura-picnic": "Dã ngoại dưới hoa anh đào",
+      "cherry-torii": "Cổng Torii mùa hoa",
+      "calligraphy-cat": "Mèo luyện thư pháp",
+      "sakura-path": "Đường hoa anh đào"
+    }
+  }
 }

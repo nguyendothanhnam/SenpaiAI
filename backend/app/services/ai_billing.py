@@ -1,4 +1,4 @@
-"""Transactional sandbox orders. Public API callers pass the authenticated user's ID only."""
+"""Transactional payment orders. Public API callers pass the authenticated user's ID only."""
 
 import asyncio
 import calendar
@@ -6,7 +6,8 @@ import json
 import logging
 import re
 import secrets
-from datetime import timedelta
+from types import SimpleNamespace
+from datetime import datetime, timedelta
 from pathlib import Path
 
 from fastapi import HTTPException
@@ -15,13 +16,13 @@ from sqlalchemy import delete, func, or_, select, update
 from ..core.auth import is_ai_admin, is_ai_admin_email
 from ..core.config import settings
 from ..models import database as m
-from . import ai_packages as plans
+from . import ai_packages as plans, sales_records as sales
 from .admin_access import lock_access_changes
 from .ai_packages import utc, utc_now, stamp
-from .payment_gateways import gateway, GatewayUnavailable
+from .payment_gateways import gateway, GatewayUnavailable, mode, provider_id, status
 
 logger = logging.getLogger(__name__)
-TEXT = {lang: json.loads((Path(__file__).parents[1] / "i18n" / lang / "payments.json").read_text("utf-8"))
+TEXT = {lang: {key: value for key, value in json.loads((Path(__file__).parents[1] / "i18n" / lang / "payments.json").read_text("utf-8")).items() if isinstance(value, str)}
         for lang in ("vi", "en")}
 OPEN = ("created", "pending")
 RUNNING = ("scheduled", "active", "grace")
@@ -46,13 +47,71 @@ def event(db, order, kind, now, state=None):
 def notice(db, sub, key, now):
     user = db.get(m.User, sub.user_id)
     messages = TEXT.get(user.ui_language, TEXT["vi"])
+    origin = db.get(m.AiOrder, sub.order_code) if sub.order_code else None
+    sandbox = origin.sandbox if origin else mode() != "live"
     dedupe = f"plan:{sub.id}:{key}:{stamp(sub.ends_at)}"
     if db.scalar(select(m.Notification.id).where(m.Notification.dedupe_key == dedupe)):
         return
-    db.add(m.Notification(user_id=user.id, type="ai_subscription", title=messages["title"],
+    db.add(m.Notification(user_id=user.id, type="ai_subscription", title=messages["title" if sandbox else "live_title"],
                           body=messages[key].format(plan=sub.package_code), url="/settings",
                           dedupe_key=dedupe,
-                          data={"event": key, "package": sub.package_code, "sandbox": True}, created_at=now))
+                          data={"event": key, "package": sub.package_code, "sandbox": sandbox}, created_at=now))
+
+
+def free_return(db, uid, now):
+    """Find the first natural fallback, including contiguous terms and grace."""
+    code = plans.default_code(db)
+    versions = plans.EffectiveVersions(db, now)
+    base = versions.latest.get(code)
+    if not base or base[1].price_vnd or base[1].for_sale:
+        return None
+    row = m.AiPackageAssignment
+    periods = db.scalars(select(row).where(row.user_id == uid, or_(row.ends_at.is_(None), row.ends_at > now))
+                         .order_by(row.starts_at, row.id)).all()
+    end = now
+    period = None
+    for assignment in periods:
+        if utc(assignment.starts_at) > end:
+            break
+        if not versions.pick(assignment):
+            continue
+        if assignment.ends_at is None:
+            return None
+        if utc(assignment.ends_at) > end:
+            period, end = assignment, utc(assignment.ends_at)
+    if period is None:
+        return None
+    # Server-owned key binds consent to the precise entitlement and fallback in this account.
+    key = f"ai:return:{uid}:{period.id}:{code}:{base[1].number}:{stamp(end)}"
+    existing = db.scalar(select(m.Notification.id).where(m.Notification.dedupe_key == key))
+    return {"effective_at": stamp(end), "package_code": code, "key": key, "confirmed": existing is not None}
+
+
+def confirm_free_return(db, uid, expected):
+    lock_access_changes(db)
+    now = utc_now()
+    user = db.get(m.User, uid, populate_existing=True)
+    if not user or not user.is_active or is_ai_admin_email(user.email):
+        raise HTTPException(403, "forbidden")
+    pair = plans.effective_policy(db, uid, now)
+    result = free_return(db, uid, now)
+    if not result or result["key"] != expected or not pair[0] or result["package_code"] == pair[0].code:
+        raise HTTPException(409, "subscription_changed")
+    if result["confirmed"]:
+        return result
+
+    # Billing never auto-renews. Keep the settlement, queue and assignment dates intact.
+    messages = TEXT.get(user.ui_language, TEXT["vi"])
+    code, deadline = result["package_code"], result["effective_at"]
+    db.add(m.Notification(user_id=uid, type="ai_subscription", title=messages["title" if mode() != "live" else "live_title"],
+                          body=messages["free_return"].format(date=utc(datetime.fromisoformat(deadline)).strftime("%d/%m/%Y %H:%M UTC")),
+                          url="/ai-plan",
+                          dedupe_key=expected, data={"event": "free_return", "package": code,
+                          "effective_at": deadline, "sandbox": mode() != "live"}, created_at=now))
+    plans._record(db, uid, "ai_subscription_free_return", {"package_code": pair[0].code},
+                  {"package_code": code, "effective_at": deadline}, target=uid, reason="return_at_expiry")
+    db.flush()
+    return {**result, "confirmed": True}
 
 
 def term_end(start, version):
@@ -70,7 +129,7 @@ def expire_order(db, order, now):
 
 
 def order_for(db, code, user_id):
-    order = db.scalar(select(m.AiOrder).where(m.AiOrder.code == code, m.AiOrder.user_id == user_id)
+    order = db.scalar(select(m.AiOrder).where(m.AiOrder.code == code, m.AiOrder.user_id == user_id, m.AiOrder.sandbox.is_(mode() != "live"))
                       .execution_options(populate_existing=True))
     if not order or user_id is None:
         raise HTTPException(404, "order_not_found")
@@ -95,7 +154,7 @@ def cancel_order(db, user_id, code, *, confirm, reason, now=None):
     return order
 
 
-def create_order(db, user_id, package_code, version, request_key, *, client_ip="127.0.0.1", now=None):
+def create_order(db, user_id, package_code, version, request_key, *, agreement, client_ip="127.0.0.1", now=None):
     """Caller owns commit/rollback. Replays return their original order, including terminal orders."""
     if (not isinstance(request_key, str) or not isinstance(package_code, str)
             or not re.fullmatch("[a-zA-Z0-9_-]{8,64}", request_key) or type(version) is not int
@@ -111,8 +170,12 @@ def create_order(db, user_id, package_code, version, request_key, *, client_ip="
         order = order_for(db, replay.order_code, user_id)
         if (order.package_code, order.version) != (package_code, version):
             raise HTTPException(409, "order_key_conflict")
+        previous = db.get(m.OrderRecord, order.code)
+        if order.state in OPEN and (not previous or not previous.accepted_at):
+            raise HTTPException(409, "missing_agreement")
         expire_order(db, order, now)
-        return checkout(order, client_ip)
+        return checkout(order, client_ip, db)
+    content = sales.accepts(agreement)
     count = db.scalar(select(func.count()).select_from(m.AiOrderRequest).where(
         m.AiOrderRequest.user_id == user_id, m.AiOrderRequest.created_at > now - timedelta(minutes=1)))
     if count >= settings.payment_orders_per_minute:
@@ -131,15 +194,29 @@ def create_order(db, user_id, package_code, version, request_key, *, client_ip="
             order = None
         elif order.version != version:
             raise HTTPException(409, "pending_order_other_version")
+    if order and (order.sandbox != (mode() != "live") or order.provider != provider_id()):
+        raise HTTPException(409, "pending_order_other_provider")
+    if order:
+        record = db.get(m.OrderRecord, order.code)
+        if not record or not record.accepted_at or record.policy_version != content["version"]:
+            raise HTTPException(409, "pending_order_other_agreement")
     if not order:
-        if not settings.payment_sandbox or (settings.app_environment == "production" and settings.payment_provider == "mock"):
+        if status() == "disabled":
+            raise GatewayUnavailable()
+        if plan.price_vnd:
+            from .payment_operations import check_limits
+            check_limits(db, user_id, plan.price_vnd, now)
+        if settings.payment_provider == "momo" and plan.price_vnd and plan.price_vnd < 1000:
             raise GatewayUnavailable()
         order = m.AiOrder(code=secrets.token_hex(16), user_id=user_id, version=version, package_code=package_code,
                           request_key=request_key, amount=plan.price_vnd, currency="VND", state="created",
                           created_at=now, expires_at=now + timedelta(minutes=settings.payment_ttl_minutes),
-                          provider=settings.payment_provider if plan.price_vnd else "free", sandbox=True)
+                          provider=provider_id() if plan.price_vnd else "free", sandbox=mode() != "live")
         db.add(order)
         db.flush()
+        sales.capture(db, order, user, agreement, content, now)
+        if order.provider in ("momo", "momo_live", "mock"):
+            db.add(m.PaymentCheck(order_code=order.code, next_check=now + timedelta(minutes=2)))
         event(db, order, "created", now)
         if order.amount:
             event(db, order, "checkout", now, "pending")
@@ -147,14 +224,28 @@ def create_order(db, user_id, package_code, version, request_key, *, client_ip="
             activate(db, order, now)
     db.add(m.AiOrderRequest(user_id=user_id, request_key=request_key, order_code=order.code, created_at=now))
     db.flush()
-    return checkout(order, client_ip)
+    return checkout(order, client_ip, db)
 
 
-def checkout(order, client_ip):
+def checkout(order, client_ip, db=None):
     # Pending orders retain their original provider. A configuration switch cannot re-route them.
-    url = gateway(order.provider).checkout(order, client_ip) if order.state == "pending" else None
+    url = None
+    if order.state == "pending":
+        if db is not None:
+            receipt = db.get(m.OrderRecord, order.code)
+            if not receipt or not receipt.accepted_at:
+                raise HTTPException(409, "missing_agreement")
+        if order.sandbox != (mode() != "live") or status() == "disabled":
+            raise GatewayUnavailable()
+        adapter = gateway(order.provider)
+        if order.provider in ("momo", "momo_live"):
+            from .payment_operations import open_session
+            url = open_session(db, order, adapter)
+        else:
+            url = adapter.checkout(order, client_ip)
     return {"code": order.code, "amount": order.amount, "currency": order.currency,
-            "sandbox": True, "state": order.state, "expires_at": stamp(order.expires_at), "redirect": url}
+            "sandbox": order.sandbox, "mode": mode(), "provider": order.provider,
+            "state": order.state, "expires_at": stamp(order.expires_at), "redirect": url}
 
 
 def queue(db, uid, now):
@@ -189,6 +280,7 @@ def activate(db, order, now):
     uid = order.user_id
     event(db, order, "free_grant" if not order.amount else "payment_confirmed", now, "paid")
     order.paid_at = now
+    sales.issued(db, order, now)
     db.flush()
     items = queue(db, uid, now)
     # A new purchase supersedes grace. Do not let an old grace window mask a shorter plan later.
@@ -230,6 +322,8 @@ def receive(db, provider, fields, now=None):
     try:
         data = gateway(provider).verify(fields)
     except (ValueError, KeyError, TypeError):
+        if provider in ("momo", "momo_live"):
+            return "97"
         raw = fields.get("code" if provider == "mock" else "vnp_TxnRef", "")
         if isinstance(raw, str) and re.fullmatch("[a-f0-9]{32}", raw):
             order = db.get(m.AiOrder, raw, with_for_update=True, populate_existing=True)
@@ -239,9 +333,27 @@ def receive(db, provider, fields, now=None):
     lock_access_changes(db)
     now = now or utc_now()
     order = db.get(m.AiOrder, data.code, with_for_update=True, populate_existing=True)
-    if not order or order.provider != provider or not order.sandbox or not order.amount:
+    if not order and provider in ("momo", "momo_live"):
+        from .payment_operations import unmatched
+        return "00" if unmatched(db, provider, data, fields, now) else "01"
+    if not order or order.provider != provider or order.sandbox != (provider != "momo_live") or not order.amount:
         return "01"
-    event(db, order, "notification", now)
+    if provider in ("momo", "momo_live"):
+        from .payment_operations import validate_time
+        if not validate_time(order, fields, now):
+            return "97"
+        if data.state != "paid" and order.state not in OPEN:
+            return "02"
+        if (data.amount, data.currency) != (order.amount, order.currency):
+            from .payment_operations import mark
+            mark(db, order, "amount_or_currency_mismatch", data.amount)
+            return "04"
+        if data.state in {"pending", "review"}:
+            if data.state == "review" and order.state in OPEN:
+                order.review = order.review or "gateway_review"
+            return "00"
+    if provider not in ("momo", "momo_live"):
+        event(db, order, "notification", now)
     if (data.amount, data.currency) != (order.amount, order.currency):
         if data.state == "paid":
             order.review = "amount_or_currency_mismatch"
@@ -253,24 +365,35 @@ def receive(db, provider, fields, now=None):
     existing = db.scalar(select(m.AiPayment).where(m.AiPayment.provider == provider, m.AiPayment.transaction_id == txn))
     if existing:
         if existing.order_code != order.code or existing.state != data.state:
-            order.review = "transaction_conflict"
-            event(db, order, "transaction_conflict", now)
+            if order.review != "transaction_conflict":
+                order.review = "transaction_conflict"
+                event(db, order, "transaction_conflict", now)
             return "99"
-        event(db, order, "duplicate", now)
+        if provider not in ("momo", "momo_live"):
+            event(db, order, "duplicate", now)
         return "02"
+    if provider in ("momo", "momo_live"):
+        event(db, order, "notification", now)
     payment = m.AiPayment(order_code=order.code, provider=provider, transaction_id=txn, amount=data.amount,
                           currency=data.currency, state=data.state, signature_valid=True, created_at=now,
-                          summary={"outcome": data.state, "sandbox": True})
+                          summary={"outcome": data.state, "sandbox": mode() != "live"})
     db.add(payment)
     db.flush()
     if data.state == "paid":
-        if order.state != "pending" or not order.user_id:
+        if order.state != "pending" or not order.user_id or order.review in {"transaction_conflict", "missing_gateway_payment"}:
             order.review = "late_payment" if order.state == "expired" else "unexpected_payment"
             event(db, order, order.review, now)
         else:
-            if order.review in {"amount_or_currency_mismatch", "gateway_review"}:
+            if order.review in {"amount_or_currency_mismatch", "gateway_review", "missing_local_payment", "payment_support"}:
+                task = db.get(m.PaymentCheck, order.code)
+                if task:
+                    task.issue = None
                 order.review = None
             activate(db, order, now)
+            receipt = db.get(m.OrderRecord, order.code)
+            if receipt and receipt.support_status:
+                receipt.support_status = db.scalar(select(m.AiSubscription.state).where(
+                    m.AiSubscription.order_code == order.code))
     elif data.state == "review":
         order.review = "gateway_review"
         event(db, order, order.review, now)
@@ -318,16 +441,22 @@ def refund_order(db, actor_id, code, amount, reason, confirm, request_key):
         raise HTTPException(403, "forbidden")
     previous = db.scalar(select(m.AiRefund).where(m.AiRefund.request_key == request_key))
     if previous:
+        origin = db.get(m.AiOrder, previous.order_code)
+        if not origin or origin.sandbox != (mode() != "live") or origin.provider != provider_id():
+            raise HTTPException(409, "refund_key_conflict")
         if (previous.order_code, previous.amount, previous.reason) != (code, amount, reason.strip()):
             raise HTTPException(409, "refund_key_conflict")
-        return {"id": previous.id, "state": previous.state, "sandbox": True}
+        return {"id": previous.id, "state": previous.state, "sandbox": mode() != "live"}
     order = db.get(m.AiOrder, code, with_for_update=True, populate_existing=True)
-    if not order or not order.sandbox or order.state not in {"paid", "partially_refunded"} or not order.amount:
+    if (not order or order.sandbox != (mode() != "live") or order.provider != provider_id()
+            or order.state not in {"paid", "partially_refunded"} or not order.amount):
         raise HTTPException(409, "refund_unavailable")
     refunds = db.scalars(select(m.AiRefund).where(m.AiRefund.order_code == code)).all()
     total = sum(r.amount for r in refunds if r.state == "succeeded")
     if amount > order.amount - total or order.review or any(r.state in {"pending", "review"} for r in refunds):
         raise HTTPException(409, "refund_unavailable")
+    if order.provider in ("momo", "momo_live") and amount < 1000:
+        raise HTTPException(422, "invalid_refund")
     adapter = gateway(order.provider)
     payment = db.scalar(select(m.AiPayment).where(m.AiPayment.order_code == code, m.AiPayment.state == "paid"))
     if not payment:
@@ -341,20 +470,26 @@ def refund_order(db, actor_id, code, amount, reason, confirm, request_key):
     before = {"order": code, "state": order.state, "refunded": total}
     plans._record(db, actor_id, "ai_refund_requested", before, {**before, "refund": rid, "amount": amount,
                   "status": "pending"}, target=order.user_id, reason=refund.reason)
+    debit = SimpleNamespace(id=rid, amount=amount)
+    original = SimpleNamespace(code=code, amount=order.amount)
     db.commit()
     try:
-        result = adapter.refund(order, txn, refund)
+        result = adapter.refund(original, txn, debit)
     except GatewayUnavailable:
         result = "review"
     lock_access_changes(db)
+    from .payment_operations import record
+    record(db, adapter)
     refund = db.get(m.AiRefund, rid, with_for_update=True, populate_existing=True)
     order = db.get(m.AiOrder, code, with_for_update=True, populate_existing=True)
     now = utc_now()
     if refund.state != "pending":
-        return {"id": rid, "state": refund.state, "sandbox": True}
+        return {"id": rid, "state": refund.state, "sandbox": mode() != "live"}
     if result not in {"succeeded", "failed", "review"}:
         result = "review"
     refund.state = result
+    if order.provider in ("momo", "momo_live"):
+        db.get(m.PaymentCheck, code).next_check = now + timedelta(minutes=2)
     if result == "succeeded":
         refund.settled_at = now
         total += amount
@@ -368,7 +503,7 @@ def refund_order(db, actor_id, code, amount, reason, confirm, request_key):
     plans._record(db, refund.actor_id, "ai_refund_result", before, {"order": code, "state": order.state,
                   "refunded": total, "refund": rid, "status": result}, target=order.user_id, reason=refund.reason)
     db.commit()
-    return {"id": rid, "state": result, "sandbox": True}
+    return {"id": rid, "state": result, "sandbox": mode() != "live"}
 
 
 def tick(db, now=None):
@@ -411,9 +546,29 @@ def tick(db, now=None):
 def run_tick(factory):
     with factory.begin() as db:
         tick(db)
+        sales.maintenance(db, utc_now())
+
+
+async def reconciliation_loop(factory):
+    from .payment_operations import reconcile
+    while True:
+        try:
+            await asyncio.to_thread(reconcile, factory)
+        except Exception:
+            logger.warning("payment_reconciliation_failed")
+        await asyncio.sleep(60)
 
 
 async def billing_loop(factory):
+    worker = asyncio.create_task(reconciliation_loop(factory))
+    try:
+        await subscription_loop(factory)
+    finally:
+        worker.cancel()
+        await asyncio.gather(worker, return_exceptions=True)
+
+
+async def subscription_loop(factory):
     while True:
         try:
             await asyncio.to_thread(run_tick, factory)
@@ -427,6 +582,9 @@ def anonymize(db, user_id):
     now = utc_now()
     for order in db.scalars(select(m.AiOrder).where(m.AiOrder.user_id == user_id).with_for_update()):
         event(db, order, "account_erased", now, "cancelled" if order.state in OPEN else None)
+        record = db.get(m.OrderRecord, order.code)
+        if record:
+            record.buyer = record.support_key = record.review_after = None
         order.user_id = order.request_key = None
     db.execute(delete(m.AiOrderRequest).where(m.AiOrderRequest.user_id == user_id))
     db.execute(update(m.AiSubscription).where(m.AiSubscription.user_id == user_id)

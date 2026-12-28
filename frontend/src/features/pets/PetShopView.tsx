@@ -9,6 +9,7 @@ import { useRewardsMe } from '../../services/rewards'
 import { PetBuffs } from './PetCard'
 import { clearPetOrder, createOrder, pendingPetOrder, refreshPetShop, savePetOrder, sendPetOrder, updatePetEquipment, usePetShop, type PetEquipment, type PetItem } from './shop'
 import { usePet } from './usePet'
+import { getPetStage } from './evolution'
 import { PetStage } from './PetStage'
 import { ShopItemCard, usePetItemName, type ShopItemAction } from './ShopItemCard'
 import { InventoryTab } from './InventoryTab'
@@ -153,7 +154,7 @@ export function PetShopView({ account }: { account: number }) {
       <div className="pet-shop-layout">
         <aside ref={stageRef} className="pet-glass pet-shop-preview min-w-0 space-y-3 rounded-3xl p-4">
           <h2 className="text-lg font-bold">{t('shop.previewTitle')}</h2>
-          <PetStage species={pet.species} equipment={equipment}
+          <PetStage species={pet.species} stage={getPetStage(pet.level)} equipment={equipment}
             animation={eating ? 'eating' : !shown.length && (pet.mood === 'sleeping' || !pet.enabled) ? 'sleeping' : 'idle'} preview />
           <div className="flex flex-wrap items-center gap-2">
             <p className="pet-shop-muted">{t(shown.length ? 'shop.trying' : 'shop.wearing')}</p>

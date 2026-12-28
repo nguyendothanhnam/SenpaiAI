@@ -1,3 +1,4 @@
+import { ProductPreview, ShopPicture } from '../components/ShopPreview'
 import { confirmDialog } from '../features/dialogs/queue'
 import { useMemo, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
@@ -6,7 +7,7 @@ import { useTranslation } from 'react-i18next'
 import toast from 'react-hot-toast'
 import { Check, Coins, Eye, Lock, Moon, Sun } from 'lucide-react'
 import { useAuth } from '../services/auth'
-import { rewardsAPI, RewardsMe, ShopItem } from '../services/api'
+import { shopCopy, shopImage, rewardsAPI, RewardsMe, ShopItem } from '../services/api'
 import { rewardsMeKey, rewardsShopKey, useRewardsMe, useRewardsShop } from '../services/rewards'
 import { useTheme } from '../themes/ThemeProvider'
 import { themes, themeBackgrounds } from '../themes/themes'
@@ -16,7 +17,7 @@ type ShopTab = 'themes' | 'backgrounds'
 type PreviewMode = 'light' | 'dark'
 
 export default function ThemeShop() {
-  const { t } = useTranslation('common')
+  const { t, i18n } = useTranslation('common')
   const { user } = useAuth()
   const me = useRewardsMe(user?.id)
   const shop = useRewardsShop(user?.id)
@@ -37,6 +38,8 @@ export default function ThemeShop() {
         ...currentMe,
         points_balance: data.points_balance,
         active_theme_id: variables.item_type === 'theme' ? variables.item_id : currentMe.active_theme_id,
+        active_image_key: variables.item_type === 'background'
+          ? shopData?.backgrounds.find(item => item.id === variables.item_id)?.image_key : currentMe.active_image_key,
         active_background_id: variables.item_type === 'background' ? variables.item_id : currentMe.active_background_id,
         unlocked: {
           themes: variables.item_type === 'theme' ? [...new Set([...currentMe.unlocked.themes, variables.item_id])] : currentMe.unlocked.themes,
@@ -75,7 +78,7 @@ export default function ThemeShop() {
     : (shopData?.backgrounds ?? []).map((item) => ({ item, background: themeBackgrounds.find((entry) => entry.id === item.id) })),
   [tab, shopData])
 
-  const itemName = (item: ShopItem) => t(item.name_key || `${item.item_type === 'theme' ? 'themes' : 'backgrounds'}.${item.id}.name`, { defaultValue: item.name })
+  const itemName = (item: ShopItem) => shopCopy(item, i18n.language)?.name ?? t(item.name_key || `${item.item_type === 'theme' ? 'themes' : 'backgrounds'}.${item.id}.name`, { defaultValue: item.name })
   const beginPurchase = async (item: ShopItem) => {
     if (buying.current) return
     buying.current = true
@@ -143,9 +146,10 @@ export default function ThemeShop() {
             const previewMode = preview[item.id] || 'light'
             const displayName = itemName(item)
             const setCardPreview = (mode: PreviewMode) => setPreview((current) => ({ ...current, [item.id]: mode }))
+            const remote = shopCopy(item, i18n.language)
             return (
               <article key={item.id} className={`theme-card overflow-hidden transition-shadow ${equipped ? 'ring-2 ring-[color:var(--primary)]' : ''}`}>
-                {theme ? (
+                {remote ? <ProductPreview image={shopImage(item.image_key)} copy={remote} dark={previewMode === 'dark'}/> : theme ? (
                   <div className="relative h-44 overflow-hidden p-4" style={{ backgroundImage: theme.palettes[previewMode].bgImage, color: theme.palettes[previewMode].text }}>
                     {theme.background[previewMode] && <img src={theme.background[previewMode]} alt="" className="absolute inset-0 h-full w-full object-cover opacity-25" />}
                     <div className="relative flex h-full flex-col justify-between">
@@ -160,18 +164,18 @@ export default function ThemeShop() {
                   </div>
                 ) : (
                   <div className="relative h-44 overflow-hidden bg-[color:var(--accent)]">
-                    <img src={background?.image} alt={displayName} loading="lazy" className="h-full w-full object-cover" />
+                    <ShopPicture src={shopImage(item.image_key) || background?.image} alt={displayName} loading="lazy" className="h-full w-full object-cover" />
                     <div className={`absolute inset-0 ${previewMode === 'dark' ? 'bg-black/40' : 'bg-white/10'}`} />
                     {equipped && <span className="absolute right-3 top-3 inline-flex items-center gap-1 rounded-pill bg-[color:var(--primary)] px-2.5 py-1 text-xs font-bold text-[color:var(--primary-contrast)]"><Check className="h-3.5 w-3.5" />{t('themeShop.equipped')}</span>}
                   </div>
                 )}
                 <div className="space-y-3 p-4">
-                  <div className="flex items-start justify-between gap-3">
+                  {!remote && <div className="flex items-start justify-between gap-3">
                     <div><h2 className="font-semibold">{displayName}</h2>
                       <p className="mt-1 line-clamp-2 min-h-10 text-sm text-[color:var(--text-muted)]">{t(item.description_key || (theme ? `themes.${theme.id}.description` : `backgrounds.${item.id}.description`), { defaultValue: '' })}</p>
                     </div>
                     {!owned && <Lock className="mt-1 h-4 w-4 shrink-0 text-[color:var(--text-muted)]" />}
-                  </div>
+                  </div>}
                   <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[color:var(--border)] pt-3">
                     <div className="text-sm font-semibold">
                       {!!item.base_price && item.base_price > item.price && <span className="mr-2 text-[color:var(--text-muted)]">

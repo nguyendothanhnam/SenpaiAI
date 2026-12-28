@@ -45,7 +45,7 @@ def version_view(row):
     return {
         "offer": {key: getattr(row, key) for key in OFFER_FIELDS} if row.for_sale else None,
         "package_code": row.package_code, "number": row.number, "state": row.state,
-        "configuration": row.configuration, "notes": row.notes,
+        "configuration": row.published_policy, "notes": row.notes,
         "created_by": row.created_by, "created_at": stamp(row.created_at),
         "effective_at": stamp(row.effective_at), "activated_at": stamp(row.activated_at),
         "withdrawn_at": stamp(row.withdrawn_at),
@@ -72,7 +72,7 @@ def assignment_query(now):
 
 def valid_scheduled_version(row):
     try:
-        Configuration.model_validate(row.configuration).validate_models()
+        Configuration.model_validate(row.published_policy).validate_models()
     except ValueError:
         return False
     return True
@@ -129,7 +129,12 @@ def effective_policy(db, user_id, now=None):
     if pair is None:
         pair = catalog.latest.get(code)
     package, version = pair if pair else (None, None)
-    config = Configuration.model_validate(version.configuration if version else {})
+    policy = version.published_policy if version else {}
+    if version and (version.package_code, version.number) == ("default", 1) and version.initial_defaults:
+        legacy = db.get(m.AiFreePolicySnapshot, user_id)
+        if legacy:
+            policy = {**policy, **legacy.previous}
+    config = Configuration.model_validate(policy)
     overrides = db.scalars(select(m.AiPackageLimitOverride).where(
         m.AiPackageLimitOverride.user_id == user_id,
         or_(m.AiPackageLimitOverride.expires_at.is_(None), m.AiPackageLimitOverride.expires_at > now),
@@ -218,6 +223,8 @@ def usage_view(db, user, now=None):
         "package": {key: getattr(package, key) for key in ("code", "name", "description")}
         if package else {"code": "default", "name": "Default", "description": ""},
         "version": version.number if version else None, "assigned": assigned is not None,
+        "published_limits": {key: version.published_policy.get(key) for key in LIMIT_KINDS} if version else {},
+        "legacy_policy": bool(version and version.initial_defaults and db.get(m.AiFreePolicySnapshot, user.id)),
         "limits": limits, "allowed_features": config.allowed_features,
         "usage": {"today_tokens": int(used_today), "month_tokens": int(used_month)},
         "quota_usage": {"today_tokens": quota_today, "month_tokens": quota_month},
@@ -241,14 +248,14 @@ def compare_versions(first, second):
         else:
             differences.append({"field": path, "before": left, "after": right})
 
-    compare(first.configuration, second.configuration, "configuration")
+    compare(first.published_policy, second.published_policy, "configuration")
     compare(first.notes, second.notes, "notes")
     compare(version_view(first)["offer"], version_view(second)["offer"], "offer")
     return differences
 
 
 def _record(db, actor, action, before, after, *, target=None, reason=None):
-    # Actor and target references live in the audit columns so erasure can anonymize them.
+    # Resolve account names at read time and keep identity fields out of JSON.
     exclude = {"user_id", "assigned_by", "created_by"}
     before = {key: value for key, value in before.items() if key not in exclude} if before else None
     after = {key: value for key, value in after.items() if key not in exclude} if after else None
@@ -256,6 +263,11 @@ def _record(db, actor, action, before, after, *, target=None, reason=None):
         after = {**(after or {}), "reason": reason}
     audit(db, actor_id=actor, target_id=target, source="api" if actor is not None else "scheduler",
           action=action, before=before, after=after)
+
+
+def record_initial_policy(db, before, after, reason):
+    audit(db, source="cli", target_id=None, action="ai_version_seeded",
+          before=before, after={**after, "reason": reason})
 
 
 def get_package(db, code):
@@ -382,7 +394,7 @@ class PackageAdmin:
                 return version_view(existing)
         previous = get_version(self.db, code, body.copy_from) if body.copy_from is not None else None
         patch = body.configuration.model_dump(exclude_unset=True) if body.configuration is not None else {}
-        config = self.checked(Configuration.model_validate({**(previous.configuration if previous else {}), **patch}))
+        config = self.checked(Configuration.model_validate({**(previous.published_policy if previous else {}), **patch}))
         number = self.db.scalar(select(func.max(m.AiPackageVersion.number)).where(m.AiPackageVersion.package_code == code))
         row = m.AiPackageVersion(
             package_code=code, number=(number or 0) + 1, state="draft", configuration=config,

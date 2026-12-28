@@ -1,3 +1,5 @@
+from sqlalchemy.orm import column_property
+from sqlalchemy import select as sa_select
 from sqlalchemy import (
     CheckConstraint,
     Column,
@@ -86,6 +88,13 @@ class AiPackageVersion(Base):
     package_code = Column(String(32), ForeignKey("ai_packages.code"), primary_key=True)
     number = Column(Integer, primary_key=True)
     state = Column(String(12), nullable=False)
+    # Migration 0046 protects activated configuration. Only seed missing defaults once.
+    initial_defaults = Column(JSON)
+
+    @property
+    def published_policy(self):
+        return {**self.configuration, **self.initial_defaults} if self.initial_defaults else self.configuration
+
     configuration = Column(JSON, nullable=False)
     notes = Column(String(1000), nullable=False)
     created_at = Column(DateTime(timezone=True), nullable=False)
@@ -101,6 +110,14 @@ class AiPackageVersion(Base):
     tier = Column(Integer, nullable=False, server_default="0")
     for_sale = Column(Boolean, nullable=False, server_default=false())
     offer_key = Column(String(64), unique=True)
+
+
+class AiFreePolicySnapshot(Base):
+    """Changed fields only, for accounts already using default v1 at initial seeding."""
+    __tablename__ = "ai_free_policy_snapshots"
+
+    user_id = Column(Integer, ForeignKey("users.id", ondelete="CASCADE"), primary_key=True)
+    previous = Column(JSON, nullable=False)
 
 
 class AiPackageDefault(Base):
@@ -159,6 +176,50 @@ class AiOrder(Base):
     expires_at = Column(DateTime(timezone=True), nullable=False)
     paid_at = Column(DateTime(timezone=True))
     review = Column(String(40), index=True)
+
+
+class OrderRecord(Base):
+    """Immutable purchase terms and financial reference. Erase buyer separately."""
+    __tablename__ = "order_records"
+
+    order_code = Column(String(32), ForeignKey("ai_orders.code"), primary_key=True)
+    policy_version = Column(String(80))
+    accepted_at = Column(DateTime(timezone=True))
+    language = Column(String(2))
+    publication = Column(JSON)
+    buyer = Column(JSON(none_as_null=True))
+    receipt_number = Column(String(40), nullable=False, unique=True)
+    review_after = Column(DateTime(timezone=True), index=True)
+    support_key = Column(String(64))
+    support_at = Column(DateTime(timezone=True))
+    support_status = Column(String(24))
+
+
+class PaymentCheck(Base):
+    """Durable work queue. Never persist provider bodies or checkout URLs."""
+    __tablename__ = "payment_checks"
+    order_code = Column(String(32), ForeignKey("ai_orders.code"), primary_key=True)
+    next_check = Column(DateTime(timezone=True), nullable=False, index=True)
+    checked_at = Column(DateTime(timezone=True))
+    outcome = Column(String(32))
+    gateway_amount = Column(BigInteger)
+    issue = Column(String(40), index=True)
+    checkout_until = Column(DateTime(timezone=True))
+
+
+class UnmatchedPayment(Base):
+    __tablename__ = "unmatched_payments"
+    provider = Column(String(12), primary_key=True)
+    order_code = Column(String(32), primary_key=True)
+    amount = Column(BigInteger, nullable=False)
+    created_at = Column(DateTime(timezone=True), nullable=False)
+
+
+class PaymentMetric(Base):
+    __tablename__ = "payment_metrics"
+    bucket = Column(String(60), primary_key=True)
+    total = Column(Integer, nullable=False, default=0)
+    created_at = Column(DateTime(timezone=True), nullable=False, index=True)
 
 
 class AiPayment(Base):
@@ -344,14 +405,21 @@ class AdminReadWindow(Base):
 class AdminAction(Base):
     __tablename__ = "admin_actions"
     id = Column(Uuid, primary_key=True, default=uuid.uuid4)
-    actor_id = Column(Integer, ForeignKey("users.id", ondelete="SET NULL"))
+    actor_ref = Column("actor_id", Integer)
     actor_label = Column(String(128))
-    target_id = Column(Integer, ForeignKey("users.id", ondelete="SET NULL"))
+    target_ref = Column("target_id", Integer)
     source = Column(String(24), nullable=False)
     action = Column(String(32), nullable=False)
     before = Column(JSON)
     after = Column(JSON)
     created_at = Column(DateTime(timezone=True), nullable=False)
+
+
+class AdminOperationReceipt(Base):
+    """Keep account request deduplication independent of audit retention."""
+    __tablename__ = "admin_operation_receipts"
+    actor_id = Column(Integer, primary_key=True)
+    operation_id = Column(String(64), primary_key=True)
 
 
 class FlashcardDeck(Base):
@@ -601,6 +669,17 @@ class User(Base):
     chat_conversations = relationship("ChatConversation", back_populates="user")
 
 
+# Historical numbers never cascade. Legacy ORM lookups expose only live accounts.
+def live_account(reference):
+    return column_property(sa_select(User.id).where(User.id == reference, User.deleted_at.is_(None),
+                                               User.created_at <= AdminAction.created_at)
+                           .correlate_except(User).scalar_subquery())
+
+
+AdminAction.actor_id = live_account(AdminAction.actor_ref)
+AdminAction.target_id = live_account(AdminAction.target_ref)
+
+
 class AvatarMedia(Base):
     __tablename__ = "avatar_media"
 
@@ -797,6 +876,36 @@ class PointTransaction(Base):
     created_at = Column(DateTime(timezone=True), nullable=False, server_default=func.now())
 
 
+class GoldShopCode(Base):
+    """A permanent SKU reference for immutable receipts, even after catalog deletion."""
+    __tablename__ = "gold_shop_codes"
+    item_type = Column(String(32), primary_key=True)
+    item_id = Column(String(64), primary_key=True)
+    purchased = Column(Boolean, nullable=False, default=False, server_default=sa_text("false"))
+    pending_removal = Column(String(32))
+
+
+class GoldShopContent(Base):
+    __tablename__ = "gold_shop_content"
+    __table_args__ = (
+        ForeignKeyConstraint(["item_type", "item_id"], ["gold_shop_items.item_type", "gold_shop_items.item_id"]),
+        CheckConstraint("status IN ('draft', 'selling', 'archived')", name="ck_gold_content_status"),
+    )
+    item_id = Column(String(64), primary_key=True)
+    item_type = Column(String(32), nullable=False)
+    status = Column(String(12), nullable=False)
+    translations = Column(JSON, nullable=False)
+    template = Column(String(40))
+    image_key = Column(String(32), nullable=False, unique=True)
+
+
+class ShopUploadQuota(Base):
+    __tablename__ = "shop_upload_quotas"
+    admin_id = Column(Integer, ForeignKey("users.id", ondelete="CASCADE"), primary_key=True)
+    started = Column(BigInteger, nullable=False)
+    attempts = Column(Integer, nullable=False)
+
+
 class GoldShopItem(Base):
     __tablename__ = "gold_shop_items"
     __table_args__ = (
@@ -829,7 +938,7 @@ class GoldShopItem(Base):
 class GoldShopChange(Base):
     __tablename__ = "gold_shop_changes"
     __table_args__ = (
-        ForeignKeyConstraint(["item_type", "item_id"], ["gold_shop_items.item_type", "gold_shop_items.item_id"]),
+        ForeignKeyConstraint(["item_type", "item_id"], ["gold_shop_codes.item_type", "gold_shop_codes.item_id"]),
         UniqueConstraint("item_type", "item_id", "version", name="uq_gold_shop_change"),
         UniqueConstraint("actor_id", "request_key", name="uq_gold_shop_request"),
     )

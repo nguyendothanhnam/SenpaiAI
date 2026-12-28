@@ -30,6 +30,14 @@ export function createPetsAPI(api: AxiosInstance) {
       api.get<PetState>(path(account), { signal }).then(({ data }) => data),
     action: (account: number, action: PetAction) =>
       api.post<PetState>(`${path(account)}/actions`, action).then(({ data }) => data),
+    catalog: (account: number, signal?: AbortSignal) =>
+      api.get<PetShopData>(path(account) + '/shop', { signal }).then(({ data }) => data),
+    buy: (account: number, item: PetItem, request: InventoryMeal) =>
+      api.post(path(account) + '/purchases', { item_id: item.id, day: request.day, expected_price: item.price }, {
+        headers: { 'Idempotency-Key': request.key },
+      }),
+    equip: (account: number, item: PetItem) =>
+      api.put(path(account) + '/equipment/' + item.slot, { item_id: item.equipped ? null : item.id }),
     inventory: (account: number, signal?: AbortSignal) =>
       api.get<PetShopData>(`${path(account)}/inventory`, { signal }).then(({ data }) => data),
     feed: (account: number, meal: InventoryMeal) =>

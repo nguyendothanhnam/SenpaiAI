@@ -2,7 +2,7 @@ import { useQuery, useQueryClient } from 'react-query'
 import { useCallback } from 'react'
 import { aiPlanQueryKey, aiPlansPath, type AiEffectivePlan } from '../../../../shared-games/ai-plans'
 import { api, API_BASE_URL } from '../../services/api'
-import { type Catalog, type Checkout, type HistoryPage, type Membership as Subscription, type OrderDetail, safeDestination, validCode } from './logic'
+import { validEnvironment, type Catalog, type Checkout, type HistoryPage, type Membership as Subscription, type OrderDetail, safeDestination, validCode } from './logic'
 
 const root = '/payments'
 const key = (uid: number) => ['payments', uid] as const
@@ -17,7 +17,7 @@ export const orderPath = (code: string) => paymentsPath + '/orders/' + code
 
 async function load<T extends {sandbox: boolean}>(path: string, signal?: AbortSignal) {
   const { data } = await api.get<T>(root + path, { signal, timeout: 10000 })
-  if (data.sandbox !== true) throw Error('sandbox_required')
+  if (!validEnvironment(data)) throw Error('invalid_environment')
   return data
 }
 
@@ -62,15 +62,30 @@ export function useRefreshBilling(uid: number) {
   }, [client, uid])
 }
 
-export async function startOrder(packageCode: string, version: number, requestKey: string) {
+export async function confirmReturn(key: string) {
+  return (await api.post<import('./logic').FreeReturn>(root + '/subscription/return-to-free',
+    { confirm: true, key }, { timeout: 75000 })).data
+}
+
+export async function getPublication() {
+  return (await api.get<import('./logic').Publication>(root + '/publication')).data
+}
+
+export async function checkPurchase(code: string, key: string) {
+  if (!validCode(code)) throw Error('invalid_order')
+  return (await api.post<import('./logic').SupportResult>(root + '/orders/' + code + '/support',
+    {confirm:true, request_key:key}, {timeout:75000})).data
+}
+
+export async function startOrder(packageCode: string, version: number, requestKey: string, agreement: import('./logic').Agreement) {
   const response = await api.post<Checkout>(root + '/orders', {
-    package_code: packageCode, version, request_key: requestKey,
-  }, { timeout: 15000 })
+    package_code: packageCode, version, request_key: requestKey, agreement,
+  }, { timeout: 75000 })
   return response.data
 }
 
 export async function resumeOrder(code: string) {
-  const {data} = await api.post<Checkout>(root + '/orders/' + code + '/resume', {}, { timeout: 15000 })
+  const {data} = await api.post<Checkout>(root + '/orders/' + code + '/resume', {}, { timeout: 75000 })
   if (data.code !== code) throw Error('order_mismatch')
   return data
 }

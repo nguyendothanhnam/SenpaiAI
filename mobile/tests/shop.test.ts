@@ -251,3 +251,23 @@ test('removed item cannot be bought but the owner can equip it from their collec
   await actions.equip('theme',row.id)
   assert.equal(calls.equip.length,1)
 })
+
+
+test('remote catalog entries can be selected without packaged images and resolve only trusted media keys', async () => {
+  const { remoteImage, catalogText } = await import('../src/features/shop/catalog')
+  const data = seed()
+  const key = 'a'.repeat(32)
+  const product = { ...data.catalog.backgrounds[0], id: 'new-cloud', image: undefined, image_key: key,
+    translations: { en: { name: 'Cloud', description: 'Sky' }, vi: { name: 'May', description: 'Troi' } } }
+  data.catalog.backgrounds = [product]
+  const [entry] = mergeCatalog({ themes: [], backgrounds: data.catalog.backgrounds }, 'dark', new Set<string>())
+  assert.equal(entry.supported, true)
+  assert.equal(catalogText(product, 'en-US')?.name, 'Cloud')
+  assert.equal(catalogText(product, 'vi')?.description, 'Troi')
+  assert.equal(remoteImage('https://untrusted.test/image.png', 'https://learn.test/api'), undefined)
+  assert.equal(remoteImage(key, 'https://learn.test/api/')?.uri, 'https://learn.test/api/rewards/shop/images/' + key + '.webp')
+  data.profile.active_background_id = product.id
+  assert.equal(accountAppearance(data.profile).backgroundId, null)
+  data.profile.unlocked.backgrounds.push(product.id)
+  assert.equal(accountAppearance(data.profile).backgroundId, product.id)
+})

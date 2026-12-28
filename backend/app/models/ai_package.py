@@ -10,7 +10,7 @@ from ..core.config import settings
 Feature = Literal["analysis_grammar", "analysis_translate", "analysis_jlpt_level", "chat", "dictionary",
                   "grammar_practice", "internship", "library", "listening", "shiritori", "voice", "speech_transcription"]
 FEATURES = get_args(Feature)
-LimitKind = Literal["max_tokens_per_request", "max_context_length", "daily_tokens", "monthly_tokens", "requests_per_minute"]
+LimitKind = Literal["max_input_tokens", "max_output_tokens", "max_tokens_per_request", "max_context_length", "daily_tokens", "monthly_tokens", "requests_per_minute"]
 LIMIT_KINDS = get_args(LimitKind)
 PositiveLimit = Annotated[int, Field(strict=True, gt=0, le=2_147_483_647)]
 AccountId = Annotated[int, Field(strict=True, gt=0, le=2_147_483_647)]
@@ -43,6 +43,8 @@ def available_models():
 class Configuration(Payload):
     models_by_feature: dict[Feature, ModelChoice] = Field(default_factory=dict)
     models_by_task: dict[Feature, dict[Literal["simple", "complex"], ModelChoice]] = Field(default_factory=dict)
+    max_input_tokens: PositiveLimit | None = None
+    max_output_tokens: PositiveLimit | None = None
     max_tokens_per_request: PositiveLimit | None = None
     max_context_length: PositiveLimit | None = None
     daily_tokens: PositiveLimit | None = None

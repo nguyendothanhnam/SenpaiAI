@@ -1,10 +1,11 @@
 """Sandbox gateway callbacks, authenticated checkout and administrative reporting."""
 import hmac
+import json
 import logging
 import re
 import time
 from html import escape
-from typing import Annotated
+from typing import Annotated, Literal
 from urllib.parse import parse_qsl
 
 from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Path, Query, Request
@@ -24,7 +25,9 @@ from ..models.ai_package import Code, Confirmed, Payload, Reason
 from ..services import billing_reports as reports
 from .admin_ai import limit_admin_reads
 from ..services import ai_billing as billing
-from ..services.payment_gateways import gateway, GatewayUnavailable
+from ..services.payment_gateways import gateway, GatewayUnavailable, provider_id, mode, display
+from ..services import payment_operations as operations, sales_records as sales
+from ..services.momo_gateway import unique_fields
 
 
 class RedactPaymentQuery(logging.Filter):
@@ -108,7 +111,7 @@ def mock_ipn(fields=Depends(read_fields), db=Depends(get_db)):
 def page(request, key, code=None, *, reference=None):
     lang = "en" if request.headers.get("accept-language", "").lower().startswith("en") else "vi"
     text = billing.TEXT[lang]
-    title = escape(text["test"])
+    title = escape(text["live"] if mode() == "live" else text["test"])
     controls = ""
     if code:
         buttons = "".join(f'<button name="action" value="{name}">{escape(text[label])}</button>'
@@ -129,6 +132,63 @@ def page(request, key, code=None, *, reference=None):
         button{{font:inherit;border:1px solid var(--border);border-radius:.75rem;padding:.7rem;cursor:pointer}}
         button:focus-visible{{outline:3px solid var(--primary)}}</style>
         <main><h1>{title}</h1><p>{escape(text[key])}</p>{controls}</main></html>""")
+
+
+@router.get("/payments/mode")
+def payment_mode(user=Depends(get_current_active_user)):
+    return display()
+
+
+@router.get("/payments/momo/return")
+def momo_return(request: Request, db=Depends(get_db)):
+    # The browser can only link to an authenticated status screen. Do not echo signed query values.
+    try:
+        ref = params(request.scope["query_string"]).get("orderId")
+        if ref and re.fullmatch("[a-f0-9]{32}", ref):
+            return page(request, "returned", reference=ref)
+    except ValueError:
+        pass
+    return page(request, "returned")
+
+
+async def momo_body(request: Request):
+    if request.headers.get("content-type", "").partition(";")[0].strip().lower() != "application/json":
+        raise HTTPException(415, "invalid_notification")
+    buf = bytearray()
+    async for chunk in request.stream():
+        if len(buf) + len(chunk) > 8192:
+            raise HTTPException(413, "payment_payload_too_large")
+        buf.extend(chunk)
+    try:
+        data = json.loads(buf, object_pairs_hook=unique_fields)
+    except (ValueError, RecursionError):
+        raise HTTPException(400, "invalid_notification") from None
+    if not isinstance(data, dict):
+        raise HTTPException(400, "invalid_notification")
+    return data
+
+
+@router.post("/payments/momo/ipn")
+def momo_ipn(request: Request, fields=Depends(momo_body), db=Depends(get_db)):
+    provider = provider_id()
+    if provider not in operations.MOMO:
+        raise HTTPException(503, "payment_unavailable")
+    adapter = gateway(provider)
+    source = request.client.host if request.client else ""
+    if adapter.ips and source not in adapter.ips:
+        raise HTTPException(403, "invalid_source")
+    if operations.count(db, "ipn") > settings.payment_ipn_per_minute:
+        db.commit()
+        raise HTTPException(429, "payment_rate_limit")
+    result = billing.receive(db, provider, fields)
+    if result == "97":
+        operations.count(db, "invalid")
+    db.commit()
+    if result == "97":
+        raise HTTPException(400, "invalid_notification")
+    if result == "01":
+        raise HTTPException(404, "order_not_found")
+    return Response(status_code=204)
 
 
 @router.get("/payments/return")
@@ -217,7 +277,14 @@ Offset = Annotated[int, Query(ge=0, le=100_000)]
 RequestKey = Annotated[str, Field(pattern=r"^[a-zA-Z0-9_-]{8,64}$")]
 
 
+class Agreement(Payload):
+    accepted: bool = Field(strict=True)
+    version: Annotated[str, Field(max_length=80)]
+    language: Literal["vi", "en"]
+
+
 class Purchase(Payload):
+    agreement: Agreement
     package_code: Code
     version: Annotated[int, Field(strict=True, ge=1, le=2_147_483_647)]
     request_key: RequestKey | None = None
@@ -225,6 +292,12 @@ class Purchase(Payload):
 
 class Cancellation(Confirmed):
     reason: Reason
+
+
+@router.get("/payments/publication")
+def sales_information(response: Response):
+    response.headers["Cache-Control"] = "no-store"
+    return sales.publication()
 
 
 @router.get("/payments/packages")
@@ -237,6 +310,17 @@ def current_subscription(user=Depends(get_current_active_user), db=Depends(get_d
     return reports.membership(db, user.id)
 
 
+class FreeReturn(Confirmed):
+    key: Annotated[str, Field(strict=True, min_length=8, max_length=255)]
+
+
+@router.post("/payments/subscription/return-to-free")
+def accept_return(body: FreeReturn, user=Depends(get_current_active_user), db=Depends(get_db)):
+    result = billing.confirm_free_return(db, user.id, body.key)
+    db.commit()
+    return result
+
+
 @router.post("/payments/orders", status_code=201)
 def purchase(body: Purchase, request: Request, user=Depends(get_current_active_user), db=Depends(get_db)):
     keys = request.headers.getlist("idempotency-key")
@@ -245,7 +329,7 @@ def purchase(body: Purchase, request: Request, user=Depends(get_current_active_u
     key = keys[0] if keys else body.request_key
     if not key:
         raise HTTPException(422, "order_key_required")
-    result = billing.create_order(db, user.id, body.package_code, body.version, key,
+    result = billing.create_order(db, user.id, body.package_code, body.version, key, agreement=body.agreement.model_dump(),
                                   client_ip=request.client.host if request.client else "127.0.0.1")
     db.commit()
     return result
@@ -258,6 +342,15 @@ def my_orders(limit: PageSize = 20, offset: Offset = 0,
     return reports.page(db, query, limit, offset)
 
 
+class SupportRequest(Confirmed):
+    request_key: RequestKey
+
+
+@router.post("/payments/orders/{code}/support")
+def check_purchase(code: OrderCode, body: SupportRequest, user=Depends(get_current_active_user), db=Depends(get_db)):
+    return operations.support_check(db, user.id, code, body.request_key)
+
+
 @router.get("/payments/orders/{code}")
 def my_status(code: OrderCode, user=Depends(get_current_active_user), db=Depends(get_db)):
     return reports.order_detail(db, billing.order_for(db, code, user.id))
@@ -266,9 +359,9 @@ def my_status(code: OrderCode, user=Depends(get_current_active_user), db=Depends
 @router.post("/payments/orders/{code}/resume")
 def resume(code: OrderCode, request: Request, user=Depends(get_current_active_user), db=Depends(get_db)):
     row = billing.order_for(db, code, user.id)
-    if reports.state_at(row, billing.utc_now()) != "pending" or row.review or not row.sandbox:
+    if reports.state_at(row, billing.utc_now()) != "pending" or row.review or row.sandbox != (mode() != "live"):
         raise HTTPException(409, "order_not_pending")
-    return billing.checkout(row, request.client.host if request.client else "127.0.0.1")
+    return billing.checkout(row, request.client.host if request.client else "127.0.0.1", db)
 
 
 @router.post("/payments/orders/{code}/cancel")
@@ -282,6 +375,23 @@ def cancel(code: OrderCode, body: Cancellation, user=Depends(get_current_active_
 
 # Every report shares the existing server-side admin session and per-admin minute window.
 admin_reads = [Depends(limit_admin_reads)]
+
+
+@router.get("/admin/ai/payments/monitor", dependencies=admin_reads)
+def monitor(admin=Depends(require_admin), db=Depends(get_db)):
+    return operations.metrics(db, billing.utc_now())
+
+
+@router.get("/admin/ai/payments/reconciliation", dependencies=admin_reads)
+def reconciliation(limit: PageSize = 30, offset: Offset = 0, admin=Depends(require_admin), db=Depends(get_db)):
+    return operations.report(db, limit, offset)
+
+
+@router.get("/admin/ai/payments/reconciliation.csv", dependencies=admin_reads)
+def reconciliation_csv(admin=Depends(require_admin), db=Depends(get_db)):
+    return Response(content=operations.export(db), media_type="text/csv",
+                    headers={"Content-Disposition": 'attachment; filename="reconciliation.csv"',
+                             "X-Content-Type-Options": "nosniff"})
 
 
 @router.get("/admin/ai/orders", dependencies=admin_reads)
@@ -304,7 +414,7 @@ def revenue(filters: reports.Filters = Depends(), db=Depends(get_db)):
 @router.get("/admin/ai/orders/export.csv", dependencies=admin_reads)
 def export_csv(filters: reports.Filters = Depends(), db=Depends(get_db)):
     return Response(content=reports.csv_orders(db, filters), media_type="text/csv",
-                    headers={"Content-Disposition": 'attachment; filename="sandbox-ai-orders.csv"',
+                    headers={"Content-Disposition": 'attachment; filename="ai-orders.csv"',
                              "X-Content-Type-Options": "nosniff"})
 
 
@@ -312,6 +422,6 @@ def export_csv(filters: reports.Filters = Depends(), db=Depends(get_db)):
 def admin_detail(code: OrderCode, event_limit: PageSize = 50, event_offset: Offset = 0,
                  db=Depends(get_db)):
     row = db.get(m.AiOrder, code)
-    if not row or not row.sandbox:
+    if not row or row.sandbox != (mode() != "live"):
         raise HTTPException(404, "order_not_found")
     return reports.order_detail(db, row, admin=True, event_limit=event_limit, event_offset=event_offset)

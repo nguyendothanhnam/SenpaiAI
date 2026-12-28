@@ -1,8 +1,9 @@
 {
+  "free_return": "Your free plan starts on {date} when your existing terms end. No extra charge or refund.",
   "delayed": "Succeed in 6 seconds",
   "back_app": "Check order in the app",
   "back_web": "Return to check the order",
-  "manual": "This test order needs reconciliation. Keep the order reference.",
+  "manual": "This order needs reconciliation. Keep your order reference.",
   "status_pending": "Waiting for the gateway to confirm this order. Check again in the app.",
   "status_created": "Order created.",
   "status_paid": "Test payment confirmed.",
@@ -28,5 +29,126 @@
   "day": "Your {plan} plan expires within 1 day. You can renew manually.",
   "grace": "Your {plan} plan is in its grace period.",
   "expired": "Your {plan} plan has expired.",
-  "revoked": "Your {plan} plan ended after a full refund."
+  "revoked": "Your {plan} plan ended after a full refund.",
+  "payment_alert": "Payment alert",
+  "rejected": "Multiple invalid MoMo notifications in the last 24 hours.",
+  "stuck": "Several orders are waiting for payment confirmation.",
+  "discrepancies": "Payment discrepancies need review.",
+  "error_percent": "The gateway error rate exceeded the configured threshold.",
+  "live": "Live payments",
+  "live_title": "AI subscription · Live payments",
+  "legal": {
+    "terms": [
+      [
+        "What you buy",
+        "You purchase one AI plan term for the signed-in account. Before confirming, check the plan, version, price in Vietnamese dong, duration and included features. Plans purchased in a test environment are for testing only."
+      ],
+      [
+        "Tokens and usage limits",
+        "Tokens measure the content AI reads and generates. Usage is tracked by day and month. Request frequency and per-request size may also be limited. Your account policy may differ from the published limits. See Overview for your limits. Monitoring alone does not block requests. When enforced, the server may reject requests above the limit."
+      ],
+      [
+        "When access starts",
+        "The server confirms the order and schedules your term alongside your existing plans. Renewing the same plan may extend your queue. A higher plan can start immediately and move remaining time to a later date. A lower plan may start later. Check your order for the final dates."
+      ],
+      [
+        "Expiry and manual renewal",
+        "Each purchase requires a separate confirmation. Renew by placing a new order. There are no automatic charges. After your purchased terms and any grace period, your account falls back to the default plan unless you hold other access. Confirming a return to the free plan records the expected date. Your purchased terms remain available and that action does not trigger a refund."
+      ]
+    ],
+    "refund": [
+      [
+        "Price and confirmation",
+        "This is a one-time payment for the amount on your order. The server determines prices and entitlements. Pending orders expire. Reopening the app or reaching the return page does not confirm settlement. Check your history and plan start date before paying again."
+      ],
+      [
+        "When to ask for help",
+        "Request a check if you were charged without access, charged twice, charged the wrong amount or charged after cancellation or expiry. If your purchase is scheduled, check its start date first. Cancelling a pending order does not automatically refund it. An administrator assesses refund requests individually."
+      ],
+      [
+        "How to request a review and deadlines",
+        "Open Payment support, enter the reference from your history and confirm the check. You can also email support below with your order reference, payment time and amount. Never include card numbers, passwords or one-time codes. No deadline for filing, response time or wallet credit date has been published. Report issues promptly and ask the seller to confirm these dates."
+      ],
+      [
+        "Outcomes",
+        "Refunds require an eligible order and administrator approval. A partial refund reduces the net payment. A full refund revokes the corresponding term and may change later dates. Uncertain results require reconciliation before further action. See order details for amounts and refund status."
+      ]
+    ],
+    "privacy": [
+      [
+        "Data and purposes",
+        "The service uses account names, email, profiles, learning history, conversations and practice content for sign-in, learning and progress. Plan details, orders, consent events, payments and refunds support access, reconciliation and assistance. IP addresses may be processed to protect payment flows."
+      ],
+      [
+        "AI inputs",
+        "Depending on the feature, the server may process questions, passages, conversation context and practice requests locally. Where configured and permitted for a feature, content needed to generate the answer may go to an external AI provider. Usage metrics can include the feature, AI engine, tokens and errors. Avoid sharing secrets or sensitive data. Contact the seller for the providers in use and their retention practices."
+      ],
+      [
+        "Payment details",
+        "The server sends the order reference and amount to the gateway. You authenticate your wallet at the gateway. We keep transaction references for verification and refunds. A support request may send your order reference back to the gateway for a status check."
+      ],
+      [
+        "Retention",
+        "Account deletion removes the buyer link and receipt buyer details. Financial orders and events remain for reconciliation. The period below applies to buyer details on receipts. AI usage details and daily summaries are scheduled for cleanup after 90 and 730 days respectively. The operator must confirm retention of anonymized records and backups."
+      ],
+      [
+        "Your controls and contact",
+        "You can view order history, download your data, update your profile and request account deletion in settings. Save receipts before deletion. Once deleted, your old account cannot retrieve these orders. To ask about privacy or request a correction, contact support below."
+      ]
+    ]
+  },
+  "receipt_ready": "Your receipt is ready",
+  "receipt_link": "Open the order to view your payment receipt.",
+  "support_alert": "A learner has requested a payment check.",
+  "support_seen": "Your request was sent to the administrator.",
+  "numerals": {
+    "digits": [
+      "zero",
+      "one",
+      "two",
+      "three",
+      "four",
+      "five",
+      "six",
+      "seven",
+      "eight",
+      "nine"
+    ],
+    "teens": [
+      "ten",
+      "eleven",
+      "twelve",
+      "thirteen",
+      "fourteen",
+      "fifteen",
+      "sixteen",
+      "seventeen",
+      "eighteen",
+      "nineteen"
+    ],
+    "tens": [
+      "zero",
+      "ten",
+      "twenty",
+      "thirty",
+      "forty",
+      "fifty",
+      "sixty",
+      "seventy",
+      "eighty",
+      "ninety"
+    ],
+    "hundred": "hundred",
+    "scale": [
+      "",
+      "thousand",
+      "million",
+      "billion"
+    ],
+    "currency": "Vietnamese dong"
+  },
+  "purchase_approved": "Payment confirmed",
+  "paid_receipt": "Your purchase receipt is ready. View it in your order details.",
+  "check_order": "Payment needs reconciliation",
+  "review_purchase": "A learner requested a payment check."
 }

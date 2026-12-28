@@ -14,11 +14,12 @@ from pydantic import Field, StrictBool
 
 from ..core.auth import AI_ADMIN_EMAIL, is_ai_admin_email, require_admin
 from ..core.database import get_db
-from ..models.database import AdminAction, AdminReadWindow, AiPackageLimitOverride, AiUsageDaily, AiUsageEvent, User
+from ..models.database import AdminReadWindow, AiPackageLimitOverride, AiUsageDaily, AiUsageEvent, User
 from ..core.config import settings
 from ..models.ai_package import Confirmed, FEATURES, Feature, available_models
 from ..services.ai_operations import budget_status, controls, lock_controls, quota_mode
 from ..services import accounts
+from ..services import admin_audit as history
 from ..services.admin_access import audit, lock_access_changes
 from ..services import ai_packages as plans
 from ..services.ai_usage import DETAIL_DAYS, TOTALS, dialect_insert, local_day
@@ -159,22 +160,55 @@ def set_quota_mode(body: QuotaModeChange, db: Session = Depends(get_db), user: U
     return {"mode": body.mode}
 
 
+def audit_filters(target_id: int | None = Query(None, ge=1), actor_id: int | None = Query(None, ge=1),
+                  action: str | None = Query(None, max_length=32), actor: str = Query("", max_length=150),
+                  kind: str = Query("", max_length=20), reason: str = Query("", max_length=500),
+                  start: date | None = None, end: date | None = None):
+    return dict(target_id=target_id, actor_id=actor_id, action=action, actor=actor, kind=kind,
+                reason=reason, start=start, end=end)
+
+
 @router.get("/audit")
-def audit_history(target_id: int | None = Query(None, ge=1), actor_id: int | None = Query(None, ge=1), action: str | None = Query(None, max_length=32),
-                  limit: int = Query(30, ge=1, le=100), offset: int = Query(0, ge=0, le=10000),
-                  db: Session = Depends(get_db)):
-    row = AdminAction
-    statement = select(row.id, row.actor_id, row.target_id, row.source, row.action, row.before, row.after, row.created_at)
-    if target_id is not None:
-        statement = statement.where(row.target_id == target_id)
-    if actor_id is not None:
-        statement = statement.where(row.actor_id == actor_id)
-    if action:
-        statement = statement.where(row.action == action)
-    rows = db.execute(statement.order_by(row.created_at.desc(), row.id.desc()).offset(offset).limit(limit + 1)).mappings().all()
-    return {"items": [{**item, "created_at": plans.stamp(item["created_at"])} for item in rows[:limit]],
-            "has_more": len(rows) > limit,
-            "actions": db.scalars(select(row.action).distinct().order_by(row.action)).all()}
+def audit_history(filters=Depends(audit_filters), limit: int = Query(30, ge=1, le=100),
+                  offset: int = Query(0, ge=0), db: Session = Depends(get_db)):
+    statement, actions = history.history_query(db, **filters)
+    rows = db.scalars(statement.offset(offset).limit(limit + 1)).all()
+    return {"items": list(history.present(db, rows[:limit])), "has_more": len(rows) > limit,
+            "actions": actions, "groups": {action: history.category(action) for action in actions}}
+
+
+class AuditExport(Confirmed):
+    # The web client supplies its shared, translated CSV headings and action labels.
+    labels: dict[str, str] = Field(default_factory=dict, max_length=128)
+    reason: str = Field(min_length=1, max_length=500)
+
+
+@router.post("/audit/export")
+def export_audit(body: AuditExport, filters=Depends(audit_filters), db: Session = Depends(get_db),
+                 user: User = Depends(require_admin)):
+    if not body.reason.strip():
+        raise HTTPException(422, "reason_required")
+    statement, _ = history.history_query(db, **filters)
+    # Materialise the masked export in one snapshot before recording the export itself.
+    rows = db.scalars(statement).yield_per(250)
+    output = StringIO()
+    writer = csv.writer(output)
+
+    def caption(key):
+        return history.csv_cell(body.labels.get(key, key))[:150]
+
+    writer.writerow([caption(key) for key in ("UTC", "Action", "Type", "Actor", "Target", "Reason")])
+    rows_count = 0
+    for row in rows:
+        rows_count += 1
+        data = history.clean(row.after) or {}
+        writer.writerow([plans.stamp(row.created_at), caption(row.action), caption(history.category(row.action)),
+                         history.mask_number(row.actor_id), history.mask_number(row.target_id),
+                         history.csv_cell(data.get("reason", ""))])
+    audit(db, actor_id=user.id, target_id=None, source="api", action="audit_exported",
+          before=None, after={"reason": body.reason.strip(), "count": rows_count})
+    db.commit()
+    return Response(content=output.getvalue(), media_type="text/csv", headers={"Cache-Control": "no-store"})
 
 
 @router.put("/operations/emergency")

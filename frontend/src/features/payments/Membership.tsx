@@ -1,10 +1,11 @@
+import { planLabel } from '../aiPackageLabels'
 import { useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link, useLocation } from 'react-router-dom'
-import { ArrowRight, Clock, X } from 'lucide-react'
+import { ArrowRight, Clock, Layers, X } from 'lucide-react'
 import { paymentsPath, useMembership, useRefreshBilling, useUsage } from './api'
 import { dueNotice, type Membership as Subscription } from './logic'
-import { HistoryLink, Problem, useCopy, Wait } from './ui'
+import { Problem, useCopy, Wait } from './ui'
 import './payments.css'
 
 function Usage({ uid }: {uid: number}) {
@@ -14,57 +15,73 @@ function Usage({ uid }: {uid: number}) {
   if (usage.isError) return <Problem retry={usage.refetch} />
   if (!usage.data) return <Wait />
   const plan = usage.data
-  const used = plan.quota_usage?.month_tokens ?? plan.usage.month_tokens
-  const limit = plan.limits.monthly_tokens
-  return <div className="pay-usage">
-    <div className="flex flex-wrap justify-between gap-2 text-sm">
-      <span>{t('aiPlans.monthUsage')}</span>
-      <strong>{limit == null ? t('aiPlans.usedUnlimited', {used: number(used)})
-        : t('aiPlans.usedOfLimit', {used: number(used), limit: number(limit)})}</strong>
-    </div>
-    {limit != null && <progress aria-label={t('aiPlans.monthUsage')} max={limit} value={Math.min(limit, used)} />}
+  const periods = [
+    ['aiPlans.todayUsage',plan.limits.daily_tokens,plan.published_limits?.daily_tokens,plan.quota_usage?.today_tokens ?? plan.usage.today_tokens],
+    ['aiPlans.monthUsage',plan.limits.monthly_tokens,plan.published_limits?.monthly_tokens,plan.quota_usage?.month_tokens ?? plan.usage.month_tokens],
+  ] as const
+  return <div className="pay-usage space-y-2">
+    {periods.map(([label, actual, published, used]) => {
+      if (used == null) return null
+      const limit = actual ?? published
+      return <div key={label}>
+        <div className="flex flex-wrap justify-between gap-1 text-sm">
+          <span>{t(label)}{actual == null && published != null && ' · ' + t('aiPlans.reference')}</span>
+          <strong>{limit == null ? t('aiPlans.usedUnlimited',{used:number(used)})
+            : t('aiPlans.usedOfLimit',{used:number(used),limit:number(limit)})}</strong>
+        </div>
+        {limit != null && <progress aria-label={t(label)} max={limit} value={Math.min(limit,used)} />}
+      </div>
+    })}
+    {plan.legacy_policy && <p className="pay-muted text-xs">{t('aiPlans.legacy')}</p>}
+    {plan.enforcement_mode === 'observe' && <p className="pay-muted text-xs">{t('aiPlans.modeObserve')}</p>}
   </div>
 }
 
-function Timing({ data }: {data: Subscription}) {
+function Timing({ data, compact }: {data: Subscription; compact: boolean}) {
   const { t, date } = useCopy()
   const current = data.current
   return <div className="pay-muted space-y-1 text-sm">
-    <p>{current.ends_at ? t('expires', { date: date(current.ends_at) }) : t('noEnd')}</p>
+    <p className={compact ? 'sr-only' : 'pay-inline'}><Clock size={15} aria-hidden/>{current.ends_at ? t('expires', { date: date(current.ends_at) }) : t('noEnd')}</p>
     {current.state === 'grace' && <p>{t('grace', {date: date(current.grace_until)})}</p>}
     {data.upcoming.map(row => <p key={row.order_code || row.starts_at}>
       {t('next', { plan: row.package_code, date: date(row.starts_at) })}
     </p>)}
-    {data.has_more && <HistoryLink />}
+    {data.has_more && <Link className="pay-btn pay-no-print" to="/payments/history">{t('morePeriods')}</Link>}
   </div>
 }
 
-export function Membership({ uid, standalone = false }: { uid: number; standalone?: boolean }) {
-  const Heading = standalone ? 'h1' : 'h2'
-  const { t } = useCopy()
+export function Membership({ uid, standalone = false, compact = false }: { uid: number; standalone?: boolean; compact?: boolean }) {
+  const { t, money, term } = useCopy()
   const query = useMembership(uid)
   const sub = query.data
   const current = sub?.current
-  return <section className="theme-card pay-panel space-y-4" aria-label={t('title')}>
-    <header className="pay-heading">
-      <Heading className={standalone ? 'font-heading text-2xl font-bold sm:text-3xl' : 'text-xl font-bold'}>{t('title')}</Heading>
-      <HistoryLink />
-    </header>
+  return <section className={'plan-card pay-panel space-y-3 ' + (standalone ? 'plan-hero' : compact ? 'plan-brief' : '')}
+    aria-label={t('currentPlan')}>
     {query.isLoading && <Wait />}
     {query.isError && <Problem retry={query.refetch} />}
     {sub && current && <>
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="min-w-0 space-y-1">
-          <div className="flex flex-wrap items-center gap-2">
-            <strong className="text-lg">{current.display_name || current.package_code}</strong>
-            {current.version && <span className="pay-tag">{t('version', {version:current.version})}</span>}
+      <div className="plan-current">
+        <div className="plan-identity">
+          <span className="plan-icon"><Layers aria-hidden size={standalone ? 28 : 20} /></span>
+          <div className="min-w-0 space-y-1">
+            <p className="pay-muted text-sm font-medium">{t('currentPlan')}</p>
+            <div className="flex flex-wrap items-center gap-2">
+              <h2 className={standalone ? 'text-2xl font-bold tracking-tight sm:text-3xl' : 'text-lg font-bold'}>
+                {planLabel(t, current.package_code, current.display_name)}
+              </h2>
+              {current.version && <span className="pay-tag">{t('version', {version:current.version})}</span>}
+            </div>
+            {current.price_vnd != null && <p className="pay-muted text-sm">
+              {money(current.price_vnd)}
+              {current.term_count && current.term_unit ? ' · ' + term({
+                term_count:current.term_count, term_unit:current.term_unit}) : null}
+            </p>}
+            <Timing data={sub} compact={compact} />
           </div>
-          <Timing data={sub} />
         </div>
-        {standalone && <Link to={paymentsPath} className="pay-btn pay-primary">{t('upgrade')} <ArrowRight size={17}/></Link>}
+        {standalone ? <Link to={paymentsPath} className="pay-btn pay-primary">{t('catalog')} <ArrowRight size={17} aria-hidden/></Link>
+          : <Usage uid={uid} />}
       </div>
-      {!standalone && <Usage uid={uid} />}
-      {standalone && <p className="pay-muted text-sm">{t('sandbox')}</p>}
     </>}
   </section>
 }
@@ -93,7 +110,7 @@ export function RenewalNotice({ uid }: {uid: number}) {
   return <aside className="pay-reminder mx-auto mb-5 max-w-4xl" role="status">
     <Clock size={19} aria-hidden="true"/>
     <div className="min-w-0 flex-1">
-      <strong>{t('notice.' + kind, { date: date(expires), name: data.current.display_name || data.current.package_code })}</strong>
+      <strong>{t('notice.' + kind, { date: date(expires), name: planLabel(t, data.current.package_code, data.current.display_name) })}</strong>
       <p className="mt-1 text-sm">{t('manualRenew')}</p>
     </div>
     {!pathname.startsWith('/payments') && <Link className="pay-link" to={paymentsPath}>{t('renew')}</Link>}

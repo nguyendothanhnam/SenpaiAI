@@ -1,4 +1,4 @@
-"""Only mock and VNPAY 2.1.0 sandbox. Browser redirects are never payment evidence."""
+"""Payment gateway dispatch. Browser redirects are never payment evidence."""
 
 import hashlib
 import hmac
@@ -182,18 +182,52 @@ class VnPaySandbox:
         return {"00": "succeeded", "09": "failed"}.get(status, "review")
 
 
+def mode():
+    return settings.payment_mode or ("mock" if settings.payment_provider == "mock" else "sandbox")
+
+
+def provider_id():
+    return "momo_live" if mode() == "live" else settings.payment_provider
+
+
 def gateway(provider):
-    if not settings.payment_sandbox or provider != settings.payment_provider:
+    if provider != provider_id() or (mode() == "live" and settings.payment_provider != "momo"):
         raise GatewayUnavailable()
-    return MockGateway() if provider == "mock" else VnPaySandbox()
+    if provider in ("momo", "momo_live"):
+        from .momo_gateway import MoMo
+        return MoMo()
+    if not settings.payment_sandbox:
+        raise GatewayUnavailable()
+    if provider == "mock" and mode() == "mock":
+        return MockGateway()
+    if provider == "vnpay" and mode() == "sandbox":
+        return VnPaySandbox()
+    raise GatewayUnavailable()
+
+
+def status():
+    try:
+        adapter = gateway(provider_id())
+        if mode() == "live":
+            from .sales_records import publication, ready
+            if not ready(publication()):
+                return "disabled"
+            from .momo_gateway import healthy
+            if not healthy(adapter):
+                return "disabled"
+        return mode()
+    except GatewayUnavailable:
+        return "disabled"
+
+
+def display():
+    return {"sandbox": mode() != "live", "payment_mode": status(), "payment_provider": settings.payment_provider}
 
 
 def check_settings():
-    if settings.app_environment == "production":
-        logger.warning("Sandbox payments configured in production. Live payments disabled.")
-    if settings.payment_provider == "mock" and not settings.payment_mock_secret.get_secret_value():
-        logger.warning("Mock payment key missing. Development uses a process-local temporary key.")
     try:
-        gateway(settings.payment_provider)
+        # The reconciliation worker performs the read-only health query.
+        # Keep billing closed until it succeeds without delaying API startup.
+        gateway(provider_id())
     except GatewayUnavailable:
-        logger.warning("Sandbox payments unavailable. Check provider settings and environment secrets.")
+        logger.warning("Payments disabled. Verify provider credentials and environment settings.")

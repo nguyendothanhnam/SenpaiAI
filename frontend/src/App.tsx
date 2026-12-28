@@ -33,12 +33,12 @@ import Analytics from './pages/Analytics.jsx'
 import Settings from './pages/Settings'
 import AiPlan from './pages/AiPlan'
 import { RenewalNotice } from './features/payments/Membership'
+const PublicPolicies = lazy(() => import('./features/payments/SalesInfo').then(module => ({default:module.PublicPolicies})))
 const PaymentPage = lazy(() => import('./features/payments/PaymentPage'))
 import GrammarPractice from './pages/GrammarPractice'
 import GrammarLessons from './pages/GrammarLessons'
 import ThemeShop from './pages/ThemeShop'
 import DailyChallenge from './pages/DailyChallenge'
-import RemindersSettings from './pages/RemindersSettings'
 import ListeningLessons from './pages/ListeningLessons'
 import ListeningPlayer from './pages/ListeningPlayer'
 import InternshipRoleplay from './pages/InternshipRoleplay'
@@ -60,6 +60,10 @@ function App() {
         <LoadingSpinner size="lg" />
       </div>
     )
+  }
+
+  if (!user && /^\/payments\/(terms|refund|privacy|support)\/?$/.test(pathname)) {
+    return <Suspense fallback={<LoadingSpinner/>}><PublicPolicies/></Suspense>
   }
 
   if (!user) {
@@ -115,7 +119,7 @@ function App() {
         <Route path="/payments/*" element={<Suspense fallback={<LoadingSpinner />}><PaymentPage uid={user.id} /></Suspense>} />
         <Route path="/shop" element={<ThemeShop />} />
         <Route path="/daily" element={<DailyChallenge />} />
-        <Route path="/settings/reminders" element={<RemindersSettings />} />
+        <Route path="/settings/reminders" element={<Settings />} />
         <Route path="/listening" element={<ListeningLessons />} />
         <Route path="/listening/:id" element={<ListeningPlayer />} />
         <Route path="/interview" element={<InternshipRoleplay />} />

@@ -53,7 +53,9 @@ def shop(fixture, monkeypatch):
 
 def buy(factory, uid, key="order-key1", code="basic", version=2):
     with factory.begin() as db:
-        return b.create_order(db, uid, code, version, key)
+        from app.services.sales_records import publication
+        return b.create_order(db, uid, code, version, key,
+                              agreement={"accepted":True, "version":publication()["version"], "language":"vi"})
 
 
 def notify(factory, code, state="paid"):
@@ -493,3 +495,19 @@ def test_confirmed_order_cancel_and_manual_grant(shop):
         assert sub.source == "admin" and sub.order_code is None
         assert db.query(m.AiSubscription).count() == 1
         assert db.query(m.AiOrder).count() == 1
+
+
+def test_mock_reconciliation_is_read_only_and_environment_scoped(shop, monkeypatch):
+    from app.services import payment_operations as ops
+    client, factory, clock, (_, uid, _), (_, user, _) = shop
+    first = buy(factory, uid)
+    pay(factory, first)
+    now = clock[0] + timedelta(days=1)
+    ops.reconcile(factory, now)
+    with factory() as db:
+        assert db.get(m.PaymentCheck, first["code"]).outcome == "paid"
+        assert db.query(m.AiSubscription).count() == 1
+        monkeypatch.setattr(settings, "payment_mode", "live")
+        assert ops.report(db, 20, 0)["items"] == []
+        with pytest.raises(HTTPException):
+            b.order_for(db, first["code"], uid)

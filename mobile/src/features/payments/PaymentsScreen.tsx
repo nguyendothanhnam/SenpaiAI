@@ -1,11 +1,15 @@
+import { useTheme } from '../../theme/ThemeProvider'
+import { planLabel } from '../../../../frontend/src/features/aiPackageLabels'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { AppState, Linking, View } from 'react-native'
+import { AppState, Linking, Pressable, TextInput, View } from 'react-native'
 import { uuid } from 'expo'
 import { useQuery, useQueryClient } from 'react-query'
 import { useTranslation } from 'react-i18next'
 import { aiPlanQueryKey } from '../../../../shared-games/ai-plans'
 import {
   dateTime, money, resultKind, isSettled, pollTimeout,
+  policies, languageOf, supportLabels, type OrderDetail, type Seller, type Publication, type Policy,
+  comparePlans, isCurrent, matrixFeatures, type Listing, type LimitKey, type FreeReturn,
   type Offer, type Term, type Checkout,
 } from '../../../../frontend/src/features/payments/logic'
 import { api } from '../../api/services'
@@ -22,7 +26,7 @@ function useCopy() {
   const { t, i18n } = useTranslation('payments')
   const lang = i18n.language
   return {
-    t,
+    t, lang,
     amount: (value: number) => money(value, lang),
     date: (value: string | null) => value ? dateTime(value, lang) : t('noEnd'),
     duration: (plan: Term) => plan.term_count && plan.term_unit
@@ -31,31 +35,77 @@ function useCopy() {
   }
 }
 
-function PlanCard({ offer, current, select, view }: {
-  offer: Offer; current: boolean; select: () => void; view: SelectOrder
+function ReturnControl({quote,refresh}: {quote?: FreeReturn | null; refresh: () => void}) {
+  const {t,date} = useCopy()
+  const busy = useRef(false)
+  const [visible,setVisible] = useState(false)
+  const [pending,setPending] = useState(false)
+  const [failed,setFailed] = useState(false)
+  const [saved,setSaved] = useState(false)
+  if (!quote) return <Muted>{t('compare.managed')}</Muted>
+  const at = date(quote.effective_at)
+  if (quote.confirmed || saved) return <AppText accessibilityLiveRegion="polite">{t('compare.scheduled',{date:at})}</AppText>
+  async function accept(key: string) {
+    if (busy.current) return
+    busy.current = true
+    setPending(true)
+    try {
+      const result = await payments.confirmReturn(key)
+      if (!result.confirmed || result.key !== key) throw Error()
+      setSaved(true)
+    } catch { setFailed(true) }
+    finally { busy.current = false; setPending(false); refresh() }
+  }
+  if (!visible) return <Button title={t('compare.switch')} onPress={()=>setVisible(true)}/>
+  return <View style={{gap:10}} accessibilityViewIsModal>
+    <AppText accessibilityRole="header" style={{fontWeight:'700'}}>{t('compare.switch')}</AppText>
+    <AppText>{t('compare.confirmText',{date:at})}</AppText>
+    {failed && <AppText accessibilityRole="alert">{t('compare.retry')}</AppText>}
+    <Button variant="primary" title={t('compare.confirm')} disabled={pending} onPress={()=>void accept(quote.key)}/>
+    <Button title={t('compare.cancel')} disabled={pending} onPress={()=>setVisible(false)}/>
+  </View>
+}
+
+function PlanCard({ offer, current, select, view, quote, limits, features, refresh }: {
+  offer: Listing; current: boolean; select: (offer: Offer) => void; view: SelectOrder
+  quote?: FreeReturn | null; limits: readonly LimitKey[]; features: string[]; refresh: () => void
 }) {
-  const { t, tokens, amount, duration } = useCopy()
-  const { t: settings } = useTranslation('settings')
-  const pending = offer.preview.pending_code
+  const {t,tokens,amount,duration} = useCopy()
+  const {t: settings} = useTranslation('settings')
+  const pending = offer.fallback ? null : offer.preview.pending_code
+  const name = planLabel(t, offer.package_code, offer.display_name)
   return <Card>
-    <Title>{offer.display_name}</Title>
+    <Title>{name}</Title>
+    {offer.popular && <AppText style={{fontWeight:'700'}}>{t('popular')}</AppText>}
     {current && <AppText>{t('activePlan')}</AppText>}
     <AppText style={{fontWeight:'700',fontSize:20}}>{amount(offer.price_vnd)}</AppText>
-    <Muted>{duration(offer)}</Muted>
-    <AppText>{t('monthly')} · {tokens(offer.monthly_tokens)}</AppText>
-    <AppText>{t('daily')} · {tokens(offer.daily_tokens)}</AppText>
-    {!!offer.benefits && <AppText>{offer.benefits}</AppText>}
-    {offer.features.map(feature => <View key={feature.code}>
-      <AppText>{settings('aiPlans.features.' + feature.code, {defaultValue:t('otherFeature')})}</AppText>
-      <Muted>{t('mode.' + feature.mode)}</Muted>
+    <Muted>{offer.fallback ? t('compare.ongoing') : duration(offer)}</Muted>
+    {limits.map(k => <View key={k} style={{flexDirection:'row',gap:8,flexWrap:'wrap',justifyContent:'space-between'}}>
+      <AppText style={{flexShrink:1}}>{t('compare.' + k)}</AppText>
+      <AppText style={{fontWeight:'600'}}>{offer[k] === undefined ? t('compare.unknown') : tokens(offer[k] ?? null)}</AppText>
     </View>)}
-    <Button variant="primary" title={pending ? t('pendingExists') : t('choose.' + offer.preview.action)}
-      onPress={() => pending ? view(pending) : select()} />
+    <AppText style={{fontWeight:'700'}}>{t('compare.features')}</AppText>
+    {matrixFeatures(offer,features).map(({code,value})=><View key={code}
+      style={{flexDirection:'row',gap:8,flexWrap:'wrap',justifyContent:'space-between'}}>
+      {value ? <AppText style={{flexShrink:1}}>{settings('aiPlans.features.' + code,{defaultValue:t('otherFeature')})}</AppText>
+        : <Muted>{settings('aiPlans.features.' + code,{defaultValue:t('otherFeature')})}</Muted>}
+      {!value ? <Muted>{t('compare.no')}</Muted> : <AppText>{value.mode === 'standard'
+        ? t('compare.yes') : value.family || t('mode.' + value.mode)}</AppText>}
+    </View>)}
+    {current ? <>
+      <Button disabled title={t('compare.using')} onPress={()=>{}} />
+      {!offer.fallback && offer.preview.action === 'renew' &&
+        <Button title={pending ? t('pendingExists') : t('choose.renew')}
+          onPress={()=>pending ? view(pending) : select(offer)} />}
+    </> : offer.fallback
+      ? <ReturnControl key={quote?.key} quote={quote?.package_code === offer.package_code ? quote : null} refresh={refresh}/>
+      : <Button variant="primary" title={pending ? t('pendingExists') : t('choose.' + offer.preview.action)}
+          onPress={()=>pending ? view(pending) : select(offer)} />}
   </Card>
 }
 
-function Current({uid}: {uid:number}) {
-  const {t,date} = useCopy()
+export function Current({uid,compact=false}: {uid:number; compact?: boolean}) {
+  const {t,date,amount,duration} = useCopy()
   const query = useQuery([...billingKey(uid),'subscription'], ({signal}) => payments.membership(signal),
     {retry:1, refetchInterval:60_000})
   const membership = query.data
@@ -63,14 +113,17 @@ function Current({uid}: {uid:number}) {
     {query.isError && <ErrorNotice message={t('unavailable')} retry={()=>void query.refetch()} />}
     {membership && <Card>
       <Title>{t('activePlan')}</Title>
-      <AppText>{membership.current.display_name || membership.current.package_code}</AppText>
+      <AppText>{planLabel(t, membership.current.package_code, membership.current.display_name)}</AppText>
+      {membership.current.price_vnd != null && <Muted>{amount(membership.current.price_vnd)}
+        {membership.current.term_count && membership.current.term_unit ? ' · ' + duration({
+          term_count:membership.current.term_count,term_unit:membership.current.term_unit}) : ''}</Muted>}
       <Muted>{membership.current.ends_at ? t('expires',{date:date(membership.current.ends_at)}) : t('noEnd')}</Muted>
       {membership.current.state === 'grace' && <Muted>{t('grace',{date:date(membership.current.grace_until)})}</Muted>}
       {membership.upcoming.map(row => <Muted key={row.order_code || row.starts_at}>
         {t('next',{plan:row.package_code,date:date(row.starts_at)})}
       </Muted>)}
     </Card>}
-    <AiPlansPanel userId={uid}/>
+    <AiPlansPanel userId={uid} compact={compact}/>
   </>
 }
 
@@ -116,16 +169,144 @@ function CheckoutButton({ send, price, label, view, refresh }: {
   </>
 }
 
-function Confirmation({ offer, close, view, refresh }: {
+function Business({seller}: {seller: Seller}) {
+  const {t} = useCopy()
+  return <>
+    <Title>{t('sales.seller')}</Title>
+    <AppText>{seller.name || t('sales.missing')}</AppText>
+    {!!seller.tax_id && <Muted>{t('sales.taxId')} · {seller.tax_id}</Muted>}
+    <Muted>{t('sales.address')} · {seller.address || t('sales.missing')}</Muted>
+    <AppText selectable>{t('sales.contact')} · {seller.email || t('sales.missing')}</AppText>
+    <Muted>{t(seller.included == null ? 'sales.unknown' : seller.included ? 'sales.included' : 'sales.excluded')}</Muted>
+  </>
+}
+
+function Policies({data}: {data:Publication}) {
+  const {t,lang} = useCopy()
+  const [page,setPage] = useState<Policy>()
+  return <>
+    {data.draft && <AppText>{t('sales.draft')}</AppText>}
+    <Muted>{t('sales.revision')} {data.version}</Muted>
+    {policies.map(item=><View key={item} style={{gap:8}}>
+      <Button title={t('sales.'+item)} selected={item===page}
+        onPress={()=>setPage(item===page ? undefined : item)}/>
+      {item===page && data.documents[languageOf(lang)][item].map(([header,body])=>
+        <View key={header}><Title>{header}</Title><AppText>{body}</AppText></View>)}
+      {item===page && item==='privacy' && <Muted>{t('sales.retain')} · {data.days ? data.days.toLocaleString(lang)+' '+t('sales.days') : t('sales.unset')}</Muted>}
+    </View>)}
+    <Business seller={data.seller}/>
+  </>
+}
+
+function Help({initial=''}: {initial?:string}) {
+  const [code,setCode] = useState(initial)
+  const {colors} = useTheme()
+  const {t} = useCopy()
+  const [confirmed,setConfirmed] = useState(false)
+  const [busy,setBusy] = useState(false)
+  const [status,setStatus] = useState('')
+  const [remote,setRemote] = useState('')
+  const lock = useRef(false)
+  const key = useRef('')
+  async function submit() {
+    if (lock.current || !confirmed) return
+    lock.current = true
+    setBusy(true)
+    setRemote('')
+    setStatus('')
+    try {
+      key.current ||= uuid.v4()
+      const result = await payments.support(code,key.current)
+      setStatus(supportLabels[result.status] || 'hold')
+      setRemote(result.gateway || '')
+      key.current = ''
+    } catch {
+      setStatus('hold')
+    } finally {
+      setBusy(false)
+      setConfirmed(false)
+      lock.current = false
+    }
+  }
+  return <Card>
+    <Title>{t('sales.supportQuestion')}</Title>
+    <Muted>{t('sales.supportHint')}</Muted>
+    <AppText>{t('sales.lookup')}</AppText>
+    {initial ? <AppText selectable>{code}</AppText> :
+      <TextInput accessibilityLabel={t('sales.lookup')} value={code} editable={!busy}
+        style={{color:colors.text,borderColor:colors.border,borderWidth:1,borderRadius:10,padding:12}}
+        autoCapitalize="none" autoCorrect={false} maxLength={32} onChangeText={next=>{
+          setConfirmed(false)
+          setStatus('')
+          setRemote('')
+          key.current = ''
+          setCode(next.trim().toLowerCase())
+        }}/>}
+    <Button title={t('sales.writeConfirm')} disabled={busy} selected={confirmed}
+      onPress={()=>setConfirmed(!confirmed)}/>
+    <Button title={t(busy?'sales.wait':'sales.check')} disabled={!confirmed || busy} onPress={()=>void submit()}/>
+    {!!status && <AppText>{t('sales.'+status)}</AppText>}
+    {!!remote && <Muted>{t('sales.supportResult')} · {t('sales.remote_'+remote,{defaultValue:t('sales.unknownGateway')})}</Muted>}
+  </Card>
+}
+
+function RecordInfo({row}: {row:OrderDetail}) {
+  const {t,date,lang} = useCopy()
+  const {receipt, consent} = row
+  const [expanded,setExpanded] = useState(false)
+  return <>
+    {receipt && <>
+      <Title>{t('sales.receipt')}</Title>
+      {row.sandbox && <AppText>{t('sales.sandbox')}</AppText>}
+      {receipt.draft && <AppText>{t('sales.draft')}</AppText>}
+      {receipt.legacy && <Muted>{t('sales.legacy')}</Muted>}
+      <AppText selectable>{t('sales.number')} · {receipt.number}</AppText>
+      <Business seller={receipt.seller}/>
+      <AppText>{t('sales.identity')} · {receipt.buyer?.account ?? t('sales.private')} {receipt.buyer?.email}</AppText>
+      <AppText>{t('sales.value')} · {receipt.words[languageOf(lang)]}</AppText>
+      <Muted>{t('sales.notInvoice')}</Muted>
+    </>}
+    {consent && <>
+      <Muted>{t('sales.accepted')} · {date(consent.at)}</Muted>
+      <Button title={t('sales.linkLabel')} selected={expanded} onPress={()=>setExpanded(!expanded)}/>
+      {expanded && <Policies data={consent.publication}/>}
+    </>}
+    {row.support_status && <AppText>{t('sales.'+supportLabels[row.support_status])}</AppText>}
+  </>
+}
+
+function Contact({uid,view}: {uid:number;view:()=>void}) {
+  const {t} = useCopy()
+  const [show,setShow] = useState(false)
+  const offers = useQuery([...billingKey(uid),'offers'], ({signal})=>payments.offers(signal), {retry:1})
+  return <Card>
+    <Button title={t('sales.support')} selected={show} onPress={()=>setShow(!show)}/>
+    {show && <>
+      <Help/>
+      <Button title={t('history')} onPress={view}/>
+    </>}
+    {offers.data?.publication && <Policies data={offers.data.publication}/>}
+  </Card>
+}
+
+function Confirmation({ offer, close, view, refresh, live, publication }: {
+  publication: Publication
+  live: boolean
   offer: Offer; close: () => void; view: SelectOrder; refresh: () => void
 }) {
   const {t,date,amount,duration} = useCopy()
+  const {lang} = useCopy()
+  const [accepted,setAccepted] = useState(false)
   const {preview} = offer
-  const send = useMemo(() => purchaseAttempt(key=>payments.create(offer,key),uuid.v4()),
-    [offer])
+  const send = useMemo(() => purchaseAttempt(async key => {
+    const order = await payments.create(offer,key,{accepted:true,language:languageOf(lang),version:publication.version})
+    if (order.sandbox === live) throw Error('environment_changed')
+    return order
+  }, uuid.v4()),
+    [offer.package_code,offer.version,live,lang,publication.version])
   return <Card>
     <Title>{t('confirmTitle')}</Title>
-    <AppText>{offer.display_name} · {t('version',{version:offer.version})}</AppText>
+    <AppText>{planLabel(t, offer.package_code, offer.display_name)} · {t('version',{version:offer.version})}</AppText>
     <AppText>{amount(offer.price_vnd)} · {duration(offer)}</AppText>
     <Muted>{t('starts')} · {date(preview.starts_at)}</Muted>
     <Muted>{t('ends')} · {date(preview.ends_at)}</Muted>
@@ -133,9 +314,16 @@ function Confirmation({ offer, close, view, refresh }: {
     <Muted>{t('estimate')}</Muted>
     <AppText>{t('terms')}</AppText>
     {preview.pending_code ? <Button title={t('pendingExists')} onPress={()=>view(preview.pending_code!)} /> : <>
-      <AppText>{t('agree',{plan:offer.display_name,amount:amount(offer.price_vnd)})}</AppText>
-      <CheckoutButton send={send} price={offer.price_vnd} view={view} refresh={refresh}
-        label={offer.price_vnd ? t('pay',{amount:amount(offer.price_vnd)}) : t('activate')} />
+      {live && offer.price_vnd > 0 && <Title>{t('liveConfirm')}</Title>}
+      <AppText>{t('agree',{plan:planLabel(t, offer.package_code, offer.display_name),amount:amount(offer.price_vnd)})}</AppText>
+      <Policies data={publication}/>
+      <Pressable accessibilityRole="checkbox" accessibilityState={{checked:accepted}}
+        onPress={()=>setAccepted(!accepted)} style={{flexDirection:'row',gap:10,alignItems:'center',paddingVertical:10}}>
+        <AppText>{accepted ? '☑' : '☐'}</AppText>
+        <View style={{flex:1}}><AppText>{t('sales.agree')}</AppText></View>
+      </Pressable>
+      {accepted && <CheckoutButton send={send} price={offer.price_vnd} view={view} refresh={refresh}
+        label={offer.price_vnd ? t('pay',{amount:amount(offer.price_vnd)}) : t('activate')} />}
     </>}
     <Button title={t('change')} onPress={close}/>
   </Card>
@@ -153,7 +341,7 @@ function History({uid,view}: {uid:number;view:SelectOrder}) {
   return <>
     {!items.length && <Card><Muted>{t('empty')}</Muted></Card>}
     {items.map(row=><Card key={row.code}>
-      <Title>{row.display_name || row.package_code}</Title>
+      <Title>{planLabel(t, row.package_code, row.display_name)}</Title>
       <AppText>{amount(row.amount)}</AppText>
       <AppText>{t('states.'+resultKind(row))}</AppText>
       <Muted>{date(row.created_at)}</Muted>
@@ -206,7 +394,7 @@ function Detail({uid,code,refresh}: {uid:number;code:string;refresh:()=>void}) {
       <View accessibilityLiveRegion="polite"><Title>{t('states.'+kind)}</Title></View>
       <AppText>{t('outcome.'+kind)}</AppText>
       {pending && <Muted>{stopped ? t('waitEnded') : t('polling')}</Muted>}
-      <AppText>{row.display_name || row.package_code} · {t('version',{version:row.version})}</AppText>
+      <AppText>{planLabel(t, row.package_code, row.display_name)} · {t('version',{version:row.version})}</AppText>
       <AppText>{t('total')} · {amount(row.amount)}</AppText>
       {row.refunded > 0 && <AppText>{t('refundTotal')} · {amount(row.refunded)}</AppText>}
       <Muted>{t('reference')}</Muted>
@@ -221,35 +409,46 @@ function Detail({uid,code,refresh}: {uid:number;code:string;refresh:()=>void}) {
       </>}
       {(pending || kind === 'review') && <Button disabled={query.isFetching} onPress={check}
         title={query.isFetching ? t('checking') : t('checkAgain')}/>}
-      {pending && row.state === 'pending' && <CheckoutButton label={t('resume')} price={row.amount}
+      {pending && !row.sandbox && <Title>{t('liveConfirm')}</Title>}
+      <RecordInfo row={row}/>
+      {pending && row.consent === null && <Muted>{t('sales.legacyPending')}</Muted>}
+      {pending && row.consent !== null && row.state === 'pending' && <CheckoutButton label={t('resume')} price={row.amount}
         send={()=>payments.resume(code)} view={()=>{}} refresh={check}/>}
     </Card>
+    {row.amount > 0 && <Help key={row.code} initial={row.code}/>}
     {isSettled(row.state) && <Current uid={uid}/>}
   </>
 }
 
 function CatalogView({uid,view,refresh}: {uid:number;view:SelectOrder;refresh:()=>void}) {
-  const {t} = useCopy()
+  const {t,lang} = useCopy()
   const [selected,setSelected] = useState<Offer>()
   const offers = useQuery([...billingKey(uid),'offers'], ({signal})=>payments.offers(signal), {retry:1})
   const membership = useQuery([...billingKey(uid),'subscription'], ({signal})=>payments.membership(signal), {retry:1})
+  const matrix = offers.data && comparePlans(offers.data)
   const current = membership.data?.current
-  if (selected) return <Confirmation offer={selected} close={()=>setSelected(undefined)} view={view} refresh={refresh} />
+  if (selected && !offers.data?.publication) return <ErrorNotice message={t('sales.changed')} retry={()=>{setSelected(undefined);void offers.refetch()}}/>
+  if (selected && offers.data?.publication && offers.data.payment_mode !== 'disabled') return <Confirmation
+    key={[offers.data.payment_mode,lang,offers.data.publication.version].join('/')} publication={offers.data.publication} live={offers.data?.payment_mode === 'live'} offer={selected} close={()=>setSelected(undefined)} view={view} refresh={refresh} />
   return <>
-    <Current uid={uid}/>
+    <Current uid={uid} compact />
     <Title>{t('catalog')}</Title>
-    <Muted>{t('tokens')}</Muted>
+
     {offers.isLoading && <Muted>{t('loading')}</Muted>}
     {offers.isError && <ErrorNotice message={t('unavailable')} retry={()=>void offers.refetch()}/>}
-    {offers.data?.items.length === 0 && <Muted>{t('emptyCatalog')}</Muted>}
-    {offers.data?.items.map(offer=><PlanCard key={offer.package_code} offer={offer}
-      current={current?.package_code === offer.package_code && current.version === offer.version}
-      select={()=>setSelected(offer)} view={view} />)}
+    {membership.isError && <ErrorNotice message={t('unavailable')} retry={()=>void membership.refetch()}/>}
+    {matrix && !matrix.rows.length && <Muted>{t('emptyCatalog')}</Muted>}
+    {matrix && current && membership.data && matrix.rows.map(plan => <PlanCard key={plan.package_code}
+      offer={plan} current={isCurrent(plan,current)} refresh={refresh}
+      quote={membership.data.return_to_free} features={matrix.features} limits={matrix.limits}
+      select={p=>{ if (offers.data?.payment_mode !== 'disabled') setSelected(p) }} view={view} />)}
   </>
 }
 
 export function PaymentsScreen({uid,initialCode,history}: Props) {
   const {t} = useCopy()
+  const environment = useQuery([...billingKey(uid),'subscription'], ({signal})=>payments.membership(signal),
+    {retry:1, refetchInterval:60000})
   const [tab,setTab] = useState<Section>(initialCode ? 'detail' : history ? 'history' : 'catalog')
   const [code,setCode] = useState(initialCode)
   const client = useQueryClient()
@@ -264,7 +463,7 @@ export function PaymentsScreen({uid,initialCode,history}: Props) {
   }
   return <Screen key={tab + (code || '')}>
     <Card>
-      <AppText style={{fontWeight:'700'}}>{t('sandbox')}</AppText>
+      <AppText style={{fontWeight:'700'}}>{t('modeLabel.' + (environment.data?.payment_mode ?? (environment.data?.sandbox ? 'sandbox' : 'loading')))}</AppText>
       <View style={{flexDirection:'row',flexWrap:'wrap',gap:8}}>
         <Button title={t('catalog')} selected={tab==='catalog'} onPress={()=>setTab('catalog')} />
         <Button title={t('history')} selected={tab==='history'} onPress={()=>setTab('history')} />
@@ -273,5 +472,6 @@ export function PaymentsScreen({uid,initialCode,history}: Props) {
     {tab==='catalog' && <CatalogView uid={uid} view={view} refresh={refresh} />}
     {tab==='history' && <History uid={uid} view={view}/>}
     {tab==='detail' && code && <Detail key={code} uid={uid} code={code} refresh={refresh}/>}
+    <Contact uid={uid} view={()=>setTab('history')}/>
   </Screen>
 }
