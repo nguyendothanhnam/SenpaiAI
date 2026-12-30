@@ -1,0 +1,59 @@
+"""Opaque, hashed, single-use refresh credentials with an absolute lifetime."""
+import hashlib
+import secrets
+from datetime import datetime, timedelta, timezone
+from fastapi import HTTPException
+from sqlalchemy import update
+from ..core.config import settings
+from ..core.auth import create_access_token
+from ..models.database import AuthSession, User
+
+
+def digest(value):
+    return hashlib.sha256(value.encode()).hexdigest()
+
+
+def token_response(user, row, secret):
+    return {
+        'access_token': create_access_token({'sub': user.email, 'sid': row.id, 'jti': secrets.token_hex(16)}),
+        'token_type': 'bearer',
+        'expires_in': settings.access_token_expire_minutes * 60,
+        'refresh_token': f'{row.id}.{secret}',
+        'refresh_expires_at': row.expires_at,
+    }
+
+
+def start_session(db, user):
+    secret = secrets.token_urlsafe(48)
+    row = AuthSession(id=secrets.token_hex(24), user_id=user.id, refresh_hash=digest(secret),
+                      expires_at=datetime.now(timezone.utc) + timedelta(days=settings.refresh_token_expire_days), revoked=False)
+    db.add(row)
+    db.commit()
+    return token_response(user, row, secret)
+
+
+def rotate_session(db, token):
+    sid, _, secret = token.partition('.')
+    row = db.query(AuthSession).filter_by(id=sid).first()
+    now = datetime.now(timezone.utc)
+    if not row or row.revoked or (row.expires_at.astimezone(timezone.utc) if row.expires_at.tzinfo else row.expires_at.replace(tzinfo=timezone.utc)) <= now:
+        raise HTTPException(401, 'session_expired')
+    user = db.query(User).filter_by(id=row.user_id, is_active=True).first()
+    if not user:
+        raise HTTPException(401, 'session_expired')
+    next_secret = secrets.token_urlsafe(48)
+    # Compare-and-swap also protects SQLite and simultaneous refresh requests.
+    changed = db.execute(update(AuthSession).where(AuthSession.id == sid,
+        AuthSession.refresh_hash == digest(secret), AuthSession.revoked.is_(False))
+        .values(refresh_hash=digest(next_secret)), execution_options={'synchronize_session': False}).rowcount
+    if changed != 1:
+        db.rollback()
+        raise HTTPException(401, 'refresh_token_reused')
+    db.commit()
+    return token_response(user, row, next_secret)
+
+
+def revoke_session(db, token):
+    sid, _, secret = token.partition('.')
+    db.query(AuthSession).filter_by(id=sid, refresh_hash=digest(secret)).update({'revoked': True})
+    db.commit()

@@ -1,0 +1,9 @@
+{
+  "emptyLevel": "Cấp {{level}} chưa có dữ liệu viết tay.",
+  "switchLevel": "Chuyển sang cấp {{level}}",
+  "unsupportedCharacter": "Chữ {{kanji}} chưa được hỗ trợ cho nét viết hoặc nhận dạng.",
+  "modelCoverage": "Mô hình nhận dạng hỗ trợ cấp: {{levels}}.",
+  "noTrainedLevels": "chưa có mô hình đã huấn luyện",
+  "strokeFallbackNote": "Không hiển thị nét thay thế vì đường nét chưa được xác minh.",
+  "coverageGap": "Mô hình hiện chỉ nhận dạng {{count}}/{{total}} chữ trong từ điển. Các chữ chưa được huấn luyện sẽ không nhận dạng được dù đã có nghĩa và dữ liệu nét viết."
+}

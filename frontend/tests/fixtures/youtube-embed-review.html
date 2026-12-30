@@ -1,0 +1,21 @@
+<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Official YouTube embed verification</title></head><body><div id="root"></div><script type="module">
+import React from 'react'
+import {createRoot} from 'react-dom/client'
+import '/src/index.css'
+import i18n from '/src/i18n/index.ts'
+import Preview from '/src/components/listening/VideoEmbedPreview.tsx'
+await i18n.changeLanguage('vi')
+// Observe the real player's documented state event, without replacing playback.
+window.actualPlayerEvents=[]
+await new Promise((resolve,reject)=>{
+ const script=document.createElement('script');script.src='https://www.youtube.com/iframe_api';script.onerror=reject
+ window.onYouTubeIframeAPIReady=()=>{
+  const Original=window.YT.Player
+  window.YT.Player=function(element,options){return new Original(element,{...options,events:{...options.events,onStateChange:event=>{window.actualPlayerEvents.push(event.data);options.events?.onStateChange?.(event)}}})}
+  resolve()
+ }
+ document.head.append(script)
+})
+const onBlocked=value=>{window.videoBlocked=value}
+createRoot(document.getElementById('root')).render(React.createElement('main',{className:'listening-module p-4',style:{maxWidth:800,margin:'auto'}},React.createElement(Preview,{id:'M7lc1UVf-VE',onBlocked})))
+</script></body></html>

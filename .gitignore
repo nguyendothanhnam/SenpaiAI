@@ -1,4 +1,5 @@
 # Dependencies
+/backend/downloads/
 node_modules/
 */node_modules/
 
@@ -75,6 +76,8 @@ public
 .storybook-out
 
 # Temporary folders
+/backend/ml/models/full_dictionary/
+/backend/ml/models/backups/
 tmp/
 temp/
 
@@ -97,6 +100,7 @@ Thumbs.db
 # Python
 __pycache__/
 *.py[cod]
+*.bak-*
 *$py.class
 *.so
 .Python
@@ -195,6 +199,8 @@ dmypy.json
 # ChromaDB
 chroma_db/
 */chroma_db/
+backend/models/
+backend/media/
 
 # Docker
 .dockerignore
@@ -273,3 +279,4 @@ temp/
 ehthumbs.db
 Thumbs.db
 
+!frontend/public/

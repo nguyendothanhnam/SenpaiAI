@@ -1,0 +1,9 @@
+{
+  "name": "senpaiai",
+  "workers_dev": true,
+  "compatibility_date": "2026-12-21",
+  "assets": {
+    "directory": "./frontend/dist",
+    "not_found_handling": "single-page-application"
+  }
+}

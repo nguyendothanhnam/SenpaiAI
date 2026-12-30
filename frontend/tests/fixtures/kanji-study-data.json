@@ -1,0 +1,423 @@
+[
+  {
+    "kanji": "日",
+    "meaning": "ngày, mặt trời",
+    "meaning_vi": "ngày, mặt trời",
+    "onyomi": [
+      "ニチ",
+      "ジツ"
+    ],
+    "kunyomi": [
+      "ひ",
+      "び",
+      "か"
+    ],
+    "jlpt": "N5",
+    "strokes": 4,
+    "stroke_count": 4,
+    "examples": [
+      {
+        "word": "今日は日曜日です。",
+        "reading": "きょう は にちようび です",
+        "meaning": "ngày, mặt trời"
+      }
+    ],
+    "has_handwriting_data": false,
+    "meaning_en": "Day, Sun, Japan, Counter For Days",
+    "grade": 1,
+    "frequency": 1
+  },
+  {
+    "kanji": "一",
+    "meaning": "một",
+    "meaning_vi": "một",
+    "onyomi": [
+      "イチ",
+      "イツ"
+    ],
+    "kunyomi": [
+      "ひと-",
+      "ひと.つ"
+    ],
+    "jlpt": "N5",
+    "strokes": 1,
+    "stroke_count": 1,
+    "examples": [],
+    "has_handwriting_data": false,
+    "meaning_en": "One, One Radical (no.1)",
+    "grade": 1,
+    "frequency": 2
+  },
+  {
+    "kanji": "国",
+    "meaning": "đất nước",
+    "meaning_vi": "đất nước",
+    "onyomi": [
+      "コク"
+    ],
+    "kunyomi": [
+      "くに"
+    ],
+    "jlpt": "N5",
+    "strokes": 8,
+    "stroke_count": 8,
+    "examples": [
+      {
+        "word": "日本はきれいな国です。",
+        "reading": "にほん は きれいな くに です",
+        "meaning": "đất nước"
+      }
+    ],
+    "has_handwriting_data": false,
+    "meaning_en": "Country",
+    "grade": 2,
+    "frequency": 3
+  },
+  {
+    "kanji": "月",
+    "meaning": "tháng, mặt trăng",
+    "meaning_vi": "tháng, mặt trăng",
+    "onyomi": [
+      "ゲツ",
+      "ガツ"
+    ],
+    "kunyomi": [
+      "つき"
+    ],
+    "jlpt": "N5",
+    "strokes": 4,
+    "stroke_count": 4,
+    "examples": [
+      {
+        "word": "来月東京へ行きます。",
+        "reading": "らいげつ とうきょう へ いきます",
+        "meaning": "tháng, mặt trăng"
+      }
+    ],
+    "has_handwriting_data": false,
+    "meaning_en": "Month, Moon",
+    "grade": 1,
+    "frequency": 23
+  },
+  {
+    "kanji": "水",
+    "meaning": "nước",
+    "meaning_vi": "nước",
+    "onyomi": [
+      "スイ"
+    ],
+    "kunyomi": [
+      "みず"
+    ],
+    "jlpt": "N5",
+    "strokes": 4,
+    "stroke_count": 4,
+    "examples": [
+      {
+        "word": "水を一杯ください。",
+        "reading": "みず を いっぱい ください",
+        "meaning": "nước"
+      }
+    ],
+    "has_handwriting_data": false,
+    "meaning_en": "Water",
+    "grade": 1,
+    "frequency": 223
+  },
+  {
+    "kanji": "木",
+    "meaning": "cây, gỗ",
+    "meaning_vi": "cây, gỗ",
+    "onyomi": [
+      "モク",
+      "ボク"
+    ],
+    "kunyomi": [
+      "き",
+      "こ"
+    ],
+    "jlpt": "N5",
+    "strokes": 4,
+    "stroke_count": 4,
+    "examples": [
+      {
+        "word": "公園に大きい木があります。",
+        "reading": "こうえん に おおきい き が あります",
+        "meaning": "cây, gỗ"
+      }
+    ],
+    "has_handwriting_data": false,
+    "meaning_en": "Tree, Wood",
+    "grade": 1,
+    "frequency": 317
+  },
+  {
+    "kanji": "旅",
+    "meaning": "du lịch, chuyến đi",
+    "meaning_vi": "du lịch, chuyến đi",
+    "onyomi": [
+      "リョ"
+    ],
+    "kunyomi": [
+      "たび"
+    ],
+    "jlpt": "N4",
+    "strokes": 10,
+    "stroke_count": 10,
+    "examples": [],
+    "has_handwriting_data": false,
+    "meaning_en": "Trip, Travel",
+    "grade": 3,
+    "frequency": 783
+  },
+  {
+    "kanji": "才",
+    "meaning": "tài năng, tuổi",
+    "meaning_vi": "tài năng, tuổi",
+    "onyomi": [
+      "サイ"
+    ],
+    "kunyomi": [],
+    "jlpt": "N3",
+    "strokes": 3,
+    "stroke_count": 3,
+    "examples": [
+      {
+        "word": "才能",
+        "reading": "さいのう",
+        "meaning": "tài năng"
+      }
+    ],
+    "has_handwriting_data": false
+  },
+  {
+    "kanji": "王",
+    "meaning": "vua",
+    "meaning_vi": "vua",
+    "onyomi": [
+      "オウ",
+      "-ノウ"
+    ],
+    "kunyomi": [],
+    "jlpt": "N3",
+    "strokes": 4,
+    "stroke_count": 4,
+    "examples": [
+      {
+        "word": "王様",
+        "reading": "おうさま",
+        "meaning": "nhà vua"
+      }
+    ],
+    "has_handwriting_data": false
+  },
+  {
+    "kanji": "石",
+    "meaning": "đá",
+    "meaning_vi": "đá",
+    "onyomi": [
+      "セキ",
+      "シャク",
+      "コク"
+    ],
+    "kunyomi": [
+      "いし"
+    ],
+    "jlpt": "N3",
+    "strokes": 5,
+    "stroke_count": 5,
+    "examples": [
+      {
+        "word": "宝石",
+        "reading": "ほうせき",
+        "meaning": "đá quý"
+      }
+    ],
+    "has_handwriting_data": false
+  },
+  {
+    "kanji": "内",
+    "meaning": "bên trong",
+    "meaning_vi": "bên trong",
+    "onyomi": [
+      "ナイ",
+      "ダイ"
+    ],
+    "kunyomi": [
+      "うち"
+    ],
+    "jlpt": "N3",
+    "strokes": 4,
+    "stroke_count": 4,
+    "examples": [
+      {
+        "word": "国内",
+        "reading": "こくない",
+        "meaning": "trong nước"
+      }
+    ],
+    "has_handwriting_data": false
+  },
+  {
+    "kanji": "葉",
+    "meaning": "lá",
+    "meaning_vi": "lá",
+    "onyomi": [
+      "ヨウ"
+    ],
+    "kunyomi": [
+      "は"
+    ],
+    "jlpt": "N3",
+    "strokes": 12,
+    "stroke_count": 12,
+    "examples": [
+      {
+        "word": "言葉",
+        "reading": "ことば",
+        "meaning": "lời nói, từ ngữ"
+      }
+    ],
+    "has_handwriting_data": false
+  },
+  {
+    "kanji": "倒",
+    "meaning": "đổ, ngã",
+    "meaning_vi": "đổ, ngã",
+    "onyomi": [
+      "トウ"
+    ],
+    "kunyomi": [
+      "たお.れる",
+      "-だお.れ",
+      "たお.す",
+      "さかさま",
+      "さかさ"
+    ],
+    "jlpt": "N3",
+    "strokes": 10,
+    "stroke_count": 10,
+    "examples": [
+      {
+        "word": "倒れる",
+        "reading": "たおれる",
+        "meaning": "ngã, đổ"
+      }
+    ],
+    "has_handwriting_data": false
+  },
+  {
+    "kanji": "会",
+    "meaning": "gặp",
+    "meaning_vi": "gặp",
+    "onyomi": [
+      "カイ",
+      "エ"
+    ],
+    "kunyomi": [
+      "あ.う"
+    ],
+    "jlpt": "N4",
+    "strokes": 6,
+    "stroke_count": 6,
+    "examples": [
+      {
+        "word": "明日先生に会います。",
+        "reading": "あした せんせい に あいます",
+        "meaning": "gặp"
+      }
+    ],
+    "has_handwriting_data": false,
+    "meaning_en": "Meeting, Meet, Party, Association, Interview, Join",
+    "grade": 2,
+    "frequency": 4
+  },
+  {
+    "kanji": "同",
+    "meaning": "cùng, giống nhau",
+    "meaning_vi": "cùng, giống nhau",
+    "onyomi": [
+      "ドウ"
+    ],
+    "kunyomi": [
+      "おな.じ"
+    ],
+    "jlpt": "N4",
+    "strokes": 6,
+    "stroke_count": 6,
+    "examples": [],
+    "has_handwriting_data": false,
+    "meaning_en": "Same, Agree, Equal",
+    "grade": 2,
+    "frequency": 15
+  },
+  {
+    "kanji": "事",
+    "meaning": "việc, sự việc",
+    "meaning_vi": "việc, sự việc",
+    "onyomi": [
+      "ジ",
+      "ズ"
+    ],
+    "kunyomi": [
+      "こと",
+      "つか.う",
+      "つか.える"
+    ],
+    "jlpt": "N4",
+    "strokes": 8,
+    "stroke_count": 8,
+    "examples": [],
+    "has_handwriting_data": false,
+    "meaning_en": "Matter, Thing, Fact, Business, Reason, Possibly",
+    "grade": 3,
+    "frequency": 18
+  },
+  {
+    "kanji": "自",
+    "meaning": "tự mình",
+    "meaning_vi": "tự mình",
+    "onyomi": [
+      "ジ",
+      "シ"
+    ],
+    "kunyomi": [
+      "みずか.ら",
+      "おの.ずから",
+      "おの.ずと"
+    ],
+    "jlpt": "N4",
+    "strokes": 6,
+    "stroke_count": 6,
+    "examples": [],
+    "has_handwriting_data": false,
+    "meaning_en": "Oneself",
+    "grade": 2,
+    "frequency": 19
+  },
+  {
+    "kanji": "社",
+    "meaning": "công ty, đền",
+    "meaning_vi": "công ty, đền",
+    "onyomi": [
+      "シャ"
+    ],
+    "kunyomi": [
+      "やしろ"
+    ],
+    "jlpt": "N4",
+    "strokes": 7,
+    "stroke_count": 7,
+    "examples": [
+      {
+        "word": "兄は会社で働いています。",
+        "reading": "あに は かいしゃ で はたらいて います",
+        "meaning": "công ty, đền"
+      }
+    ],
+    "has_handwriting_data": false,
+    "meaning_en": "Company, Firm, Office, Association, Shrine",
+    "grade": 2,
+    "frequency": 21
+  }
+]

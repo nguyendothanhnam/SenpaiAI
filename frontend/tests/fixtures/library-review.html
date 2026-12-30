@@ -1,0 +1,43 @@
+<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Library workspace review</title></head><body><div id="root"></div>
+<script type="module">
+import React from 'react'
+import {createRoot} from 'react-dom/client'
+import {MemoryRouter,Routes,Route,useNavigate} from 'react-router-dom'
+import {QueryClient,QueryClientProvider} from 'react-query'
+import {AuthProvider} from '/src/services/auth.tsx'
+import {LanguageProvider} from '/src/i18n/LanguageProvider.tsx'
+import {api} from '/src/services/api.ts'
+import Library from '/src/pages/Library.tsx'
+import Grammar from '/src/pages/Grammar.tsx'
+import i18n from '/src/i18n/index.ts'
+import {themes} from '/src/themes/themes.ts'
+import '/src/index.css'
+window.theme=(mode='light')=>{for(const[key,value]of Object.entries(themes.classic.palettes[mode]))document.documentElement.style.setProperty('--'+key.replace(/[A-Z]/g,c=>'-'+c.toLowerCase()),value);document.documentElement.classList.toggle('dark',mode==='dark');document.body.style.background='var(--bg)';document.body.style.color='var(--text)'}
+window.theme();await i18n.changeLanguage('vi');window.language=language=>i18n.changeLanguage(language);window.tr=key=>i18n.t(key)
+localStorage.setItem('access_token','library-review-only')
+const user={id:501,email:'review@example.com',username:'review',is_active:true,current_jlpt_level:'N5',learning_goals:[],ui_language:'vi'}
+const docs=Array.from({length:31},(_,index)=>({id:index+1,title:index===0?'Áo – mẫu は':`Ngữ pháp ${String(index).padStart(2,'0')}`,content:`Mẫu は – ghi chú ${index}. 猫 — con mèo`,document_type:'grammar',jlpt_level:'N5',tags:index%2?['Công việc']:['Ôn thi'],scope:index%2?'personal':'system',is_mine:!!(index%2),can_edit:!!(index%2),can_delete:!!(index%2),created_at:new Date(2026,0,index+1).toISOString()}))
+window.fixtureCalls=[];window.fixtureFailure=false
+api.defaults.adapter=async config=>{
+ const body=typeof config.data==='string'?JSON.parse(config.data||'{}'):config.data||{};const params={...config.params,...body};let data={};window.fixtureCalls.push({url:config.url,params})
+ if(config.url==='/auth/me')data=user
+ else if(config.url==='/library/categories')data={document_types:['grammar'],jlpt_levels:['N5'],tags:['Công việc','Ôn thi'],personal_tags:['Công việc']}
+ else if(config.url==='/library/stats')data={total_documents:31,document_types:{grammar:31},jlpt_levels:{N5:31},vector_chunks:30}
+ else if(config.url==='/library/fetch-url'){
+   if(window.fixtureFailure){const error=Error('denied');error.response={status:403,data:{detail:'library_url_denied'}};throw error}
+   data={title:'Từ vựng đã đọc',content:body.extraction_mode==='selected'?'猫（ねこ） — con mèo\n水 — nước':'Toàn bộ bài học\n猫（ねこ） — con mèo\n水 — nước\nPhần giới thiệu thêm.',warnings:body.extraction_mode==='selected'?['library_rule_extract']:[]}
+ }else if(config.url==='/analysis/grammar')data={text:body.text,jlpt_level:'N5',grammar_patterns:[{pattern:'は',explanation:'Đánh dấu chủ đề',example:'私は学生です。'}],grammar_points:[],vocabulary:[],difficulty_score:1,suggestions:[]}
+ else if(config.url==='/library/grammar-suggestions')data={items:docs.slice(body.offset,body.offset+24),total:31,limit:24,offset:body.offset}
+ else if(/^\/library\/documents\/\d+$/.test(config.url))data=docs.find(d=>d.id===Number(config.url.split('/').pop()))
+ else if(config.url==='/library/documents'||config.url==='/library/search'){
+   if(config.method==='post'&&config.url==='/library/documents'){data={...body,id:100,scope:'personal',can_edit:true,can_delete:true};docs.push(data)}
+   else{let items=docs.filter(d=>(!params.scope||params.scope==='all'||(params.scope==='mine'?d.is_mine:d.scope==='system'))&&(!params.tag||d.tags.includes(params.tag)))
+   if(params.query)items=items.filter(d=>(params.mode==='content'?d.content:params.mode==='title'?d.title:d.title+' '+d.content).toLowerCase().includes(params.query.toLowerCase()))
+   const sorted=[...items].sort((a,b)=>params.sort?.startsWith('alphabetical')?a.title.localeCompare(b.title,'vi')*(params.sort==='alphabetical_desc'?-1:1):(a.created_at.localeCompare(b.created_at))*(params.sort==='oldest'?1:-1));const page=sorted.slice(params.offset||0,(params.offset||0)+(params.limit||12));data={items:page,results:page,total:sorted.length,limit:params.limit||12,offset:params.offset||0,fallback_used:false}}
+ }
+ return {data,status:200,statusText:'OK',headers:{},config}
+}
+const query=new QueryClient({defaultOptions:{queries:{retry:false},mutations:{retry:false}}})
+function Nav(){window.go=useNavigate();return null}
+createRoot(document.getElementById('root')).render(React.createElement(QueryClientProvider,{client:query},React.createElement(AuthProvider,null,React.createElement(LanguageProvider,null,React.createElement(MemoryRouter,{initialEntries:['/library']},React.createElement(Nav),React.createElement(Routes,null,React.createElement(Route,{path:'/library',element:React.createElement(Library)}),React.createElement(Route,{path:'/grammar',element:React.createElement(Grammar)})))))))
+</script></body></html>

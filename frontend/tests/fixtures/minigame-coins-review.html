@@ -1,0 +1,27 @@
+<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Minigame coin review</title></head><body><div id="root"></div><script type="module">
+import React from 'react';import{createRoot}from'react-dom/client';import{MemoryRouter}from'react-router-dom';import{QueryClient,QueryClientProvider}from'react-query';
+import '/src/index.css';import i18n from '/src/i18n/index.ts';import{themes}from'/src/themes/themes.ts';import{api}from'/src/services/api.ts';import{AuthProvider,useAuth}from'/src/services/auth.tsx';import GameFrame from '/src/components/minigames/GameFrame.tsx';import GameHubContent from '/src/components/gameHub/GameHubContent.tsx';import{useRewardsMe}from'/src/services/rewards.ts';import{markTutorial}from'/src/features/minigames/learningStorage.ts';import{kanji}from'../../../shared-games/data.ts';import{hiragana}from'../../../shared-games/shiritori.ts';
+await i18n.changeLanguage('vi');window.language=l=>i18n.changeLanguage(l);window.tr=(key,opts)=>i18n.t(key,{ns:'common',...opts});
+window.theme=(mode='light')=>{document.documentElement.classList.toggle('dark',mode==='dark');for(const[k,v]of Object.entries(themes.classic.palettes[mode]))document.documentElement.style.setProperty('--'+k.replace(/[A-Z]/g,c=>'-'+c.toLowerCase()),v);document.body.style.background='var(--bg)';document.body.style.color='var(--text)'};window.theme();window.calls=[];
+localStorage.removeItem('senpai-minigame-coins-v1:99986');
+const account=99986,policy={base:5,per_correct:2,counted_correct:5,perfect:5,maximum:20,daily_cap:100};let balance=40,earned=0,next=0;const receipts=new Map();window.failFinish=false;window.failStart=false;
+const overview=()=>({policy,earned_today:earned,remaining_today:Math.max(0,100-earned),day:'2026-12-05',timezone:'Asia/Ho_Chi_Minh'});
+localStorage.setItem('access_token','coins-fixture-only');markTutorial(account,'falling');
+api.defaults.adapter=async config=>{const body=typeof config.data==='string'?JSON.parse(config.data):config.data||{};window.calls.push({url:config.url,body});let data={};
+const failure=()=>{const e=new Error('fixture network failure');e.config=config;return e};
+if(config.url==='/auth/me')data={id:account,username:'coin-review',current_jlpt_level:'N5',ui_language:'vi'};
+else if(config.url==='/rewards/me')data={points_balance:balance,current_streak:2,active_theme_id:'classic',active_background_id:null,unlocked:{themes:['classic'],backgrounds:[]}};
+else if(config.url==='/minigames/rewards')data=overview();
+else if(config.url==='/minigames/rewards/rounds'){if(window.failStart)throw failure();const id='fixture-'+(++next);receipts.set(id,null);data={id,...overview()};}
+else if(config.url?.endsWith('/finish')){if(window.failFinish)throw failure();const receipt=config.url.split('/').at(-2);let saved=receipts.get(receipt);if(!saved){const eligible=body.reason!=='quit'&&body.correct>0;const base=eligible?5:0,correct=eligible?Math.min(5,body.correct)*2:0,perfect=eligible&&body.correct>=5&&!body.mistakes?5:0,total=base+correct+perfect,coins=Math.min(total,100-earned);balance+=coins;earned+=coins;saved={receipt,coins,status:body.reason==='quit'?'quit':!eligible?'insufficient':!coins?'daily_cap':coins<total?'capped':'awarded',breakdown:{base,correct,perfect,capped:total-coins}};receipts.set(receipt,saved);}data={...saved,balance,...overview()};}
+else if(config.url==='/minigames/learning-events')data={acknowledged:body.events.map(e=>e.event_id)};
+else if(config.url==='/learning/overview')data={skills:{kanji:{evidence:'insufficient'},vocab:{evidence:'insufficient'}}};
+else if(config.url==='/minigames/review')data={items:[],total:0,offset:0,has_more:false};
+return{data,status:200,statusText:'OK',headers:{},config}};
+const client=new QueryClient({defaultOptions:{queries:{retry:false},mutations:{retry:false}}});
+function Wallet(){const wallet=useRewardsMe(account),{user}=useAuth();return React.createElement('output',{'data-wallet':true,'data-account':user?.id},wallet.data?.points_balance??'…')}
+const root=createRoot(document.getElementById('root'));
+window.view=(page='game')=>root.render(React.createElement(QueryClientProvider,{client},React.createElement(AuthProvider,null,React.createElement(MemoryRouter,{initialEntries:['/games/falling?level=N5']},React.createElement('main',{className:'mx-auto max-w-6xl p-3'},React.createElement(Wallet),page==='game'?React.createElement(GameFrame,{key:'game-'+Date.now(),account,game:'falling',preferredLevel:'N5'}):React.createElement(GameHubContent))))));window.view();
+window.answerCorrect=()=>{const glyph=document.querySelector('.mg-falling')?.textContent;const item=kanji.find(k=>k.id===glyph);const button=[...document.querySelectorAll('.mg-option')].find(b=>item?.readings.map(hiragana).includes([...b.childNodes].filter(n=>n.nodeType===3).map(n=>n.textContent).join('').trim()));button?.click();return !!button};
+window.fixtureReady=new URLSearchParams(location.search).get('run');
+</script></body></html>

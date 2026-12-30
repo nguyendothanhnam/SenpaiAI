@@ -1,263 +1,395 @@
-import { useState, useRef, useEffect } from 'react'
-import { useForm } from 'react-hook-form'
-import { Send, Bot, User, Loader2, Trash2, Search } from 'lucide-react'
-import { useQuery, useMutation, useQueryClient } from 'react-query'
-import { chatAPI } from '../services/api'
-import { useAuth } from '../services/auth'
-import { formatRelativeTime, getJLPTColor } from '../utils/helpers'
+import { confirmDialog } from '../features/dialogs/queue'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from 'react-query'
+import { useLocation, useNavigate, useParams } from 'react-router-dom'
+import { useTranslation } from 'react-i18next'
+import { ArrowLeft, Download, MessageCircle, MoreVertical, PanelLeftClose, PanelLeftOpen, Pin, Trash2 } from 'lucide-react'
 import toast from 'react-hot-toast'
-import LoadingSpinner from '../components/LoadingSpinner'
+import ChatComposer from '../components/chat/ChatComposer'
+import ChatConversationSidebar from '../components/chat/ChatConversationSidebar'
+import ChatFolderDialog from '../components/chat/ChatFolderDialog'
+import ChatMessageList from '../components/chat/ChatMessageList'
+import { chatAPI, type ChatConversation, type ChatConversationPage, type ChatFolder } from '../services/api'
+import { useAuth } from '../services/auth'
+import { getErrorMessage } from '../utils/getErrorMessage'
+import { downloadChatHistory, serializeChatHistory } from '../utils/chatExport'
 
-interface ChatMessage {
-  id: number
-  question: string
-  answer: string
-  jlpt_level?: string
-  grammar_points?: any[]
-  translation?: string
-  sources?: any[]
-  created_at: string
-}
+type FolderDialogState = { mode: 'create' | 'rename' | 'move'; folder?: ChatFolder; conversation?: ChatConversation } | null
 
-interface MessageFormData {
-  message: string
+const pageSize = 30
+
+function updateConversationPages(queryClient: ReturnType<typeof useQueryClient>, id: string, update: Partial<ChatConversation>) {
+  (queryClient as any).setQueriesData(['chatConversations'], (page: ChatConversationPage | undefined) => page && ({
+    ...page,
+    items: page.items.map((item) => item.id === id ? { ...item, ...update } : item),
+  }))
+  ;(queryClient as any).setQueryData(['chatConversation', id], (current: ChatConversation | undefined) => current ? { ...current, ...update } : current)
 }
 
 export default function Chat() {
-  const [searchQuery, setSearchQuery] = useState('')
-  const { user } = useAuth()
+  const { t, i18n } = useTranslation('common')
+  const language = i18n.resolvedLanguage === 'en' ? 'en' : 'vi'
+  const { conversationId } = useParams<{ conversationId?: string }>()
+  const location = useLocation()
+  const navigate = useNavigate()
   const queryClient = useQueryClient()
-  const messagesEndRef = useRef<HTMLDivElement>(null)
-  const form = useForm<MessageFormData>()
-
-  const { data: chatHistory, isLoading: isLoadingHistory } = useQuery(
-    ['chatHistory'],
-    () => chatAPI.getHistory().then(res => res.data),
-    {
-      refetchOnWindowFocus: false,
-    }
-  )
-
-  const sendMessageMutation = useMutation(
-    (data: { message: string; context?: string; jlpt_level?: string }) =>
-      chatAPI.sendMessage(data.message, data.context, data.jlpt_level).then(res => res.data),
-    {
-      onSuccess: () => {
-        queryClient.invalidateQueries(['chatHistory'])
-        form.reset()
-      },
-      onError: (error: any) => {
-        toast.error(error.response?.data?.detail || 'Failed to send message')
-      },
-    }
-  )
-
-  const deleteMessageMutation = useMutation(
-    (chatId: number) => chatAPI.deleteEntry(chatId),
-    {
-      onSuccess: () => {
-        queryClient.invalidateQueries(['chatHistory'])
-        toast.success('Message deleted')
-      },
-      onError: () => {
-        toast.error('Failed to delete message')
-      },
-    }
-  )
-
-  const clearHistoryMutation = useMutation(
-    () => chatAPI.clearHistory(),
-    {
-      onSuccess: () => {
-        queryClient.invalidateQueries(['chatHistory'])
-        toast.success('Chat history cleared')
-      },
-      onError: () => {
-        toast.error('Failed to clear history')
-      },
-    }
-  )
-
-  const filteredHistory = chatHistory?.filter((message: ChatMessage) =>
-    message.question.toLowerCase().includes(searchQuery.toLowerCase()) ||
-    message.answer.toLowerCase().includes(searchQuery.toLowerCase())
-  ) || []
+  const { user } = useAuth()
+  const searchRef = useRef<HTMLInputElement | null>(null)
+  const [search, setSearch] = useState('')
+  const [debouncedSearch, setDebouncedSearch] = useState('')
+  const [folderDialog, setFolderDialog] = useState<FolderDialogState>(null)
+  const [menuOpen, setMenuOpen] = useState(false)
+  const [sidebarCollapsed, setSidebarCollapsed] = useState(() => {
+    try { return localStorage.getItem('senpaiai.chat.sidebar-collapsed') === 'true' } catch { return false }
+  })
+  const [editingTitle, setEditingTitle] = useState(false)
+  const [titleDraft, setTitleDraft] = useState('')
+  const [exporting, setExporting] = useState(false)
+  const [selectedFolderId, setSelectedFolderId] = useState<string | null | undefined>(undefined)
+  const params = new URLSearchParams(location.search)
+  const newConversationState = params.has('new')
+  const listState = params.has('list')
+  const showMobileChat = Boolean(conversationId || newConversationState)
 
   useEffect(() => {
-    messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' })
-  }, [chatHistory])
+    try { localStorage.setItem('senpaiai.chat.sidebar-collapsed', String(sidebarCollapsed)) } catch { /* Optional layout preference. */ }
+  }, [sidebarCollapsed])
 
-  const handleSubmit = (data: MessageFormData) => {
-    if (!data.message.trim()) return
-    
-    sendMessageMutation.mutate({
-      message: data.message,
-      jlpt_level: user?.current_jlpt_level,
-    })
+  const conversationsQuery = useQuery(
+    ['chatConversations', debouncedSearch],
+    () => chatAPI.listConversations({ search: debouncedSearch || undefined, limit: 100 }).then((response) => response.data),
+    { keepPreviousData: true, refetchOnWindowFocus: false },
+  )
+  const foldersQuery = useQuery(['chatFolders'], () => chatAPI.listFolders().then((response) => response.data), { refetchOnWindowFocus: false })
+  const conversationQuery = useQuery(
+    ['chatConversation', conversationId],
+    () => chatAPI.getConversation(conversationId!).then((response) => response.data),
+    { enabled: Boolean(conversationId), refetchOnWindowFocus: false },
+  )
+  const messagesQuery = useInfiniteQuery(
+    ['chatMessages', conversationId],
+    ({ pageParam = 0 }) => chatAPI.getConversationMessages(conversationId!, pageSize, pageParam).then((response) => response.data),
+    {
+      enabled: Boolean(conversationId),
+      getNextPageParam: (lastPage) => lastPage.has_more ? lastPage.offset + lastPage.items.length : undefined,
+      refetchOnWindowFocus: false,
+    },
+  )
+
+  const conversations = useMemo(() => conversationsQuery.data?.items || [], [conversationsQuery.data])
+  const folders = foldersQuery.data || []
+  const activeConversation = conversationQuery.data || conversations.find((item) => item.id === conversationId) || null
+  const targetFolderId = selectedFolderId === undefined ? activeConversation?.folder_id || null : selectedFolderId
+  const messages = useMemo(() => messagesQuery.data?.pages.flatMap((page) => page.items).reverse() || [], [messagesQuery.data])
+
+  useEffect(() => {
+    const timer = window.setTimeout(() => setDebouncedSearch(search.trim()), 260)
+    return () => window.clearTimeout(timer)
+  }, [search])
+
+
+  useEffect(() => {
+    if (conversationId || newConversationState || listState || conversationsQuery.isLoading || conversationsQuery.isError) return
+    const mostRecent = [...conversations].sort((a, b) => new Date(b.last_activity_at).getTime() - new Date(a.last_activity_at).getTime())[0]
+    if (mostRecent) navigate(`/chat/${mostRecent.id}`, { replace: true })
+  }, [conversationId, newConversationState, listState, conversations, conversationsQuery.isLoading, conversationsQuery.isError, navigate])
+
+  useEffect(() => {
+    if (conversationQuery.isError) {
+      toast.error(getErrorMessage(conversationQuery.error))
+      navigate('/chat?list=1', { replace: true })
+    }
+  }, [conversationQuery.isError, conversationQuery.error, navigate])
+
+  const activeTitle = activeConversation?.title, activeId = activeConversation?.id
+  useEffect(() => {
+    if (activeId) setTitleDraft(activeTitle || '')
+  }, [activeId, activeTitle])
+
+  const refreshChat = (id?: string) => {
+    void queryClient.invalidateQueries(['chatConversations'])
+    void queryClient.invalidateQueries(['chatFolders'])
+    if (id) {
+      void queryClient.invalidateQueries(['chatConversation', id])
+      void queryClient.invalidateQueries(['chatMessages', id])
+    }
   }
 
-  return (
-    <div className="h-[calc(100vh-8rem)] flex flex-col">
-      {/* Header */}
-      <div className="flex items-center justify-between mb-6">
-        <div>
-          <h1 className="text-2xl font-bold text-gray-900">Chat with SenpaiAI</h1>
-          <p className="text-sm text-gray-600">
-            Ask questions about Japanese language, grammar, or culture
-          </p>
-        </div>
-        <div className="flex items-center gap-2">
-          <div className="relative">
-            <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 h-4 w-4 text-gray-400" />
-            <input
-              type="text"
-              placeholder="Search chat history..."
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-              className="pl-10 pr-4 py-2 border border-gray-300 rounded-md text-sm focus:outline-none focus:ring-2 focus:ring-primary-500 focus:border-transparent"
-            />
-          </div>
-          <button
-            onClick={() => clearHistoryMutation.mutate()}
-            className="btn btn-outline btn-sm"
-            disabled={clearHistoryMutation.isLoading}
-          >
-            <Trash2 className="h-4 w-4" />
-          </button>
-        </div>
-      </div>
-
-      {/* Chat Messages */}
-      <div className="flex-1 overflow-y-auto border border-gray-200 rounded-lg bg-white p-4 space-y-4">
-        {isLoadingHistory ? (
-          <div className="flex justify-center py-8">
-            <LoadingSpinner size="lg" />
-          </div>
-        ) : filteredHistory.length === 0 ? (
-          <div className="flex flex-col items-center justify-center py-12 text-gray-500">
-            <Bot className="h-12 w-12 mb-4" />
-            <p className="text-lg font-medium">No messages yet</p>
-            <p className="text-sm">Start a conversation by asking a question below</p>
-          </div>
-        ) : (
-          filteredHistory.map((message: ChatMessage) => (
-            <div key={message.id} className="space-y-3">
-              {/* User Question */}
-              <div className="flex items-start space-x-3">
-                <div className="flex-shrink-0">
-                  <div className="h-8 w-8 rounded-full bg-primary-600 flex items-center justify-center">
-                    <User className="h-4 w-4 text-white" />
-                  </div>
-                </div>
-                <div className="flex-1">
-                  <div className="bg-gray-100 rounded-lg p-3">
-                    <p className="text-sm text-gray-900">{message.question}</p>
-                  </div>
-                  <p className="mt-1 text-xs text-gray-500">
-                    {formatRelativeTime(message.created_at)}
-                  </p>
-                </div>
-                <button
-                  onClick={() => deleteMessageMutation.mutate(message.id)}
-                  className="text-gray-400 hover:text-red-500"
-                  disabled={deleteMessageMutation.isLoading}
-                >
-                  <Trash2 className="h-4 w-4" />
-                </button>
-              </div>
-
-              {/* AI Response */}
-              <div className="flex items-start space-x-3">
-                <div className="flex-shrink-0">
-                  <div className="h-8 w-8 rounded-full bg-secondary-600 flex items-center justify-center">
-                    <Bot className="h-4 w-4 text-white" />
-                  </div>
-                </div>
-                <div className="flex-1 space-y-2">
-                  <div className="bg-white border border-gray-200 rounded-lg p-3">
-                    <p className="text-sm text-gray-900 japanese-text">{message.answer}</p>
-                    
-                    {message.jlpt_level && (
-                      <div className="mt-2">
-                        <span className={`jlpt-badge ${getJLPTColor(message.jlpt_level)}`}>
-                          {message.jlpt_level}
-                        </span>
-                      </div>
-                    )}
-                    
-                    {message.translation && (
-                      <div className="mt-2 p-2 bg-blue-50 rounded border-l-4 border-blue-400">
-                        <p className="text-xs text-blue-800 font-medium">Translation:</p>
-                        <p className="text-sm text-blue-900">{message.translation}</p>
-                      </div>
-                    )}
-                    
-                    {message.grammar_points && message.grammar_points.length > 0 && (
-                      <div className="mt-2">
-                        <p className="text-xs font-medium text-gray-700 mb-1">Grammar Points:</p>
-                        <div className="space-y-1">
-                          {message.grammar_points.map((point, index) => (
-                            <div key={index} className="text-xs text-gray-600">
-                              <span className="font-medium">{point.pattern}:</span> {point.explanation}
-                            </div>
-                          ))}
-                        </div>
-                      </div>
-                    )}
-                    
-                    {message.sources && message.sources.length > 0 && (
-                      <div className="mt-2">
-                        <p className="text-xs font-medium text-gray-700 mb-1">Sources:</p>
-                        <div className="space-y-1">
-                          {message.sources.map((source, index) => (
-                            <div key={index} className="text-xs text-blue-600">
-                              {source.title}
-                            </div>
-                          ))}
-                        </div>
-                      </div>
-                    )}
-                  </div>
-                  <p className="text-xs text-gray-500">
-                    {formatRelativeTime(message.created_at)}
-                  </p>
-                </div>
-              </div>
-            </div>
-          ))
-        )}
-        <div ref={messagesEndRef} />
-      </div>
-
-      {/* Message Input */}
-      <div className="mt-4">
-        <form onSubmit={form.handleSubmit(handleSubmit)} className="flex space-x-2">
-          <input
-            {...form.register('message', { required: 'Message is required' })}
-            type="text"
-            placeholder="Ask a question about Japanese..."
-            className="flex-1 input"
-            disabled={sendMessageMutation.isLoading}
-          />
-          <button
-            type="submit"
-            disabled={sendMessageMutation.isLoading || !form.watch('message')?.trim()}
-            className="btn btn-primary"
-          >
-            {sendMessageMutation.isLoading ? (
-              <Loader2 className="h-4 w-4 animate-spin" />
-            ) : (
-              <Send className="h-4 w-4" />
-            )}
-          </button>
-        </form>
-        {form.formState.errors.message && (
-          <p className="mt-1 text-sm text-red-600">
-            {form.formState.errors.message.message}
-          </p>
-        )}
-      </div>
-    </div>
+  const sendMessageMutation = useMutation(
+    ({ text, id }: { text: string; id?: string }) => chatAPI.sendMessage(text, undefined, user?.current_jlpt_level, id, language).then((response) => response.data),
+    { onSuccess: (data) => refreshChat(data.conversation_id) },
   )
-}
 
+  const createConversationMutation = useMutation(
+    (folderId: string | null) => chatAPI.createConversation({ folder_id: folderId }).then(({ data }) => data),
+    {
+      onSuccess: (conversation) => {
+        queryClient.setQueryData(['chatConversation', conversation.id], conversation)
+        setSelectedFolderId(undefined)
+        setSearch('')
+        refreshChat(conversation.id)
+        navigate(`/chat/${conversation.id}`)
+      },
+      onError: (error) => { toast.error(getErrorMessage(error)) },
+    },
+  )
+  const { mutate: createConversation, isLoading: creatingConversation } = createConversationMutation
+  const startNewConversation = useCallback((folderId?: string | null) => {
+    if (!creatingConversation) createConversation(folderId === undefined ? targetFolderId : folderId)
+  }, [createConversation, creatingConversation, targetFolderId])
+
+  useEffect(() => {
+    const onShortcut = (event: KeyboardEvent) => {
+      if (!(event.ctrlKey || event.metaKey) || event.altKey) return
+      if (event.key.toLowerCase() === 'k') {
+        event.preventDefault()
+        setSidebarCollapsed(false)
+        if (!window.matchMedia('(min-width: 768px)').matches) navigate('/chat?list=1')
+        requestAnimationFrame(() => searchRef.current?.focus())
+      } else if (event.shiftKey && event.key.toLowerCase() === 'o') {
+        event.preventDefault()
+        startNewConversation()
+      }
+    }
+    window.addEventListener('keydown', onShortcut)
+    return () => window.removeEventListener('keydown', onShortcut)
+  }, [startNewConversation, navigate])
+
+  const renameConversationMutation = useMutation(
+    ({ id, title }: { id: string; title: string }) => chatAPI.renameConversation(id, title),
+    {
+      onMutate: async ({ id, title }) => {
+        await queryClient.cancelQueries(['chatConversations'])
+        const previous = queryClient.getQueriesData<ChatConversationPage>(['chatConversations'])
+        updateConversationPages(queryClient, id, { title })
+        return { previous }
+      },
+      onError: (error, _variables, context) => {
+        context?.previous.forEach(([key, page]) => queryClient.setQueryData(key, page))
+        toast.error(getErrorMessage(error))
+      },
+      onSettled: (_data, _error, variables) => refreshChat(variables.id),
+    },
+  )
+  const pinConversationMutation = useMutation(
+    ({ conversation, is_pinned }: { conversation: ChatConversation; is_pinned: boolean }) => chatAPI.setConversationPinned(conversation.id, is_pinned),
+    {
+      onMutate: async ({ conversation, is_pinned }) => {
+        await queryClient.cancelQueries(['chatConversations'])
+        const previous = queryClient.getQueriesData<ChatConversationPage>(['chatConversations'])
+        updateConversationPages(queryClient, conversation.id, { is_pinned })
+        return { previous }
+      },
+      onError: (error, _variables, context) => {
+        context?.previous.forEach(([key, page]) => queryClient.setQueryData(key, page))
+        toast.error(getErrorMessage(error))
+      },
+      onSettled: (_data, _error, variables) => refreshChat(variables.conversation.id),
+    },
+  )
+  const moveConversationMutation = useMutation(
+    ({ conversation, folder_id }: { conversation: ChatConversation; folder_id: string | null }) => chatAPI.moveConversation(conversation.id, folder_id),
+    {
+      onMutate: async ({ conversation, folder_id }) => {
+        await queryClient.cancelQueries(['chatConversations'])
+        const previous = queryClient.getQueriesData<ChatConversationPage>(['chatConversations'])
+        const folder_name = folders.find((folder) => folder.id === folder_id)?.name || null
+        updateConversationPages(queryClient, conversation.id, { folder_id, folder_name })
+        return { previous }
+      },
+      onError: (error, _variables, context) => {
+        context?.previous.forEach(([key, page]) => queryClient.setQueryData(key, page))
+        toast.error(getErrorMessage(error))
+      },
+      onSettled: (_data, _error, variables) => refreshChat(variables.conversation.id),
+    },
+  )
+
+  const createFolderMutation = useMutation((name: string) => chatAPI.createFolder(name), {
+    onSuccess: ({ data }) => { setSelectedFolderId(data.id); setFolderDialog(null); refreshChat(); toast.success(t('chat.folderCreated')) },
+    onError: (error) => { toast.error(getErrorMessage(error)) },
+  })
+  const renameFolderMutation = useMutation(({ id, name }: { id: string; name: string }) => chatAPI.renameFolder(id, name), {
+    onSuccess: () => { setFolderDialog(null); refreshChat(); toast.success(t('chat.folderRenamed')) },
+    onError: (error) => { toast.error(getErrorMessage(error)) },
+  })
+  const deleteFolderMutation = useMutation(({ folder, deleteConversations }: { folder: ChatFolder; deleteConversations: boolean }) => chatAPI.deleteFolder(folder.id, deleteConversations), {
+    onSuccess: (_data, { folder }) => { if (targetFolderId === folder.id) setSelectedFolderId(null); refreshChat(conversationId); toast.success(t('chat.folderDeleted')) },
+    onError: (error) => { toast.error(getErrorMessage(error)) },
+  })
+  const reorderFoldersMutation = useMutation((folderIds: string[]) => chatAPI.reorderFolders(folderIds), {
+    onMutate: async (folderIds) => {
+      await queryClient.cancelQueries(['chatFolders'])
+      const previous = queryClient.getQueryData<ChatFolder[]>(['chatFolders'])
+      ;(queryClient as any).setQueryData(['chatFolders'], (current: ChatFolder[] | undefined) => current?.map((folder) => ({ ...folder, sort_order: folderIds.indexOf(folder.id) })).sort((a, b) => a.sort_order - b.sort_order))
+      return { previous }
+    },
+    onError: (error, _variables, context) => { queryClient.setQueryData(['chatFolders'], context?.previous); toast.error(getErrorMessage(error)) },
+    onSettled: () => { void queryClient.invalidateQueries(['chatFolders']) },
+  })
+  const deleteConversationMutation = useMutation((id: string) => chatAPI.deleteConversation(id), {
+    onSuccess: (_data, id) => { refreshChat(id); if (conversationId === id) navigate('/chat?list=1'); toast.success(t('chat.conversationDeleted')) },
+    onError: (error) => { toast.error(getErrorMessage(error)) },
+  })
+  const deleteMessageMutation = useMutation(
+    ({ id }: { id: number; conversationId: string }) => chatAPI.deleteEntry(id),
+    {
+      onSuccess: async (_data, variables) => {
+        await queryClient.invalidateQueries(['chatMessages', variables.conversationId])
+        refreshChat(variables.conversationId)
+        toast.success(t('chat.messageDeleted'))
+      },
+      onError: (error) => { toast.error(getErrorMessage(error)) },
+    },
+  )
+  const clearHistoryMutation = useMutation(() => chatAPI.clearHistory(), {
+    onSuccess: () => {
+      void (queryClient as any).setQueriesData(['chatConversations'], (page: ChatConversationPage | undefined) => page ? { ...page, items: [], total: 0 } : page)
+      refreshChat(conversationId)
+      navigate('/chat?new=1')
+      toast.success(t('chat.historyCleared'))
+    },
+    onError: (error) => { toast.error(getErrorMessage(error)) },
+  })
+
+  const sendMessage = async (text: string): Promise<boolean> => {
+    try {
+      const result = await sendMessageMutation.mutateAsync({ text, id: conversationId })
+      if (!conversationId && result.conversation_id) navigate(`/chat/${result.conversation_id}`, { replace: true })
+      return true
+    } catch (error) {
+      toast.error(getErrorMessage(error))
+      return false
+    }
+  }
+
+
+  const submitFolderDialog = (value: string | null) => {
+    if (!folderDialog) return
+    if (folderDialog.mode === 'create' && value) createFolderMutation.mutate(value)
+    if (folderDialog.mode === 'rename' && folderDialog.folder && value) renameFolderMutation.mutate({ id: folderDialog.folder.id, name: value })
+    if (folderDialog.mode === 'move' && folderDialog.conversation) moveConversationMutation.mutate({ conversation: folderDialog.conversation, folder_id: value })
+  }
+
+  const exportConversation = async () => {
+    if (!conversationId || !activeConversation || exporting) return
+    setExporting(true)
+    try {
+      const allMessages = [] as Awaited<ReturnType<typeof chatAPI.getConversationMessages>>['data']['items']
+      let offset = 0
+      for (;;) {
+        const { data } = await chatAPI.getConversationMessages(conversationId, 100, offset)
+        allMessages.push(...data.items)
+        if (!data.has_more) break
+        offset += data.items.length
+      }
+      allMessages.sort((a, b) => new Date(a.created_at).getTime() - new Date(b.created_at).getTime())
+      const content = serializeChatHistory(allMessages.map((message) => ({ ...message, jlpt_level: message.jlpt_level || undefined })), {
+        question: t('chat.exportQuestion'), answer: t('chat.exportAnswer'), level: t('chat.exportLevel'),
+        translation: t('chat.translation'), grammar: t('chat.grammarPoints'), sources: t('chat.sources'),
+      }, language === 'en' ? 'en-US' : 'vi-VN')
+      downloadChatHistory(content, `senpaiai-${activeConversation.title}`)
+    } catch (error) {
+      toast.error(getErrorMessage(error))
+    } finally {
+      setExporting(false)
+    }
+  }
+
+  const returnToList = () => navigate('/chat?list=1')
+  const showConversationLoading = Boolean(conversationId && (conversationQuery.isLoading || messagesQuery.isLoading))
+  const displayTitle = editingTitle ? titleDraft : (activeConversation?.title || t('chat.newConversation'))
+
+  return <div className="h-[calc(100dvh-8rem)] min-h-[480px] overflow-hidden rounded-3xl border border-[color:var(--border)] bg-[color:var(--bg-elevated)] shadow-[var(--shadow-card)]">
+    <div className={`grid h-full grid-cols-1 ${sidebarCollapsed ? '' : 'md:grid-cols-[270px_minmax(0,1fr)] lg:grid-cols-[290px_minmax(0,1fr)]'}`}>
+      <div id="chat-conversation-sidebar" className={`${showMobileChat ? 'hidden' : 'flex'} min-h-0 ${sidebarCollapsed ? 'md:hidden' : 'md:flex'}`}>
+        <ChatConversationSidebar
+          conversations={conversations}
+          folders={folders}
+          activeId={conversationId || null}
+          selectedFolderId={targetFolderId}
+          creatingConversation={creatingConversation}
+          loading={conversationsQuery.isLoading || foldersQuery.isLoading}
+          search={search}
+          searchInputRef={searchRef}
+          onSearch={setSearch}
+          onCreateText={startNewConversation}
+          onSelectFolder={setSelectedFolderId}
+          onCreateFolder={() => setFolderDialog({ mode: 'create' })}
+          onSelect={(id) => { setSelectedFolderId(undefined); navigate(`/chat/${id}`) }}
+          onRenameConversation={(id, title) => renameConversationMutation.mutate({ id, title })}
+          onPinConversation={(conversation) => pinConversationMutation.mutate({ conversation, is_pinned: !conversation.is_pinned })}
+          onMoveConversation={(conversation) => setFolderDialog({ mode: 'move', conversation })}
+          onDropConversation={(id, folderId) => {
+            const conversation = conversations.find((item) => item.id === id)
+            if (conversation) moveConversationMutation.mutate({ conversation, folder_id: folderId })
+          }}
+          onDeleteConversation={async (conversation) => {
+            if (await confirmDialog(t('chat.confirmDeleteConversation', { title: conversation.title }), { tone: 'danger' })) deleteConversationMutation.mutate(conversation.id)
+          }}
+          onRenameFolder={(folder) => setFolderDialog({ mode: 'rename', folder })}
+          onDeleteFolder={(folder, deleteConversations) => deleteFolderMutation.mutate({ folder, deleteConversations })}
+          onReorderFolders={(folderIds) => reorderFoldersMutation.mutate(folderIds)}
+        />
+      </div>
+
+      <main className={`${showMobileChat ? 'flex' : 'hidden'} min-h-0 min-w-0 flex-col md:flex`}>
+        <header className="flex min-h-[76px] shrink-0 items-center gap-3 border-b border-[color:var(--border)] bg-[color:var(--card-glass)] px-4 py-4 sm:px-6">
+          <button type="button" onClick={() => setSidebarCollapsed(value => !value)} aria-controls="chat-conversation-sidebar" aria-expanded={!sidebarCollapsed} aria-label={t(sidebarCollapsed ? 'chat.expandSidebar' : 'chat.collapseSidebar')} title={t(sidebarCollapsed ? 'chat.expandSidebar' : 'chat.collapseSidebar')} className="hidden h-11 w-11 shrink-0 items-center justify-center rounded-xl text-[color:var(--text-muted)] hover:bg-[color:var(--accent)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[color:var(--primary)] md:inline-flex">{sidebarCollapsed ? <PanelLeftOpen className="h-5 w-5" /> : <PanelLeftClose className="h-5 w-5" />}</button>
+          <button type="button" onClick={returnToList} className="rounded-xl p-2 text-[color:var(--text-muted)] hover:bg-[color:var(--accent)] md:hidden" aria-label={t('chat.backToList')}><ArrowLeft className="h-5 w-5" /></button>
+          <span className="hidden h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[color:var(--accent)] text-[color:var(--primary)] sm:flex"><MessageCircle className="h-5 w-5" /></span>
+          <div className="min-w-0 flex-1">
+            {editingTitle && activeConversation ? <form onSubmit={(event) => { event.preventDefault(); const title = titleDraft.trim(); if (title && title !== activeConversation.title) renameConversationMutation.mutate({ id: activeConversation.id, title }); setEditingTitle(false) }} className="flex items-center gap-2">
+              <input autoFocus maxLength={80} value={titleDraft} onChange={(event) => setTitleDraft(event.target.value)} onKeyDown={(event) => event.key === 'Escape' && setEditingTitle(false)} className="input h-9 max-w-lg flex-1 px-3 text-sm" aria-label={t('chat.renameConversation')} />
+              <button type="submit" className="btn btn-primary btn-sm">{t('chat.save')}</button>
+            </form> : <div className="flex min-w-0 items-center gap-2">
+              <h1 className="truncate font-heading text-base font-bold text-[color:var(--text)] sm:text-lg">{displayTitle}</h1>
+              {activeConversation && <button type="button" onClick={() => { setTitleDraft(activeConversation.title); setEditingTitle(true) }} className="rounded-md px-1.5 py-1 text-xs text-[color:var(--text-muted)] hover:bg-[color:var(--accent)]">{t('chat.rename')}</button>}
+            </div>}
+            <p className="mt-0.5 truncate text-xs text-[color:var(--text-muted)]">{activeConversation?.folder_name || (activeConversation ? t('chat.unfiled') : newConversationState ? t('chat.newConversationHelp') : t('chat.selectConversationHelp'))}</p>
+          </div>
+          {activeConversation?.is_pinned && <Pin className="h-4 w-4 shrink-0 text-[color:var(--primary)]" />}
+
+          <div className="relative">
+            <button type="button" onClick={() => setMenuOpen((open) => !open)} aria-label={t('chat.moreActions')} aria-expanded={menuOpen} className="rounded-xl p-2.5 text-[color:var(--text-muted)] hover:bg-[color:var(--accent)]"><MoreVertical className="h-5 w-5" /></button>
+            {menuOpen && <div className="absolute right-0 top-full z-40 mt-1 w-56 rounded-xl border border-[color:var(--border)] bg-[color:var(--card)] p-1 shadow-xl">
+              {conversationId && <button type="button" onClick={() => { void exportConversation(); setMenuOpen(false) }} className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-sm text-[color:var(--text)] hover:bg-[color:var(--accent)]"><Download className="h-4 w-4" />{t('chat.downloadConversation')}</button>}
+              <button type="button" onClick={async () => { setMenuOpen(false); if (await confirmDialog(t('chat.confirmClearHistory'), { tone: 'danger' })) clearHistoryMutation.mutate() }} disabled={clearHistoryMutation.isLoading} className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-sm text-red-600 hover:bg-[color:var(--accent)]"><Trash2 className="h-4 w-4" />{t('chat.clearAllConversations')}</button>
+            </div>}
+          </div>
+        </header>
+
+        {conversationId && conversationQuery.isError ? <div className="flex flex-1 items-center justify-center p-8 text-sm text-[color:var(--text-muted)]">{t('chat.conversationNotFound')}</div> : <>
+          <ChatMessageList
+            onDelete={(id) => { if (conversationId && !deleteMessageMutation.isLoading) deleteMessageMutation.mutate({ id, conversationId }) }}
+            deletingId={deleteMessageMutation.isLoading ? deleteMessageMutation.variables?.id : undefined}
+            pendingText={sendMessageMutation.isLoading ? sendMessageMutation.variables?.text : undefined}
+            messages={messages}
+            loading={showConversationLoading}
+            loadingOlder={messagesQuery.isFetchingNextPage}
+            hasMore={Boolean(messagesQuery.hasNextPage)}
+            searchTerm={search}
+            showSuggestions={newConversationState || Boolean(activeConversation?.mode === 'text' && !messages.length)}
+            emptyTitle={!conversationId && !newConversationState ? t('chat.selectConversation') : undefined}
+            emptyDescription={!conversationId && !newConversationState ? t('chat.selectConversationHelp') : undefined}
+            onLoadOlder={() => { void messagesQuery.fetchNextPage() }}
+            onStartSuggestion={(value) => { void sendMessage(value) }}
+          />
+          {(!activeConversation || activeConversation.mode === 'text') && <div className="shrink-0 px-4 pb-4 pt-2 sm:px-7 sm:pb-5"><div className="mx-auto max-w-3xl">
+            <ChatComposer sending={sendMessageMutation.isLoading} onSend={sendMessage} />
+          </div></div>}
+        </>}
+      </main>
+    </div>
+
+    {folderDialog && <ChatFolderDialog
+      open
+      mode={folderDialog.mode}
+      folder={folderDialog.folder}
+      folders={folders}
+      currentFolderId={folderDialog.conversation?.folder_id}
+      onClose={() => setFolderDialog(null)}
+      onSubmit={submitFolderDialog}
+    />}
+  </div>
+}

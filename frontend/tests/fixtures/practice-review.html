@@ -1,0 +1,64 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Grammar UI review fixture</title></head>
+<body class="theme-shell"><div id="root"></div>
+<script type="module">
+import React from 'react'
+import {createRoot} from 'react-dom/client'
+import {MemoryRouter, Routes, Route, useNavigate} from 'react-router-dom'
+import {QueryClient, QueryClientProvider} from 'react-query'
+import '/src/index.css'
+import i18n from '/src/i18n/index.ts'
+import {themes} from '/src/themes/themes.ts'
+import {AuthProvider} from '/src/services/auth.tsx'
+import {api} from '/src/services/api.ts'
+import Practice from '/src/pages/GrammarPractice.tsx'
+import Lessons from '/src/pages/GrammarLessons.tsx'
+
+window.theme=(name='classic',mode='light')=>{
+ document.documentElement.classList.toggle('dark',mode==='dark')
+ document.documentElement.dataset.theme=name
+ for(const[key,value] of Object.entries(themes[name].palettes[mode]))document.documentElement.style.setProperty('--'+key.replace(/[A-Z]/g,c=>'-'+c.toLowerCase()),value)
+ document.body.style.backgroundImage='linear-gradient(color-mix(in srgb,var(--bg) 30%,transparent),color-mix(in srgb,var(--bg) 30%,transparent)),url(/themes/background4.webp)'
+ document.body.style.backgroundSize='cover'; document.body.style.backgroundAttachment='fixed'
+}
+window.tr=key=>i18n.t(key,{ns:'common'});window.theme(); window.language=language=>i18n.changeLanguage(language); await i18n.changeLanguage('vi')
+localStorage.setItem('access_token','grammar-preview-only')
+
+window.fixturePartial=false;window.fixtureAI=false;window.savedAnswers={};let sessionId=0
+const practiceQuestions=Array.from({length:50},(_,i)=>({id:901+i,question_type:'fill_blank',jlpt_level:'N5',prompt:`練習 ${i+1} 私 ____ 学生です。`,options:['は','が','を','に'],grammar_rule:{id:100,rule_name:'は'}}))
+const levels=['N5','N4','N3','N2','N1']
+const lessons=Array.from({length:28},(_,index)=>({id:index+1,grammar_rule_id:index+100,title:'〜ことだ (koto da)',pattern:index===0?'〜ことだ':`〜ことだ・${index+1}`,jlpt_level:index<18?'N5':levels[(index%4)+1],status:index===1?'mastered':index===2?'studied':'not_started',formation:'Verb (dictionary form) + ことだ',meaning:index===0?'Nên ôn tập mỗi ngày':'A recommendation or advice in a particular situation.',example:{ja:'毎日復習することだ。',vi:'Nên ôn tập hằng ngày.',en:'You should review every day.',romaji:'Mainichi fukushuu suru koto da.'}}))
+window.fixtureCalls=[];window.fixtureFailures={};window.saveDelay=20;window.speechCalls=[]
+let voices=[{lang:'ja-JP',name:'Japanese fixture'},{lang:'en-US',name:'English fixture'}]
+Object.defineProperty(window,'speechSynthesis',{value:{getVoices:()=>voices,cancel:()=>window.speechCalls.push({cancel:true}),speak:utterance=>window.speechCalls.push({text:utterance.text,lang:utterance.lang,voice:utterance.voice.lang}),addEventListener:()=>{},removeEventListener:()=>{}}})
+window.SpeechSynthesisUtterance=class{constructor(text){this.text=text}}
+window.noJapaneseVoice=()=>{voices=[{lang:'en-US',name:'English fixture'}]}
+api.defaults.adapter=async config=>{
+ const url=config.url,method=config.method,body=typeof config.data==='string'?JSON.parse(config.data):config.data,params=config.params||{}
+ window.fixtureCalls.push({url,method,body,params})
+ await new Promise(resolve=>setTimeout(resolve,method==='put'?window.saveDelay:15))
+ if(window.fixtureFailures[url]){window.fixtureFailures[url]=false;throw {response:{status:503,data:{detail:'fixture_failure'}},config}}
+ let data
+ if(url==='/auth/me')data={id:99982,username:'Preview',email:'preview@example.test',current_jlpt_level:'N5',learning_goals:[]}
+ else if(url==='/grammar-practice/patterns')data={patterns:params.jlpt_level==='N5'?[{id:100,rule_name:'は',japanese_pattern:'A は B',meaning:'Chủ đề',question_counts:{fill_blank:50,reorder:0,true_false:0,conjugation:0}}]:[]}
+ else if(url==='/grammar-practice/sets')data={items:[{id:1,title:'AI ôn tập',jlpt_level:'N5',count:3,question_types:['fill_blank'],resume_session_id:1,report:{rejections:[{index:2,code:'missing_answer'}]}}],total:1}
+ else if(method==='put'&&url==='/grammar-practice/sets/1')data={id:1,title:body.title}
+ else if(method==='delete'&&url==='/grammar-practice/sets/1')data={}
+ else if(url==='/grammar-practice/sessions'&&method==='post') {
+  const count=body.question_ids?.length || (body.generated_set_id?3:window.fixturePartial?Math.min(3,body.count):body.count)
+  window.savedAnswers={};data={session_id:++sessionId,questions:practiceQuestions.slice(0,count),selection_report:{requested:body.count,available:count,shortfall:Math.max(0,body.count-count),reasons:count<body.count?['bank_exhausted','filtered_pool']:[]},fallback_to_bank:window.fixtureAI,generation:window.fixtureAI?{rejections:[{index:1,code:'ai_timeout'}]}:null}
+ }
+ else if(/\/grammar-practice\/sessions\/\d+\/answer$/.test(url)) {data={is_correct:body.answer==='は',correct_answer:'は',accepted_answers:[],explanation_vi:'は đánh dấu chủ đề.',examples:[],explanation_details:{reason:'は đánh dấu chủ đề.',link:'/grammar/lessons/1'}};window.savedAnswers[body.question_id]=data}
+ else if(/\/grammar-practice\/sessions\/\d+\/finish$/.test(url))data={score:1,total:2,duration_seconds:20,by_rule:[],wrong_question_ids:[901]}
+ else if(/\/grammar-practice\/sessions\/\d+$/.test(url))data={session_id:1,questions:practiceQuestions.slice(0,3),answers:window.savedAnswers}
+ else if(url==='/grammar-lessons')data={items:lessons.filter(row=>row.jlpt_level===params.level)}
+ else if(url==='/grammar-lessons/next')data={lesson:lessons.find(row=>row.jlpt_level===params.level&&row.status==='not_started')||null}
+ else if(method==='put'&&url.endsWith('/progress')){const row=lessons.find(row=>row.id===Number(url.split('/')[2]));row.status=body.status;data={lesson_id:row.id,status:row.status}}
+ else if(/^\/grammar-lessons\/\d+$/.test(url)){const row=lessons.find(row=>row.id===Number(url.split('/').at(-1)));data={...row,usage_notes:'Advice on a good habit.',examples:[{...row.example,tokens:[{text:'毎日',reading:'まいにち'},{text:'復習することだ。',reading:''}]}],common_errors:[],comparisons:[],quick_questions:[{id:901,prompt:'毎日 ____',question_type:'fill_blank'}],content_language:'en',sources:[{name:'OpenJLPT v0.2.0',url:'https://github.com/evanclan/OpenJLPT/releases/tag/v0.2.0',license:'CC BY-SA 4.0',license_url:'https://creativecommons.org/licenses/by-sa/4.0/',notice_url:'https://github.com/evanclan/OpenJLPT/blob/v0.2.0/NOTICE.md'}]}}
+ else data={items:[]}
+ return {data,status:200,statusText:'OK',headers:{},config}
+}
+const query=new QueryClient({defaultOptions:{queries:{retry:false},mutations:{retry:false}}})
+function Nav(){window.go=useNavigate();return null}
+createRoot(document.getElementById('root')).render(React.createElement(QueryClientProvider,{client:query},React.createElement(MemoryRouter,{initialEntries:['/grammar/practice']},React.createElement(AuthProvider,null,React.createElement(Nav),React.createElement(Routes,null,React.createElement(Route,{path:'/grammar/lessons',element:React.createElement(Lessons)}),React.createElement(Route,{path:'/grammar/lessons/:lessonId',element:React.createElement(Lessons)}),React.createElement(Route,{path:'/grammar/practice',element:React.createElement(Practice)}))))))
+</script></body></html>

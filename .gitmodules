@@ -1,0 +1,3 @@
+[submodule "backend/app/data/kanjivg"]
+    path = backend/app/data/kanjivg
+    url = https://github.com/KanjiVG/kanjivg.git

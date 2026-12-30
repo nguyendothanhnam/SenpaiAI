@@ -1,0 +1,28 @@
+<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Daily exercise review</title></head><body><div id="root"></div><script type="module">
+import React from 'react';import{createRoot}from'react-dom/client';import{MemoryRouter}from'react-router-dom';import{QueryClient,QueryClientProvider}from'react-query';import '/src/index.css';import i18n from'/src/i18n/index.ts';import{themes}from'/src/themes/themes.ts';import{api}from'/src/services/api.ts';import{AuthProvider,useAuth}from'/src/services/auth.tsx';import DailyChallenge from'/src/pages/DailyChallenge.tsx';import KanjiLookupScope from'/src/components/kanji/KanjiLookupScope.tsx';
+await i18n.changeLanguage('vi');window.tr=(key,options)=>i18n.t(key,{ns:'common',...options});window.language=value=>i18n.changeLanguage(value);window.theme=(mode='light')=>{document.documentElement.classList.toggle('dark',mode==='dark');for(const[key,value]of Object.entries(themes.classic.palettes[mode]))document.documentElement.style.setProperty('--'+key.replace(/[A-Z]/g,c=>'-'+c.toLowerCase()),value);document.body.style.background='var(--bg)';document.body.style.color='var(--text)'};window.theme();
+let balance=100,done=false;window.failCompletion=true;window.calls=[];
+const items=Array.from({length:10},(_,index)=>({id:100+index,position:index+1,item_type:'grammar',question_type:'reorder',payload:{level:'N3',prompt:index===9?'明日は学校へ行きます。':'週末に映画を見ることがあります。',tokens:index===9?['明日は','学校へ','行きます。']:['週末に','映画を','見る','ことがあります。']},answered:index<8,...(index<8?{user_answer:['見る','映画を'],correct_answer:['映画を','見る'],is_correct:false,explanation:'映画を見る。',explanation_details:{reason:'映画を見ることがあります。',examples:[{ja:'映画を見る。',vi:'Xem phim.'}]}}:{})}));
+// A legacy answered question must remain reviewable with its actual old level.
+items[0].payload.level='N4';items[0].payload.selection={fallback:true,actual_level:'N4',requested_level:'N3'};
+let taskId=77787,day='2026-12-05';const breakdown={base_points:20,correct_points:4,perfect_bonus:0,streak_bonus:2,streak_milestone_bonus:0,total_points:26};
+const task=()=>({task_id:taskId,date:day,status:done?'completed':'in_progress',items:structuredClone(items),progress:{total_items:10,answered_items:items.filter(i=>i.answered).length,correct_count:2,all_answered:items.every(i=>i.answered)},...(done?{reward:{points_awarded:26,breakdown,streak:1}}:{})});
+localStorage.setItem('access_token','daily-fixture-only');
+api.defaults.adapter=async config=>{const body=typeof config.data==='string'?JSON.parse(config.data):config.data||{};window.calls.push({url:config.url,body,method:config.method});let data;
+const fail=()=>Object.assign(new Error('Fixture completion unavailable'),{config,response:{status:503,data:{detail:{code:'service_unavailable'}}}});
+if(config.url==='/auth/me')data={id:99987,username:'daily-review',current_jlpt_level:'N3',ui_language:'vi'};
+else if(config.url==='/daily/today')data=task();
+else if(config.url==='/daily/history')data=[];
+else if(config.url==='/rewards/me')data={points_balance:balance,current_streak:0,active_theme_id:'classic',active_background_id:null,unlocked:{themes:['classic'],backgrounds:[]}};
+else if(config.url?.startsWith('/daily/items/')){const item=items.find(i=>String(i.id)===config.url.split('/').at(-2));item.answered=true;item.user_answer=body.answer;item.correct_answer=item.payload.tokens;item.is_correct=JSON.stringify(body.answer)===JSON.stringify(item.correct_answer);item.explanation='映画を見る。';data={is_correct:item.is_correct,correct_answer:item.correct_answer,explanation:item.explanation,examples:[],all_answered:items.every(i=>i.answered)};}
+else if(config.url==='/daily/complete'){if(window.failCompletion)throw fail();if(!items.every(i=>i.answered))throw Error('Premature completion');if(!done)balance+=26;done=true;data={points_awarded:26,breakdown,streak:1,balance};}
+else if(config.url?.startsWith('/kanji-notes/'))data={kanji:decodeURIComponent(config.url.split('/').at(-1)),dictionary:{jlpt:'N3',stroke_count:9,onyomi:['エイ'],kunyomi:[]},defaults:{sino_vietnamese:'ẢNH',meaning_vi:'Hình ảnh'},note:null,reading_source:{title:'Dictionary',url:'https://example.test/dictionary'}};
+else if(config.url?.startsWith('/kanji/'))data={examples:[]};
+else throw Error('Missing daily fixture route: '+config.url);
+return{data,status:200,statusText:'OK',headers:{date:day+'T06:00:00Z'},config}};
+const client=new QueryClient({defaultOptions:{queries:{retry:false},mutations:{retry:false}}});
+window.tomorrow=()=>{taskId++;day='2026-12-06';done=false;items.forEach(i=>{i.answered=false;delete i.user_answer;delete i.correct_answer;delete i.is_correct;delete i.explanation_details});return client.invalidateQueries(['daily','today',99987])};
+function Ready(){const{user}=useAuth();return React.createElement('output',{'data-account':user?.id})}
+createRoot(document.getElementById('root')).render(React.createElement(QueryClientProvider,{client},React.createElement(AuthProvider,null,React.createElement(MemoryRouter,{initialEntries:['/daily']},React.createElement(KanjiLookupScope,null,React.createElement('main',{className:'mx-auto max-w-6xl p-3 text-[color:var(--text)]'},React.createElement(Ready),React.createElement(DailyChallenge)))))));
+window.fixtureReady=new URLSearchParams(location.search).get('run');
+</script></body></html>

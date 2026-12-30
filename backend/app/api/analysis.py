@@ -1,4 +1,5 @@
 from fastapi import APIRouter, Depends, HTTPException, status
+import re
 from sqlalchemy.orm import Session
 
 from ..core.database import get_db
@@ -7,6 +8,7 @@ from ..models.database import User
 from ..models.schemas import (
     GrammarAnalysisRequest,
     GrammarAnalysisResponse,
+    GrammarTranslationReportRequest,
     TranslationRequest,
     TranslationResponse,
     ErrorResponse
@@ -14,6 +16,15 @@ from ..models.schemas import (
 from ..services.llm_service import japanese_service
 
 router = APIRouter(prefix="/analysis", tags=["analysis"])
+
+@router.post('/grammar/report',status_code=201)
+def report_translation(payload: GrammarTranslationReportRequest,
+                       current_user: User=Depends(get_current_active_user),db: Session=Depends(get_db)):
+    from ..models.database import GrammarTranslationReport
+    if db.query(GrammarTranslationReport).filter_by(user_id=current_user.id).count()>=100:
+        raise HTTPException(429,'grammar_report_limit')
+    row=GrammarTranslationReport(user_id=current_user.id,**payload.model_dump());db.add(row);db.commit();db.refresh(row)
+    return {'id':row.id,'status':'recorded'}
 
 @router.post("/grammar", response_model=GrammarAnalysisResponse)
 async def analyze_grammar(
@@ -23,34 +34,39 @@ async def analyze_grammar(
     """Analyze Japanese grammar in the given text."""
     
     try:
-        # Perform grammar analysis
-        analysis_result = await japanese_service.analyze_grammar(request.text)
-        
-        # Generate translation if requested
-        translation = None
-        if request.include_translation:
-            translation_result = await japanese_service.translate_text(
-                text=request.text,
-                source_lang="ja",
-                target_lang="vi"
-            )
-            translation = translation_result["translated_text"]
-        
-        # Generate learning suggestions based on analysis
-        suggestions = await japanese_service.generate_learning_suggestions(
-            user_level=current_user.current_jlpt_level,
-            weak_areas=[point.get("pattern", "") for point in analysis_result.get("grammar_points", [])]
-        )
+        text = request.text.strip()
+        if not text or not re.search(r'[\u3040-\u30ff\u3400-\u9fff]', text):
+            raise HTTPException(status_code=422, detail='grammar_japanese_required')
+        language = request.response_language or current_user.ui_language or 'vi'
+        analysis_result = await japanese_service.analyze_grammar(text,response_language=language,stage=request.stage)
+        leading=len(request.text)-len(request.text.lstrip())
+        vocabulary=[{**word,**({'start':word['start']+leading,'end':word['end']+leading} if 'start'in word and 'end'in word else {})}
+                    for word in analysis_result.get('vocabulary',[])]
+
         
         return GrammarAnalysisResponse(
             text=request.text,
+            analysis_status=analysis_result.get('analysis_status', 'complete'),
+            analysis_note=analysis_result.get('analysis_note'),
+            analysis_source=analysis_result.get('analysis_source'),
+            ai_status=analysis_result.get('ai_status'),
+            difficulty_details=analysis_result.get('difficulty_details'),
+            translation_check=analysis_result.get('translation_check'),
+            timings_ms=analysis_result.get('timings_ms',{}),
             jlpt_level=analysis_result.get("jlpt_level", "N3"),
+            sentence_meaning=analysis_result.get("sentence_meaning"),
+            vocabulary=vocabulary,
+            grammar_patterns=analysis_result.get("grammar_patterns", []),
             grammar_points=analysis_result.get("grammar_points", []),
-            translation=translation,
+            translation=analysis_result.get("translation"),
             difficulty_score=analysis_result.get("difficulty_score", 5.0),
-            suggestions=suggestions
+            suggestions=analysis_result.get("suggestions", [])
         )
         
+    except HTTPException:
+        raise
+    except RuntimeError as exc:
+        raise HTTPException(status_code=503, detail='grammar_analysis_failed') from exc
     except Exception as e:
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
