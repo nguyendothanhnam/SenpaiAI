@@ -529,6 +529,33 @@
         "3": "Trả lời đúng sớm được nhiều điểm hơn. Chọn sai mất mạng; hoàn thành mười chữ để thắng."
       },
       "tip": "Chỉ dùng chữ có dữ liệu nét hợp lệ. Độ khó còn quyết định giới hạn số nét của chữ."
+    },
+    "fishing": {
+      "goal": "Đọc nghĩa rồi chạm vào cá mang chữ Kanji tương ứng.",
+      "steps": {
+        "1": "Đọc nghĩa trên mặt hồ.",
+        "2": "Tìm chữ phù hợp trên lưng cá.",
+        "3": "Chạm vào cá hoặc nhấn phím 1–4 để thả câu."
+      },
+      "tip": "So sánh các nét giống nhau trước khi quăng cần."
+    },
+    "race": {
+      "goal": "Giúp Senpai về đích bằng cách giải nhanh câu hỏi từ vựng và ngữ pháp.",
+      "steps": {
+        "1": "Đọc từ hoặc câu còn thiếu.",
+        "2": "Chọn nghĩa hoặc cụm ngữ pháp bằng nút hoặc phím 1–4.",
+        "3": "Trả lời nhanh để lấy điểm tốc độ và đưa mèo tới cờ đích."
+      },
+      "tip": "Xem các từ hai bên khoảng trống để chọn cấu trúc."
+    },
+    "sushi": {
+      "goal": "Đọc đơn bằng tiếng Nhật, chọn số đĩa rồi chạm vào món cần phục vụ.",
+      "steps": {
+        "1": "Đọc loại sushi khách gọi.",
+        "2": "Chọn số đĩa bằng dấu cộng và trừ.",
+        "3": "Chạm vào món đúng hoặc nhấn phím 1–4 để phục vụ."
+      },
+      "tip": "一皿 là một đĩa. 三皿 là ba đĩa."
     }
   },
   "arcade": {
@@ -561,8 +588,8 @@
     "searchPlaceholder": "Tìm trò chơi yêu thích…",
     "clearSearch": "Xóa tìm kiếm",
     "labels": {
-      "hot": "Hot",
-      "new": "Mới"
+      "hot": "HOT",
+      "new": "MỚI"
     },
     "noRecord": "Chờ kỷ lục mới",
     "score": "{{score}}đ",
@@ -2856,5 +2883,43 @@
     "pageInput": "Đến trang",
     "go": "Đi",
     "machineTranslation": "Bản dịch tiếng Việt tự động, có thể cần đối chiếu với câu tiếng Nhật."
+  },
+  "playroom": {
+    "practice": "Luyện tập",
+    "local": "Kỷ lục lưu trên thiết bị này. Lượt luyện tập không cộng Vàng hay XP.",
+    "combo": "Combo ×{{count}}",
+    "time": "Thời gian",
+    "stamp": "正解",
+    "win": "Hoàn thành thử thách!",
+    "hit": "Chính xác! +{{points}}",
+    "miss": "Đáp án: {{answer}} · ×{{count}}",
+    "links": "Chuỗi {{count}} từ",
+    "server": "Đấu trực tuyến",
+    "rules": "Trả lời đúng {{count}} câu để về đích. Mỗi câu có 12 giây. Sai hoặc hết giờ mất một mạng.",
+    "fishing": {
+      "name": "Câu cá Kanji",
+      "description": "Đọc nghĩa rồi chạm vào cá mang chữ Kanji tương ứng.",
+      "cast": "Câu cá mang chữ {{word}}",
+      "prompt": "Tìm chữ Kanji có nghĩa sau"
+    },
+    "race": {
+      "name": "Đua Mèo Senpai",
+      "description": "Giúp Senpai về đích bằng cách giải nhanh câu hỏi từ vựng và ngữ pháp.",
+      "boost": "Tăng tốc!",
+      "grammar": "Chọn phần còn thiếu",
+      "vocab": "Chọn nghĩa của từ"
+    },
+    "sushi": {
+      "name": "Bếp Sushi",
+      "description": "Đọc đơn bằng tiếng Nhật, chọn số đĩa rồi chạm vào món cần phục vụ.",
+      "fewer": "Bớt một đĩa",
+      "more": "Thêm một đĩa",
+      "plates": "{{count}} đĩa",
+      "serve": "Dọn {{count}} đĩa {{name}}"
+    },
+    "gold": "Vàng thưởng hôm nay",
+    "rank": "Chơi cùng bạn",
+    "localBest": "Kỷ lục trên máy",
+    "help": "Cách chơi"
   }
 }

@@ -1,10 +1,11 @@
+import { ArcadeBar, ArcadeHUD } from './ArcadeShell'
 import GameGuide from '../gameHub/GameGuide'
 import { confirmDialog } from '../../features/dialogs/queue'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useSearchParams, useNavigate } from 'react-router-dom'
 import { readLevel } from '../../features/gameHub/catalog'
 import { useTranslation } from 'react-i18next'
-import { BookOpen, ArrowLeft, Pause, Play, RotateCcw, Heart, Trophy } from 'lucide-react'
+import { BookOpen, ArrowLeft, Pause, Play, RotateCcw, Trophy, LogOut } from 'lucide-react'
 import { allowedLevels, initialGameLevel, availability, compoundsFor, DIFFICULTY, EMPTY_STATS, finish, LEVELS, mergeRecipes, statsKey, createLearningRun, advanceLearningRun, campaign, unlocked, dailyChallenge, appGameDay, playerLevel, playStreak, missionStars, type LearningRun, type Action, type Alphabet, type AnswerMode, type Difficulty, type Game, type Level, type Round } from '../../../../shared-games'
 import { loadRecipes, loadStats, saveRecipes, saveSession } from '../../features/minigames/storage'
 import { loadArcade,saveArcadeRound,queueLearning,markTutorial } from '../../features/minigames/learningStorage'
@@ -125,7 +126,7 @@ export default function GameFrame({ game, account, preferredLevel, onLearningSyn
     if (game === 'ninja') {
       let frame = 0
       const tick = (now: number) => {
-        if (now - previous >= 16) { dispatch({ type: 'tick', ms: now - previous }); previous = now }
+        if (now - previous >= 1000 / 60 - 1) { dispatch({ type: 'tick', ms: now - previous }); previous = now }
         frame = requestAnimationFrame(tick)
       }
       frame = requestAnimationFrame(tick)
@@ -139,13 +140,13 @@ export default function GameFrame({ game, account, preferredLevel, onLearningSyn
     const blur = () => dispatch({ type: 'pause' })
     const lookup = () => {setLookupActive(true);dispatch({type:'pause'})}
     const key = (event: KeyboardEvent) => {
-      if (event.key === 'Escape' && !event.repeat && !event.isComposing && current.current?.session.status !== 'finished') {
+      if (event.key === 'Escape' && (game === 'battle' || !guide) && !event.repeat && !event.isComposing && current.current?.session.status !== 'finished') {
         event.preventDefault(); dispatch({ type: current.current?.session.status === 'paused' ? 'resume' : 'pause' })
       }
     }
     document.addEventListener('visibilitychange', pause); window.addEventListener('blur', blur); window.addEventListener('keydown', key); window.addEventListener('kanji-lookup-open', lookup)
     return () => { document.removeEventListener('visibilitychange', pause); window.removeEventListener('blur', blur); window.removeEventListener('keydown', key); window.removeEventListener('kanji-lookup-open', lookup) }
-  }, [dispatch])
+  }, [game, guide, dispatch])
   useEffect(() => {
     const active = () => current.current && current.current.session.status !== 'finished'
     const beforeUnload = (event: BeforeUnloadEvent) => { if (active()) { event.preventDefault(); event.returnValue = '' } }
@@ -223,6 +224,7 @@ export default function GameFrame({ game, account, preferredLevel, onLearningSyn
   const ready = useMemo(() => availability(game, mission?.level||level, playDifficulty, playAnswerMode, playAlphabet), [game,level,mission?.level,playDifficulty,playAnswerMode,playAlphabet])
   const supported = useMemo(() => allowed.filter(candidate => availability(game, candidate, difficulty, mode, alphabet).enabled), [allowed, game, difficulty, mode, alphabet])
   const session = round?.session, GameComponent = gameComponents[game]
+  const modern = game !== 'battle'
   const roundControls = session?.status !== 'finished' && <>
     <button type="button" className="mg-btn" onClick={() => dispatch({ type: session?.status === 'paused' ? 'resume' : 'pause' })}>
       {session?.status === 'paused' ? <Play size={18} aria-hidden="true" /> : <Pause size={18} aria-hidden="true" />}
@@ -232,15 +234,23 @@ export default function GameFrame({ game, account, preferredLevel, onLearningSyn
       dispatch({ type: 'pause' })
       void confirmDialog(t('minigames.confirmExit'), { title: t('minigames.quit'), confirmLabel: t('minigames.quit'), cancelLabel: t('dialogs.stay'), tone: 'warning' })
         .then(confirmed => { if (confirmed) dispatch({ type: 'quit' }) })
-    }}>{t('minigames.quit')}</button>
+    }}>{modern && <LogOut size={18} aria-hidden="true"/>}{t('minigames.quit')}</button>
   </>
   const cosmetic = <span className={`arcade-avatar arcade-avatar-${arcade.store.progress.cosmetic}`} aria-label={t(`arcadeLearning.cosmetics.${arcade.store.progress.cosmetic}`)}>✧</span>
-  return <div className="mg-shell" data-kanji-lookup-blocked={session && session.status !== 'finished' ? 'true' : undefined}>
+  const ended = session?.status === 'finished'
+  const remaining = run?.mission && session ? run.mission.limitMs - session.elapsedMs : undefined
+  return <div className={modern ? 'mg-shell play-shell' : 'mg-shell'} data-kanji-lookup-blocked={session && session.status !== 'finished' ? 'true' : undefined}>
     {guide && <GameGuide gameId={game} name={t(`minigames.games.${game}.name`)} onClose={closeGuide} />}
+    {modern ? <>
+      <ArcadeBar title={t(`minigames.games.${game}.name`)} badge={<>{t('arcadeLearning.player',{level:playerLevel(arcade.store.progress.xp).level,xp:arcade.store.progress.xp})}</>}
+        help={() => { if (session?.status === 'playing') dispatch({ type: 'pause' }); setGuide(true) }} />
+      {(syncError||arcade.error||arcade.store.outbox.length>0)&&<p role="status">{t(arcade.error?'arcadeLearning.localError':'arcadeLearning.pending',{count:arcade.store.outbox.length})} <button className="mg-btn" onClick={synchronize}>{t('arcadeLearning.sync')}</button></p>}
+    </> : <>
     <button type="button" className="mg-btn" onClick={() => { dispatch({ type: 'pause' }); setGuide(true) }}><BookOpen size={18} aria-hidden="true" />{t('gameHelp.title')}</button>
     <Link to="/games" className="mg-back"><ArrowLeft size={18} aria-hidden="true" />{t('minigames.back')}</Link>
     <h1>{t(`minigames.games.${game}.name`)}</h1><p className="mg-muted">{t(`minigames.games.${game}.description`)}</p>
     <div className="mg-panel" style={{marginBottom:16}}><strong>{t('arcadeLearning.player',{level:playerLevel(arcade.store.progress.xp).level,xp:arcade.store.progress.xp})}</strong><p className="mg-muted">{t('arcadeLearning.streak',{count:playStreak(arcade.store.progress.days,today)})} · {t('arcadeLearning.separateXp')}</p>{(syncError||arcade.error||arcade.store.outbox.length>0)&&<p role="status">{t(arcade.error?'arcadeLearning.localError':'arcadeLearning.pending',{count:arcade.store.outbox.length})} <button className="mg-btn" onClick={synchronize}>{t('arcadeLearning.sync')}</button></p>}</div>
+    </>}
     <div className="mg-panel">
       {!round ? <>
         <div className="mg-actions" role="group" aria-label={t('arcadeLearning.mode')}>{(['campaign','daily','free'] as const).map(value=><button type="button" className="mg-btn" aria-pressed={playMode===value} key={value} onClick={()=>setPlayMode(value)}>{t(`arcadeLearning.modes.${value}`)}</button>)}</div>
@@ -266,8 +276,18 @@ export default function GameFrame({ game, account, preferredLevel, onLearningSyn
         </fieldset>}
         <button type="button" className="mg-btn mg-btn-primary" onClick={start} disabled={timedError||coins.busy||!ready.enabled||arcade.error&&playMode!=='free'||playMode==='daily'&&!mission}><Play size={18} aria-hidden="true" />{t(coins.busy?'minigameCoins.starting':'minigames.start')}</button>
       </> : <>
-        {game !== 'battle' && <div className="mg-hud"><div className="mg-hud-numbers"><span>{t('minigames.score')}<strong>{session!.score}</strong></span><span>{t('minigames.lives')}<strong><Heart size={17} style={{ display: 'inline' }} aria-hidden="true" /> {session!.lives}</strong></span>{!timed && <span>{t('minigames.best')}<strong>{Math.max(highScore, session!.score)}</strong></span>}</div><span className="mg-pill">{session!.level} · {t(`minigames.difficulties.${session!.difficulty}`)}</span>{cosmetic}</div>}
+        {modern ? <>
+          {!ended && <ArcadeHUD score={session!.score} lives={session!.lives} chain={session!.chain}
+            ms={timed ? secondsLeft*1000 : remaining ?? session!.elapsedMs} remaining={timed || remaining !== undefined}
+            controls={roundControls}/>}
+          <div className="play-progress">
+            <span>{session!.level} · {t(`minigames.difficulties.${run!.adaptive.difficulty}`)}</span>
+            <progress value={Math.min(session!.correct,run!.goal)} max={run!.goal} aria-label={t('arcadeLearning.progressLabel')}/>
+            <span>{Math.min(session!.correct,run!.goal)}/{run!.goal}</span>{cosmetic}
+          </div>
+        </> : <>
         <div className="my-3"><p role="status">{t('arcadeLearning.questionProgress',{done:Math.min(session!.correct,run!.goal),total:run!.goal,remaining:Math.max(0,run!.goal-session!.correct)})}</p><progress className="mt-2 h-3 w-full accent-[color:var(--primary)]" value={Math.min(session!.correct,run!.goal)} max={run!.goal} aria-label={t('arcadeLearning.progressLabel')} />{run!.mission?.boss&&game==='battle'&&<p>{t('arcadeLearning.defeatBoss')}</p>}</div><p className="mg-muted">{t('arcadeLearning.adaptive',{difficulty:t(`minigames.difficulties.${run!.adaptive.difficulty}`)})}{run!.mission&&` · ${t('arcadeLearning.remaining',{seconds:Math.max(0,Math.ceil((run!.mission.limitMs-session!.elapsedMs)/1000))})}`}</p>{session!.chain>=3&&<p key={session!.chain} className="arcade-combo font-bold text-[color:var(--primary)]" role="status">{t('arcadeLearning.combo',{count:session!.chain})}</p>}
+        </>}
         {game === 'battle' && <BattleGame key={session!.id} round={round} onAction={dispatch} highScore={timed ? undefined : highScore} controls={roundControls} badge={cosmetic} />}
         {session!.status === 'finished' ? <section aria-live="polite">
           <CoinReward state={coins.state} result={coins.result} timed={timed} retry={() => void coins.retry()} />
@@ -278,12 +298,11 @@ export default function GameFrame({ game, account, preferredLevel, onLearningSyn
           <div className="mg-actions">{!timed && <button type="button" className="mg-btn mg-btn-primary" disabled={coins.busy} onClick={start}><RotateCcw size={18} aria-hidden="true" />{t('minigames.replay')}</button>}<button type="button" className="mg-btn" disabled={coins.busy} onClick={() => { setRun(null); setReceipt(undefined) }}>{t('minigames.changeLevel')}</button><Link className="mg-btn" to="/games?review=1">{t('arcadeLearning.review')}</Link></div>
         </section> : <>
           {coins.state === 'offline' && <p role="status" className="mg-alert">{t('minigameCoins.offline')}</p>}
-          {timed && <div className="mg-alert">
+          {timed && <div className={modern ? 'play-buff' : 'mg-alert'}>
             <p>{petText(receipt?.duration_bonus_seconds ? 'shop.effects.minigame_seconds' : 'minigameBuff.noTimeBonus', { amount: receipt?.duration_bonus_seconds })}</p>
-            <p role="timer">{petText('minigameBuff.timedCountdown', { seconds: secondsLeft })}</p>
+            {!modern && <p role="timer">{petText('minigameBuff.timedCountdown', { seconds: secondsLeft })}</p>}
           </div>}
           {!!receipt?.pet_gold_bonus_max && <p className="mg-muted">{petText('shop.effects.minigame_gold', { amount: receipt.pet_gold_bonus_max })}</p>}
-          {game !== 'battle' && <div className="mg-actions" style={{ marginBottom: 16 }}>{roundControls}</div>}
           {session!.status === 'paused' && <div className="mg-paused" role="status"><h2>{t('minigames.paused')}</h2><p className="mg-muted">{t('minigames.pausedHelp')}</p><button type="button" className="mg-btn mg-btn-primary" onClick={() => dispatch({ type: 'resume' })}>{t('minigames.resume')}</button></div>}
           {game !== 'battle' && <div className="mg-stage" hidden={session!.status === 'paused'&&!lookupActive}><GameComponent key={session!.id} round={round} onAction={dispatch} /></div>}
           <p className="mg-feedback" aria-live="polite">{round.feedback ? t(`minigames.feedback.${round.feedback}`) : ''}</p>

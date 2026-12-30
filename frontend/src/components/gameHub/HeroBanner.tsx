@@ -5,7 +5,7 @@ import catImage from '../../img/cat-logo.webp'
 
 export default function HeroBanner({ onPlay }: { onPlay: () => void }) {
   const { t } = useTranslation('common'), pattern = useId()
-  return <section className="gh-hero relative isolate overflow-hidden rounded-3xl px-6 py-8 text-[color:var(--text)] sm:px-9 sm:py-10">
+  return <section className="gh-hero gh-feature relative isolate overflow-hidden rounded-3xl px-6 py-5 text-[color:var(--text)] sm:px-9 sm:py-6">
     <svg aria-hidden="true" className="pointer-events-none absolute inset-0 h-full w-full opacity-[0.04]" width="100%" height="100%"><defs><pattern id={pattern} width="80" height="40" patternUnits="userSpaceOnUse"><path d="M-40 40a40 40 0 0180 0 40 40 0 0180 0M-30 40a30 30 0 0160 0m20 0a30 30 0 0160 0M-20 40a20 20 0 0140 0m40 0a20 20 0 0140 0M-10 40a10 10 0 0120 0m60 0a10 10 0 0120 0" fill="none" stroke="currentColor" strokeWidth="1.5" /></pattern></defs><rect width="100%" height="100%" fill={`url(#${pattern})`} /></svg>
     <div className="relative grid items-center gap-6 md:grid-cols-[1.35fr_1fr]">
       <div>

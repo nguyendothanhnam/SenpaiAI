@@ -529,6 +529,33 @@
         "3": "Faster correct answers earn more points. Wrong choices cost lives; restore ten characters to win."
       },
       "tip": "Only characters with usable reference strokes appear. Difficulty also controls the eligible stroke counts."
+    },
+    "fishing": {
+      "goal": "Read the clue and catch the fish carrying the matching Kanji.",
+      "steps": {
+        "1": "Read the meaning above the pond.",
+        "2": "Compare the four Kanji fish.",
+        "3": "Tap the right fish or press its number, 1–4."
+      },
+      "tip": "Check similar strokes before casting."
+    },
+    "race": {
+      "goal": "Race to the finish with vocabulary and grammar questions.",
+      "steps": {
+        "1": "Read the word or sentence.",
+        "2": "Tap an answer or press 1–4.",
+        "3": "Answer quickly for a speed bonus and move the cat towards the flag."
+      },
+      "tip": "Look on both sides of the blank for grammar clues."
+    },
+    "sushi": {
+      "goal": "Read the order, set the number of plates and tap the sushi to serve.",
+      "steps": {
+        "1": "Read the sushi order.",
+        "2": "Use plus and minus to set the plate count.",
+        "3": "Tap a dish or press 1–4 to serve."
+      },
+      "tip": "一皿 means one plate. 三皿 means three plates."
     }
   },
   "arcade": {
@@ -561,8 +588,8 @@
     "searchPlaceholder": "Find your next game…",
     "clearSearch": "Clear search",
     "labels": {
-      "hot": "Hot",
-      "new": "New"
+      "hot": "HOT",
+      "new": "NEW"
     },
     "noRecord": "New best awaits",
     "score": "{{score}} pts",
@@ -1825,7 +1852,7 @@
     "localOnly": "Records on this device",
     "localNotice": "Game records are stored on this device per account; earned coins are stored in your server wallet.",
     "highScore": "Best: {{score}}",
-    "back": "Back to games",
+    "back": "Games",
     "level": "JLPT level",
     "difficulty": "Difficulty",
     "levelAvailable": "{{level}} · {{count}} items",
@@ -2856,5 +2883,43 @@
     "pageInput": "Go to page",
     "go": "Go",
     "machineTranslation": "Automatic Vietnamese translation; check against the Japanese sentence when needed."
+  },
+  "playroom": {
+    "practice": "Practice",
+    "local": "Records stay on this device. Practice awards no Gold or XP.",
+    "combo": "Combo ×{{count}}",
+    "time": "Time",
+    "stamp": "正解",
+    "win": "Challenge completed!",
+    "hit": "Correct! +{{points}}",
+    "miss": "Answer: {{answer}} · ×{{count}}",
+    "links": "{{count}} words in the chain",
+    "server": "Online match",
+    "rules": "Get {{count}} right to finish. You have 12 seconds per turn. A mistake or timeout costs one life.",
+    "fishing": {
+      "name": "Kanji fishing",
+      "description": "Read the clue and catch the fish carrying the matching Kanji.",
+      "cast": "Catch {{word}}",
+      "prompt": "Find the Kanji for"
+    },
+    "race": {
+      "name": "Senpai Cat Race",
+      "description": "Race to the finish with vocabulary and grammar questions.",
+      "boost": "Boost!",
+      "grammar": "Fill in the blank",
+      "vocab": "Choose the meaning"
+    },
+    "sushi": {
+      "name": "Sushi kitchen",
+      "description": "Read the order, set the number of plates and tap the sushi to serve.",
+      "fewer": "Remove one plate",
+      "more": "Add a plate",
+      "plates": "Plates: {{count}}",
+      "serve": "Serve {{count}} plates of {{name}}"
+    },
+    "gold": "Gold earned today",
+    "rank": "Play with friends",
+    "localBest": "Device record",
+    "help": "How to play"
   }
 }

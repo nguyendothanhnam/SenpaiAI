@@ -1,6 +1,7 @@
+import { ArcadeBar } from './ArcadeShell'
+import GameGuide from '../gameHub/GameGuide'
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react'
-import { ArrowLeft, BookOpen, Bot, Coins, Lightbulb, Send, Timer } from 'lucide-react'
-import { Link } from 'react-router-dom'
+import { BookOpen, Bot, Coins, Lightbulb, Send, Timer } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { useQueryClient } from 'react-query'
 import type { Level } from '../../../../shared-games'
@@ -119,6 +120,10 @@ export default function FreeShiritori({ account }: { account: number }) {
   const latest = useRef<ShiritoriMatch | null>(null)
   const running = useRef(false)
   const composing = useRef(false)
+  const [help, setHelp] = useState(false)
+  const closeHelp = useCallback(() => setHelp(false), [])
+  const imeTimer = useRef<number>()
+  useEffect(() => () => window.clearTimeout(imeTimer.current), [])
   const imeEnter = useRef(false)
   const chain = useRef<HTMLOListElement>(null)
   const firstChoice = useRef<HTMLButtonElement>(null)
@@ -257,8 +262,9 @@ export default function FreeShiritori({ account }: { account: number }) {
   const options = action?.choices ?? (action?.code === 'model_unverified' && action.word ? [action.word] : [])
 
   return <div className="mg-shell shiritori-shell">
-    <Link className="mg-back" to="/games"><ArrowLeft size={18} aria-hidden="true" />{t('freeShiritori.back')}</Link>
-    <h1>{t('freeShiritori.title')}</h1>
+    <ArcadeBar title={t('freeShiritori.title')} badge={match ? t('playroom.links',{count:match.moves.length}) : t('playroom.server')}
+      help={()=>setHelp(true)}/>
+    {help && <GameGuide gameId="shiritori-free" name={t('freeShiritori.title')} onClose={closeHelp}/>}
     {!match && <p className="mg-muted">{t('freeShiritori.description')}</p>}
     {(initializing || catalog.isLoading) && !match && <p role="status">{t('freeShiritori.loading')}</p>}
     {problem && <div className="mg-alert" role="alert">
@@ -334,7 +340,10 @@ export default function FreeShiritori({ account }: { account: number }) {
               onCompositionEnd={() => { composing.current = false }}
               onKeyDown={event => {
                 imeEnter.current = event.key === 'Enter' && (composing.current || event.nativeEvent.isComposing || event.keyCode === 229)
-                if (imeEnter.current) window.setTimeout(() => { imeEnter.current = false }, 0)
+                if (imeEnter.current) {
+                  window.clearTimeout(imeTimer.current)
+                  imeTimer.current = window.setTimeout(() => { imeEnter.current = false }, 0)
+                }
               }} placeholder={t('freeShiritori.placeholder')} />
             <button className="mg-btn mg-btn-primary" type="submit" disabled={!playReady || !text.trim()}><Send size={17} aria-hidden="true" />{t('freeShiritori.send')}</button>
           </form>

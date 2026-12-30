@@ -19,9 +19,10 @@ test('shiritori shows words without exposing their readings on prompt or answers
 test('lookup scope adds no toolbar and ignores active game or interactive answer clicks',()=>{
  let opened=0
  class Element {closest(selector){assert.match(selector,/data-kanji-lookup-blocked/);return {}}}
- const Scope=load('../src/components/kanji/KanjiLookupScope.tsx',{'react/jsx-runtime':jsxRuntime,'react':{useState:()=>['',()=>opened++],useCallback:fn=>fn},'react-router-dom':{useLocation:()=>({pathname:'/games/shiritori'})},'./KanjiLookupDialog':{default:()=>null}},{Element})
+ const Scope=load('../src/components/kanji/KanjiLookupScope.tsx',{'react/jsx-runtime':jsxRuntime,'react':{...React,useState:()=>['',()=>opened++],useCallback:fn=>fn},'react-router-dom':{useLocation:()=>({pathname:'/games/shiritori'})},'./KanjiLookupDialog':{default:()=>null}},{Element,window:{getSelection:()=>null}})
  const lookup=Scope({children:'child'}),tree=lookup.type(lookup.props)
  assert.equal(renderToStaticMarkup(tree),'<div>child</div>')
- tree.props.onClickCapture({target:new Element()})
+ const board=React.Children.only(tree.props.children)
+ board.props.onClickCapture({target:new Element()})
  assert.equal(opened,0)
 })

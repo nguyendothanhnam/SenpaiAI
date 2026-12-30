@@ -1,3 +1,4 @@
+import { bonusRecord, practiceLevels, type PracticeId } from './practice'
 import { availability, LEVELS, type Game, type Level, type Stats } from '../../../../shared-games'
 
 export type Category = 'all' | 'vocabulary' | 'kanji' | 'grammar' | 'reflex' | 'ranked'
@@ -5,7 +6,7 @@ export type Tone = 'mint' | 'cream' | 'peach' | 'lavender' | 'sky' | 'rose'
 export interface HubGame {
   id: string; title: string; description: string; to: string; category: Exclude<Category, 'all'>
   tags: Category[]; tone: Tone; icon: string; glyph: string
-  label?: 'hot' | 'new'; engine?: Game
+  label?: 'hot' | 'new'; engine?: Game; practice?: PracticeId
 }
 export const CATEGORIES: Category[] = ['all', 'vocabulary', 'kanji', 'grammar', 'reflex', 'ranked']
 export const FREE_SHIRITORI: HubGame = {
@@ -28,21 +29,25 @@ export const GAMES_DATA: HubGame[] = [
     ['ninja', 'reflex', ['reflex', 'vocabulary'], 'lavender', 'scissors', '忍'],
     ['missing', 'kanji', ['kanji'], 'rose', 'pen', '筆'],
   ] as [Game, HubGame['category'], Category[], Tone, string, string][]).map(([engine, category, tags, tone, icon, glyph]) => ({ id: engine, engine, category, tags, tone, icon, glyph, label: 'new' as const, title: `minigames.games.${engine}.name`, description: `minigames.games.${engine}.description`, to: `/games/${engine}` })),
+  { id:'fishing', practice:'fishing', to:'/games/fishing', title:'playroom.fishing.name', description:'playroom.fishing.description', category:'kanji', tags:['kanji','reflex'], tone:'sky', icon:'fish', glyph:'魚', label:'new' },
+  { id:'race', practice:'race', to:'/games/race', title:'playroom.race.name', description:'playroom.race.description', category:'grammar', tags:['vocabulary','grammar','reflex'], tone:'mint', icon:'cat', glyph:'走', label:'new' },
+  { id:'sushi', practice:'sushi', to:'/games/sushi', title:'playroom.sushi.name', description:'playroom.sushi.description', category:'vocabulary', tags:['vocabulary','reflex'], tone:'peach', icon:'chef', glyph:'寿', label:'new' },
 ]
 export const normalizeSearch = (text: string) => text.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/g, 'd').replace(/Đ/g, 'D').toLocaleLowerCase().trim()
 export function filterGames(games: HubGame[], category: Category, search: string, translate: (key: string) => string) {
   const query = normalizeSearch(search)
   return games.filter(game => (category === 'all' || game.tags.includes(category)) && normalizeSearch(`${translate(game.title)} ${translate(game.description)}`).includes(query))
 }
-export function supportedLevels(game: HubGame): Level[] { return game.engine ? LEVELS.filter(level => availability(game.engine!, level).enabled) : [...LEVELS] }
-export function gameRecord(game: HubGame, entries: Record<string, Stats>) {
+export function supportedLevels(game: HubGame): Level[] { return game.practice ? practiceLevels(game.practice) : game.engine ? LEVELS.filter(level => availability(game.engine!, level).enabled) : [...LEVELS] }
+export function gameRecord(game: HubGame, entries: Record<string, Stats>, account?: number) {
+  if (game.practice) return bonusRecord(account, game.practice)
   const stats = game.engine ? Object.entries(entries).filter(([key]) => key.startsWith(`${game.engine}:`)) : []
   const completed = new Set(stats.filter(([, stat]) => stat.completed > 0).map(([key]) => key.split(':')[1]))
   const supported = supportedLevels(game)
   return { high: Math.max(0, ...stats.map(([, stat]) => stat.highScore)), completed: supported.filter(level => completed.has(level)).length, total: supported.length }
 }
 export function gameDestination(game: HubGame, level: Level): string {
-  if (!game.engine) return game.to
+  if (!game.engine && !game.practice) return game.to
   const query = new URLSearchParams({ level })
   return `${game.to}?${query}`
 }
