@@ -5,7 +5,7 @@ import toast from 'react-hot-toast'
 import { api } from '../../services/api'
 import { rewardsMeKey } from '../../services/rewards'
 import type { PetAction, PetState } from './types'
-import { petShopKey } from './shop'
+import { petShopKey, createOrder, sendPetOrder, type PetItem } from './shop'
 
 export const petKey = (account?: number) => ['pet', account] as const
 
@@ -19,12 +19,18 @@ export function usePet(account?: number) {
   })
 }
 
+type CareAction = PetAction | { action: 'inventory_feed'; item: PetItem; day: string }
+
 export function usePetActions(account: number) {
   const client = useQueryClient()
   const key = petKey(account)
   const busy = useRef(false)
-  const mutation = useMutation((action: PetAction) =>
-    api.post<PetState>(`/pets/${account}/actions`, action, { timeout: 15000 }).then(({ data }) => data), {
+  const mutation = useMutation((action: CareAction) => action.action === 'inventory_feed'
+    ? sendPetOrder(account, createOrder(action.item, action.day, 'feed')).then(result => {
+        if (!('pet' in result)) throw new Error('invalid_pet_state')
+        return result
+      })
+    : api.post<PetState>(`/pets/${account}/actions`, action, { timeout: 15000 }).then(({ data }) => data), {
     retry: false,
     onMutate: async () => {
       const entry = client.getQueryCache().find(key)
@@ -35,15 +41,17 @@ export function usePetActions(account: number) {
       await client.cancelQueries(key)
       if (entry && entry === client.getQueryCache().find(key)) client.setQueryData(key, state)
     },
-    onSettled: (_, error, action, entry) => {
+    onSettled: async (_, error, action, entry) => {
       if (!entry || entry !== client.getQueryCache().find(key)) return
       if (action.action === 'feed') void client.invalidateQueries(rewardsMeKey(account))
-      void client.invalidateQueries(petShopKey(account))
-      if (error) void client.invalidateQueries(key)
+      await Promise.all([
+        client.invalidateQueries(petShopKey(account)),
+        error && client.invalidateQueries(key),
+      ])
     },
   })
 
-  async function run(action: PetAction) {
+  async function run(action: CareAction) {
     if (busy.current) return
     busy.current = true
     try {

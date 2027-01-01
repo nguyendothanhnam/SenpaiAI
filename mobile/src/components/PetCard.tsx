@@ -32,15 +32,14 @@ export function PetCard({ account }: { account: number }) {
     onSuccess: (state) => {
       if (session.getSnapshot().user?.id === account) queryClient.setQueryData(key, state)
     },
-    onSettled: (_, __, action) => {
+    onSettled: async (_, __, action) => {
       if (session.getSnapshot().user?.id !== account) return
       if (action.action === 'feed' || action.action === 'inventory_feed') {
         void queryClient.invalidateQueries(['rewards', account])
         void queryClient.invalidateQueries(['shop-profile', account])
       }
       void queryClient.invalidateQueries(['pet-shop', account])
-      void queryClient.invalidateQueries(inventoryKey)
-      void queryClient.invalidateQueries(key)
+      await Promise.all([queryClient.invalidateQueries(inventoryKey), queryClient.invalidateQueries(key)])
     },
   })
   const catalogKey = ['pet-shop', account]
@@ -159,18 +158,19 @@ export function PetCard({ account }: { account: number }) {
             const name = catalogText(item, i18n.language)?.name ?? t(`shop.items.${item.id}.name`, { defaultValue: item.name_vi })
             return <View key={item.id} style={{ gap: 6 }}>
               <AppText>{name} · {t('shop.quantity', { amount: item.quantity })}</AppText>
-              <Button title={t('shop.feedItem', { name })} secondary
+              <Button title={t('shop.feedItem', { name })}
                 disabled={busy || inventory.isFetching || inventory.isError || !canUseFood(state, inventory.data, item)}
                 onPress={() => mutation.mutate({ action: 'inventory_feed', meal: newInventoryMeal(item.id, state.day) })} />
             </View>
           })}
           {!!error && previous && <Button title={t('mealRetry')} secondary disabled={busy} onPress={() => mutation.mutate(previous)} />}
           <Title>{t('meal')}</Title>
+          <Muted>{t('goldMealHint')}</Muted>
           <Muted>{t('points', { balance: pet.points_balance })} · {t('mealHelp', { satiety: pet.food_satiety, happiness: pet.food_happiness })}</Muted>
           {pet.points_balance < pet.food_price && pet.can_feed && <Muted>{t('error.insufficient_points')}</Muted>}
           <Button secondary
             title={t(pet.fed_today ? 'fed' : 'feed', { price: pet.food_price })}
-            disabled={busy || !pet.can_feed || pet.points_balance < pet.food_price}
+            disabled={busy || inventory.isLoading || !pet.can_feed || pet.points_balance < pet.food_price}
             onPress={() => mutation.mutate({ action: 'feed', day: state.day })}
           />
           <Button

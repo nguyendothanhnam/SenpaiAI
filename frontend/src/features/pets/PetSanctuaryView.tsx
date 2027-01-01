@@ -4,8 +4,9 @@ import { useTranslation } from 'react-i18next'
 import { Link } from 'react-router-dom'
 import { useRewardsMe } from '../../services/rewards'
 import { PetBuffs, PetStats } from './PetCard'
-import type { PetAction, PetSpecies } from './types'
+import type { PetSpecies } from './types'
 import { usePet, usePetActions } from './usePet'
+import { usePetItemName } from './ShopItemCard'
 import { usePetShop } from './shop'
 import { getPetStage, stageLevels, stageNameKey, type PetStage as EvolutionStage } from './evolution'
 import { PetStage } from './PetStage'
@@ -31,6 +32,7 @@ export function PetSanctuaryView({ account }: { account: number }) {
   const [gesture, setGesture] = useState<{ kind: 'idle' | 'happy' | 'eating'; sequence: number }>({ kind: 'idle', sequence: 0 })
   const state = query.data
   const pet = state?.pet
+  const itemName = usePetItemName()
   const shop = usePetShop(account, Boolean(pet))
   const wallet = useRewardsMe(account)
   const balance = pet?.points_balance ?? wallet.data?.points_balance
@@ -50,13 +52,13 @@ export function PetSanctuaryView({ account }: { account: number }) {
     setGesture(current => ({ kind, sequence: current.sequence + 1 }))
   }
 
-  async function apply(action: PetAction, message: string) {
+  async function apply(action: Parameters<typeof actions.run>[0], message: string) {
     setNotice('')
     const result = await actions.run(action)
     if (result) {
       setNotice(message)
       if (action.action === 'rename') setEditing(false)
-      if (action.action === 'feed') {
+      if (action.action === 'feed' || action.action === 'inventory_feed') {
         setSample(undefined)
         setStagePreview(undefined)
         setRest(undefined)
@@ -83,10 +85,12 @@ export function PetSanctuaryView({ account }: { account: number }) {
     actions.reset()
     setNotice('')
     void query.refetch()
+    if (pet) void shop.refetch()
   }
 
   const tooLittleGold = pet ? pet.points_balance < pet.food_price : false
-  const foodCount = shop.data?.items.reduce((count, item) => count + (item.kind === 'food' ? item.quantity : 0), 0)
+  const food = shop.data?.items.filter(item => item.kind === 'food' && item.quantity > 0) ?? []
+  const foodCount = shop.data && food.reduce((total, item) => total + item.quantity, 0)
   const mealLimit = shop.data?.limits.meals_per_day
   const stage = getPetStage(pet?.level ?? 1)
   const mood = pet?.enabled ? t(stage === 'elder' && pet.mood === 'normal' ? 'evolution.calm' : `mood.${pet.mood}`) : t('pausedLabel')
@@ -212,11 +216,21 @@ export function PetSanctuaryView({ account }: { account: number }) {
             {mealLimit !== undefined && <p className={muted}>{t('mealLimit', { amount: mealLimit })}</p>}
             {pet.fed_today && <p className="text-sm font-medium">{t('mealUsed')}</p>}
             {foodCount !== undefined && <p className={muted}>{t('mealInventory', { amount: foodCount })}</p>}
+            {shop.isError && <p role="alert">{t('mealInventoryError')}</p>}
+            {food.map(item => <button key={item.id} type="button" data-feed-item={item.id}
+              className={primary + ' w-full flex-wrap justify-between'}
+              disabled={busy || query.isError || shop.isError || shop.isFetching || !pet.enabled ||
+                !pet.can_feed || !item.enabled || !shop.data?.pet_enabled || state.day !== shop.data?.day}
+              onClick={() => void apply({ action: 'inventory_feed', item, day: state.day }, "notice.fed")}>
+              <span>{t('shop.feedItem', {name:itemName(item)})}</span>
+              <span className="tabular-nums">{t('shop.quantity', { amount: item.quantity })}</span>
+            </button>)}
             <Link to="/pets/shop?tab=inventory" className={secondary}><ShoppingBag size={17} aria-hidden="true" />{t('shop.inventory')}</Link>
             <h3 className="font-semibold">{t('meal')}</h3>
+            <p className="text-sm">{t('goldMealHint')}</p>
             <p className={muted}>{t('mealHelp', { satiety: pet.food_satiety, happiness: pet.food_happiness })}</p>
             {pet.can_feed && tooLittleGold && errorKey !== 'error.insufficient_points' && <p className="text-sm font-medium">{t('error.notEnoughGold')}</p>}
-            <button type="button" className={primary} disabled={!canFeed} onClick={feed}>
+            <button type="button" className={food.length ? secondary : primary} disabled={!canFeed || shop.isLoading} onClick={feed}>
               {pet.fed_today ? t('fed') : !pet.can_feed ? t('full') : t('feedGold', { gold: gold(pet.food_price) })}
             </button>
           </section>

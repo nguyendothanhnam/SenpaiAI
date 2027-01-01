@@ -185,6 +185,7 @@ def test_concurrent_buy_and_use_are_once_each_and_share_legacy_meal_limit(shop):
     assert sorted(result["replayed"] for result in results) == [False, True]
     assert all(result["pet"]["satiety"] == 89 and result["quantity"] == 0 for result in results)
     with sessions.begin() as db:
+        assert db.get(PetInventory, (1, "rice_porridge")).quantity == 0
         assert pet_service.feed(db, 1, today)["pet"]["points_balance"] == 1992
         assert db.query(PointTransaction).filter(PointTransaction.amount < 0).count() == 1
         assert db.query(PetEvent).filter_by(source="food_item").count() == 1

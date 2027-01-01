@@ -379,7 +379,7 @@ try {
   await wait("document.querySelector('#profile-pet-title')?.textContent === 'Linh thú học tập'")
   await wait("document.querySelector('main [role=alert]')?.textContent.includes('Hiện không thể kết nối với dịch vụ linh thú')")
   assert.ok(await evaluate(`document.querySelector('main h1').textContent === 'Hine' && !!document.querySelector('main a[href="/pets"]')`))
-  assert.ok(await evaluate("document.querySelectorAll('main [role=tab]').length === 3 && document.querySelectorAll('main [role=tabpanel]:not([hidden])').length === 1"))
+  assert.ok(await evaluate("document.querySelectorAll('main [role=tab]').length === 4 && document.querySelectorAll('main [role=tabpanel]:not([hidden])').length === 1"))
   await wait("document.querySelectorAll('main table time').length === 30")
   await screenshot('profile-orange-desktop-outage')
   petUnavailable = false
@@ -387,6 +387,8 @@ try {
   await wait("[...document.querySelectorAll('main button')].some(button => button.textContent.includes('Đang thử lại') && button.disabled)")
   await wait("!document.querySelector('main [role=alert]')")
   await evaluate("document.querySelector('#profile-tab-overview').focus()")
+  await call('Input.dispatchKeyEvent', { type: 'keyDown', key: 'ArrowRight' })
+  await call('Input.dispatchKeyEvent', { type: 'keyUp', key: 'ArrowRight' })
   await call('Input.dispatchKeyEvent', { type: 'keyDown', key: 'ArrowRight' })
   await call('Input.dispatchKeyEvent', { type: 'keyUp', key: 'ArrowRight' })
   await wait("document.activeElement?.id === 'profile-tab-account' && document.activeElement.ariaSelected === 'true'")
@@ -485,7 +487,7 @@ try {
   }
   assert.deepEqual(actions.map(action => action.action), ['adopt'])
   await click('button', 'Cún Shiba Inu')
-  assert.ok(await evaluate(`${selector('button', 'Cho ăn · 8 Vàng')}.disabled`))
+  assert.ok(await evaluate(`${selector('button', 'Mua cháo · 8 Vàng')}.disabled`))
   assert.ok(await evaluate("document.body.innerText.includes('Bạn chưa có đủ Vàng để cho linh thú ăn.')"))
   assert.equal(actions.filter(action => action.action === 'feed').length, 0)
   await click('button', 'Đổi tên')
@@ -497,14 +499,26 @@ try {
   await wait(nameVisible('Hana'))
 
   balance = 24
+  stock.rice_porridge = 2
   await click('button', 'Làm mới')
-  const feedButton = selector('button', 'Cho ăn · 8 Vàng')
+  const bagMeal = "document.querySelector('[data-feed-item=rice_porridge]')"
+  await wait(`!!${bagMeal} && !${bagMeal}.disabled`)
+  await evaluate('(() => { const b = '+bagMeal+'; b.click(); b.click() })()')
+  await wait('!!'+bagMeal+' && '+bagMeal+'.disabled && '+bagMeal+'.textContent.includes("1")')
+  assert.equal(stock.rice_porridge, 1)
+  assert.equal(balance, 24)
+  assert.equal(actions.filter(action => action.action === 'feed').length, 0)
+  assert.equal(orderRequests.filter(row => row.path.endsWith('/feed')).length, 1)
+  pet.fed_today = false
+  await click('button', 'Làm mới')
+  const feedButton = selector('button', 'Mua cháo · 8 Vàng')
   await wait(`!!${feedButton} && !${feedButton}.disabled`)
   // Two events in one browser task, before React can update disabled state.
   await evaluate(`(() => { const meal = ${feedButton}; meal.click(); meal.click() })()`)
   await wait("document.body.innerText.includes('Đã cho ăn hôm nay') && document.body.innerText.includes('16 Vàng')")
   assert.deepEqual(actions.filter(action => action.action === 'feed'), [{ action: 'feed', day }])
   assert.equal(balance, 16)
+  assert.equal(stock.rice_porridge, 1)
   assert.equal(await evaluate("getComputedStyle(document.querySelector('.pet-character')).animationName"), 'pet-nibble')
   await media('dark', 'reduce')
   assert.equal(await evaluate("getComputedStyle(document.querySelector('.pet-character')).animationName"), 'none')
@@ -517,7 +531,7 @@ try {
   pet.fed_today = false
   lostFeedReply = true
   await click('button', 'Làm mới')
-  await click('button', 'Cho ăn · 8 Vàng')
+  await click('button', 'Mua cháo · 8 Vàng')
   await wait("document.body.innerText.includes('Đã cho ăn hôm nay') && document.body.innerText.includes('8 Vàng')")
   assert.equal(actions.filter(action => action.action === 'feed').length, 2, 'No POST retry after a lost response')
 
@@ -535,8 +549,7 @@ try {
   await click('a[href="/profile"]', 'Về hồ sơ')
   await wait("location.pathname === '/profile'")
   assert.equal(await evaluate("!!document.querySelector('#profile-pet-title')"), false)
-  await call('Page.navigate', { url: base + '/settings' })
-  await click('a[href="/pets"]', 'Quản lý linh thúXem trạng thái, chăm sóc hoặc tạm dừng linh thú.')
+  await call('Page.navigate', { url: base + '/pets' })
   await click('button', 'Tiếp tục nuôi linh thú')
   await wait("document.body.innerText.includes('Linh thú đã hoạt động trở lại.')")
 
@@ -556,6 +569,7 @@ try {
   await verifyWidth(390)
   await screenshot('cat-phone-light-en')
 
+  delete stock.rice_porridge
   pet.level = 3
   await click('a[href="/pets/shop"]', 'Companion shop')
   await wait("document.querySelector('#pet-shop-title')?.textContent === 'Companion shop' && document.body.innerText.includes('You need 58 Gold more.')")
@@ -589,7 +603,7 @@ try {
   await evaluate(`${hat}.click(); ${hat}.click()`)
   await wait("!!document.querySelector('[role=alertdialog]')")
   await click('[role=alertdialog] button', 'Cancel')
-  assert.equal(orderRequests.length, 0)
+  assert.equal(orderRequests.filter(row => row.path.endsWith('/purchases')).length, 0)
 
   loseOrderReply = true
   await wait(`!${hat}.disabled`)
@@ -599,12 +613,13 @@ try {
   await evaluate(`(() => { const button = ${confirm}; button.click(); button.click() })()`)
   await wait("document.querySelector('[role=alert]')?.textContent.includes('could not be confirmed')")
   assert.equal(balance, 60)
-  assert.equal(orderRequests.length, 1)
+  assert.equal(orderRequests.filter(row => row.path.endsWith('/purchases')).length, 1)
   assert.equal(stock.ribbon_hat, 1)
   await call('Page.reload')
   await click('button', 'Retry request')
   await wait("document.body.innerText.includes('Purchase confirmed.') && document.body.innerText.includes('60 Gold')")
-  assert.deepEqual(orderRequests[0], orderRequests[1])
+  const purchases = orderRequests.filter(row => row.path.endsWith('/purchases'))
+  assert.deepEqual(purchases[0], purchases[1])
   assert.equal(balance, 60)
   assert.equal(stock.ribbon_hat, 1)
 
@@ -628,12 +643,12 @@ try {
   await wait("document.body.innerText.includes('Activated for an eligible round.') && document.body.innerText.includes('Ready for an eligible round')")
   assert.equal(equipped.timer, 'time_ticket')
   assert.equal(stock.time_ticket, 1, 'Activation equips the ticket; the server spends it when opening a round')
-  const feedStock = "document.querySelector('[aria-label=\"Feed Pumpkin bites\"]')"
+  const feedStock = "document.querySelector('[aria-label=\"Feed 1 Pumpkin bites from bag\"]')"
   await wait(`!!${feedStock} && !${feedStock}.disabled`)
   await evaluate(`(() => { const button = ${feedStock}; button.click(); button.click() })()`)
   await wait("document.body.innerText.includes('+3 companion EXP next eligible study activity today')")
   await wait("!!document.querySelector('svg.pet-avatar[data-animation=eating]')")
-  assert.equal(orderRequests.filter(request => request.path.endsWith('/feed')).length, 1)
+  assert.equal(orderRequests.filter(request => request.path.endsWith('/feed')).length, 2)
   assert.equal(stock.pumpkin_bites, 0)
   assert.equal(balance, 60)
   await click('a[href="/pets"]', 'Back to companion')
@@ -681,7 +696,9 @@ try {
   await wait("document.documentElement.dataset.theme === 'sakura' && !!document.querySelector('main [role=tab]')")
   await evaluate(`document.querySelector('button[aria-label="Switch to light theme"]').click()`)
   await wait("!document.documentElement.classList.contains('dark')")
-  await wait("document.querySelectorAll('#profile-panel-overview progress').length === 2 && document.querySelector('main header').innerText.includes('1 day')")
+  await evaluate("document.getElementById('profile-tab-overview').click()")
+  await wait("document.querySelectorAll('#profile-panel-overview progress').length === 2")
+  await wait(`[...document.querySelectorAll('main header dl dd')].some(el => el.textContent.trim() === '${done ? '1 day' : '0 days'}')`)
   await verifyWidth(1440)
   await screenshot('profile-pink-desktop-overview')
   await click('main a[href="/pets"]', 'Open companion page')
