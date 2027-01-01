@@ -46,7 +46,16 @@ class Settings(BaseSettings):
     payment_alert_stuck: int = Field(5, ge=1)
     payment_alert_discrepancies: int = Field(1, ge=1)
     payment_alert_error_percent: int = Field(20, ge=1, le=100)
-    momo_partner_code: str = ""
+    payment_global_daily_limit_vnd: int = Field(1_000_000, ge=1000)
+    payment_live_trial: bool = True
+    momo_sandbox_api: str = "https://test-payment.momo.vn"
+    momo_live_api: str = "https://payment.momo.vn"
+    momo_request_type: str = "captureWallet"
+
+    @property
+    def momo_partner_code(self):
+        return os.environ.get("MOMO_PARTNER_CODE", "")
+
     momo_redirect_url: str = ""
     momo_ipn_url: str = ""
     momo_health_order_id: str = ""

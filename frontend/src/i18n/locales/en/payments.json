@@ -1,4 +1,23 @@
 {
+  "wallet": {
+    "onDevice": "After you return, the app checks your order with the server.",
+    "autoCheck": "Your order is checked automatically until the deadline. If charged, do not scan again.",
+    "title": "Pay with MoMo",
+    "open": "Open the MoMo app.",
+    "scan": "Choose Scan and scan this order’s QR code.",
+    "verify": "Check the amount and recipient before confirming. Pay only once.",
+    "remaining": "Time left",
+    "image": "MoMo payment QR code for this order",
+    "noSession": "This wallet session is unavailable. Check the order status before continuing.",
+    "ended": "The scan window has closed. If you were charged, check this order before placing another one.",
+    "noQr": "The QR code is unavailable. You can still open the MoMo payment page.",
+    "browser": "Open payment page",
+    "launch": "Open MoMo",
+    "paid": "I’ve paid, check again",
+    "cannotOpen": "Could not open the wallet or browser. Check the order again.",
+    "another": "Scan from another phone",
+    "closed": "Checkout is unavailable for this account. Check your history for existing orders."
+  },
   "overview": "Overview",
   "currentPlan": "Current plan",
   "emptyCatalogHelp": "You can still use your current plan. Check back later for new offers.",
@@ -261,5 +280,7 @@
     "remote_cancelled": "Cancelled",
     "remote_expired": "Expired",
     "remote_unavailable": "Gateway unavailable"
-  }
+  },
+  "openingSoon": "Payments coming soon",
+  "trialPrice": "Trial price"
 }

@@ -1,4 +1,37 @@
 {
+  "rollout": {
+    "changes": "Add IDs {{added}}. Remove IDs {{removed}}.",
+    "issues": "Show only discrepancies on this page",
+    "none": "No discrepancies on this page.",
+    "title": "Payment controls",
+    "paused": "Checkout paused",
+    "trial": "Limited live trial",
+    "open": "Checkout enabled by admin",
+    "scope": "Provider {{provider}} · Revision {{version}}",
+    "configured": "Configured environment",
+    "order_limit": "Per order",
+    "user_daily_limit": "Per person per day",
+    "global_daily_limit": "System total per day",
+    "limits": "The server sets these limits. Cancelled orders also count towards daily limits.",
+    "members": "Trial list · {{count}} accounts",
+    "account": "Email or username",
+    "add": "Add / remove",
+    "remove": "Remove account {{id}}",
+    "badId": "No eligible match or the list has reached 500 accounts.",
+    "restricted": "Only listed accounts can create live orders. An empty list blocks all trial purchases.",
+    "inactive": "Membership is enforced when the corresponding gateway runs in live mode.",
+    "draft": "The list has unsaved edits. The emergency switch changes checkout status only.",
+    "stop": "Emergency stop",
+    "impact": "Applies to {{provider}}. Pausing blocks new and resumed checkouts. Existing codes may still be paid. Notifications and reconciliation continue.",
+    "reason": "Reason for change (required)",
+    "pause": "Pause checkout",
+    "resume": "Resume checkout",
+    "save": "Save trial list",
+    "reload": "Discard edits and reload",
+    "lookupHint": "Enter the exact email or username. An existing member will be marked for removal. Review changes before saving.",
+    "enabled": "Active",
+    "unavailable": "Ineligible"
+  },
   "userDetail": {
     "back": "Back to users",
     "currentPlan": "Current plan",
@@ -380,6 +413,7 @@
     "ai_order_cancel": "Cancel order",
     "ai_subscription_granted": "Grant subscription",
     "ai_subscription_revoked": "Revoke subscription",
+    "ai_payment_controls_changed": "Change payment controls",
     "ai_refund_requested": "Request refund",
     "ai_refund_result": "Refund result",
     "ai_refund_timeout": "Refund confirmation overdue",
@@ -390,6 +424,8 @@
     "ai_subscription_free_return": "Confirm return to the free plan"
   },
   "failures": {
+    "payment_control_conflict": "The controls have changed. Reload before confirming.",
+    "invalid_payment_users": "Check the IDs. Only active learner accounts can be added.",
     "shop_default_protected": "Keep the default theme free and available.",
     "shop_invalid_offer": "Check the offer price and dates. The end must be in the future.",
     "shop_invalid_price": "Price outside the configured range.",
@@ -427,7 +463,16 @@
     "shop_preview_required": "Review the processed image and confirm again.",
     "shop_use_transition": "Use Manage status to change availability.",
     "shop_storage": "The server could not access the image directory.",
-    "shop_upload_timeout": "The upload timed out. Retry on a stable connection."
+    "shop_upload_timeout": "The upload timed out. Retry on a stable connection.",
+    "momo_minimum_1000": "MoMo requires at least VND 1,000 per order.",
+    "momo_maximum_exceeded": "MoMo allows up to VND 50,000,000 per order.",
+    "trial_pending_orders": "Resolve pending trial orders before changing the price.",
+    "use_price_publication": "Use Change price and duration to end trial pricing.",
+    "price_source_changed": "Version or user count changed. Reload and confirm again.",
+    "price_schedule_exists": "Resolve the scheduled activation first.",
+    "price_unchanged": "This price and term are already active.",
+    "short_trial_only": "Only trial versions may last less than 30 days.",
+    "offer_key_conflict": "Request already used. Reload this page."
   },
   "auditLog": {
     "hour": "Time",
@@ -559,6 +604,7 @@
       "ai_order_cancel": "cancelled",
       "ai_subscription_granted": "granted access for",
       "ai_subscription_revoked": "revoked access for",
+      "ai_payment_controls_changed": "changed payment controls for",
       "ai_refund_requested": "requested a refund for",
       "ai_refund_result": "recorded the refund result for",
       "ai_refund_timeout": "flagged an overdue refund for",
@@ -654,7 +700,8 @@
       "background": "Background",
       "max_input_tokens": "Maximum input tokens",
       "max_output_tokens": "Maximum output tokens",
-      "preserved_accounts": "Accounts retaining previous policy"
+      "preserved_accounts": "Accounts retaining previous policy",
+      "tester_ids": "Tester IDs"
     },
     "values": {
       "active": "Active",
@@ -829,5 +876,19 @@
     "unavailableGateway": "Query failed",
     "alert": "Threshold reached",
     "price": "The payment environment is shown at checkout."
+  },
+  "pricing": {
+    "title": "Change price and duration",
+    "trial": "Trial price",
+    "official": "Official price",
+    "kind": "Price type",
+    "amount": "Price (VND)",
+    "days": "Duration (days)",
+    "minimum": "MoMo accepts {{min}} to {{max}}. Terms shorter than 30 days are for testing only.",
+    "short": "Short trial · {{count}} day(s)",
+    "review": "Review and activate",
+    "blocked": "There are {{count}} pending orders. Resolve them or wait for expiry, then refresh.",
+    "confirm": "End sales of version {{version}} ({{count}} current users) at {{old}}. Activate the new version now at {{price}} for {{days}} days. Previous purchases retain their original price and benefits.",
+    "impact": "{{count}} users on this version"
   }
 }

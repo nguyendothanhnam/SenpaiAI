@@ -36,6 +36,10 @@ TRANSITIONS = {
 
 def event(db, order, kind, now, state=None):
     old = order.state
+    if state and state not in OPEN and order.provider in ("momo", "momo_live"):
+        task = db.get(m.PaymentCheck, order.code)
+        if task:
+            task.wallet_session = None
     if state:
         if state not in TRANSITIONS.get(old, set()):
             raise HTTPException(409, "invalid_order_transition")
@@ -160,6 +164,9 @@ def create_order(db, user_id, package_code, version, request_key, *, agreement, 
             or not re.fullmatch("[a-zA-Z0-9_-]{8,64}", request_key) or type(version) is not int
             or version < 1 or version > 2147483647 or not re.fullmatch("[a-z][a-z0-9-]{0,31}", package_code)):
         raise HTTPException(422, "invalid_order")
+    from .momo_gateway import contains_credentials
+    if contains_credentials(request_key):
+        raise HTTPException(422, "invalid_order")
     lock_access_changes(db)
     now = now or utc_now()
     user = db.get(m.User, user_id, populate_existing=True)
@@ -180,6 +187,8 @@ def create_order(db, user_id, package_code, version, request_key, *, agreement, 
         m.AiOrderRequest.user_id == user_id, m.AiOrderRequest.created_at > now - timedelta(minutes=1)))
     if count >= settings.payment_orders_per_minute:
         raise HTTPException(429, "order_rate_limit")
+    from .payment_controls import guard
+    guard(db, user_id)
     plans.apply_due(db, now)
     package = plans.get_package(db, package_code)
     plan = plans.current_row(db, package_code)
@@ -230,8 +239,13 @@ def create_order(db, user_id, package_code, version, request_key, *, agreement, 
 def checkout(order, client_ip, db=None):
     # Pending orders retain their original provider. A configuration switch cannot re-route them.
     url = None
+    wallet = {}
     if order.state == "pending":
         if db is not None:
+            from .payment_controls import guard
+            guard(db, order.user_id)
+            if order.amount > settings.payment_limit_vnd:
+                raise HTTPException(409, "payment_limit_exceeded")
             receipt = db.get(m.OrderRecord, order.code)
             if not receipt or not receipt.accepted_at:
                 raise HTTPException(409, "missing_agreement")
@@ -240,12 +254,16 @@ def checkout(order, client_ip, db=None):
         adapter = gateway(order.provider)
         if order.provider in ("momo", "momo_live"):
             from .payment_operations import open_session
-            url = open_session(db, order, adapter)
+            from .momo_session import present
+            session = open_session(db, order, adapter)
+            if session:
+                wallet = present(session)
+                url = wallet["redirect"]
         else:
             url = adapter.checkout(order, client_ip)
     return {"code": order.code, "amount": order.amount, "currency": order.currency,
             "sandbox": order.sandbox, "mode": mode(), "provider": order.provider,
-            "state": order.state, "expires_at": stamp(order.expires_at), "redirect": url}
+            "state": order.state, "expires_at": stamp(order.expires_at), "redirect": url, **wallet}
 
 
 def queue(db, uid, now):
@@ -339,18 +357,40 @@ def receive(db, provider, fields, now=None):
     if not order or order.provider != provider or order.sandbox != (provider != "momo_live") or not order.amount:
         return "01"
     if provider in ("momo", "momo_live"):
-        from .payment_operations import validate_time
+        from .momo_gateway import matches_order
+        from .payment_operations import validate_time, mark
+        task = db.get(m.PaymentCheck, order.code)
+        if not task or not matches_order(fields, order.code, task.checkout_attempted):
+            return "97"
         if not validate_time(order, fields, now):
+            if data.state == "paid" and order.state in OPEN:
+                mark(db, order, "gateway_review", data.amount)
             return "97"
         if data.state != "paid" and order.state not in OPEN:
             return "02"
         if (data.amount, data.currency) != (order.amount, order.currency):
-            from .payment_operations import mark
+            if task.issue != "amount_or_currency_mismatch":
+                event(db, order, "amount_or_currency_mismatch", now)
             mark(db, order, "amount_or_currency_mismatch", data.amount)
             return "04"
+        if (data.state == "paid" and order.state in OPEN and utc(order.expires_at) > now
+                and fields["responseTime"] >= int(utc(order.expires_at).timestamp()*1000)):
+            mark(db, order, "late_payment", data.amount)
+            return "00"
+        if data.transaction != "0" and task.observed_txn and task.observed_txn != data.transaction:
+            if data.state == "paid" and order.state not in OPEN and order.state not in {"paid", "refunded", "partially_refunded"}:
+                mark(db, order, "unexpected_payment", data.amount)
+                return "99"
+            if not order.review:
+                event(db, order, "transaction_conflict", now)
+            mark(db, order, "transaction_conflict", data.amount)
+            return "99"
+        if data.transaction != "0":
+            task.observed_txn = data.transaction
         if data.state in {"pending", "review"}:
-            if data.state == "review" and order.state in OPEN:
-                order.review = order.review or "gateway_review"
+            if data.state == "review" and order.state in OPEN and not order.review:
+                mark(db, order, "gateway_review", data.amount)
+                event(db, order, "gateway_review", now)
             return "00"
     if provider not in ("momo", "momo_live"):
         event(db, order, "notification", now)
@@ -359,6 +399,11 @@ def receive(db, provider, fields, now=None):
             order.review = "amount_or_currency_mismatch"
         event(db, order, "invalid_amount_or_currency", now)
         return "04"
+    return settle(db, provider, data, order, now, signed=True)
+
+
+def settle(db, provider, data, order, now, *, signed):
+    """Shared by IPN and authenticated order query. Caller holds the access and order locks."""
     expire_order(db, order, now)
     # VNPAY may use transaction number 0 on unsuccessful attempts.
     txn = data.transaction if data.transaction != "0" else "failed-" + order.code
@@ -373,15 +418,19 @@ def receive(db, provider, fields, now=None):
             event(db, order, "duplicate", now)
         return "02"
     if provider in ("momo", "momo_live"):
-        event(db, order, "notification", now)
+        event(db, order, "notification" if signed else "query_confirmed", now)
     payment = m.AiPayment(order_code=order.code, provider=provider, transaction_id=txn, amount=data.amount,
-                          currency=data.currency, state=data.state, signature_valid=True, created_at=now,
+                          currency=data.currency, state=data.state, signature_valid=signed, created_at=now,
                           summary={"outcome": data.state, "sandbox": mode() != "live"})
     db.add(payment)
     db.flush()
     if data.state == "paid":
-        if order.state != "pending" or not order.user_id or order.review in {"transaction_conflict", "missing_gateway_payment"}:
-            order.review = "late_payment" if order.state == "expired" else "unexpected_payment"
+        blocked = {"transaction_conflict", "missing_gateway_payment"}
+        if provider in ("momo", "momo_live"):
+            blocked.update(("amount_or_currency_mismatch", "late_payment"))
+        if order.state != "pending" or not order.user_id or order.review in blocked:
+            if order.state != "pending":
+                order.review = "late_payment" if order.state == "expired" else "unexpected_payment"
             event(db, order, order.review, now)
         else:
             if order.review in {"amount_or_currency_mismatch", "gateway_review", "missing_local_payment", "payment_support"}:
@@ -436,6 +485,9 @@ def refund_order(db, actor_id, code, amount, reason, confirm, request_key):
             or type(amount) is not int or amount < 1 or not isinstance(request_key, str)
             or not re.fullmatch("[a-zA-Z0-9_-]{8,64}", request_key)):
         raise HTTPException(422, "invalid_refund")
+    from .momo_gateway import contains_credentials
+    if contains_credentials(reason) or contains_credentials(request_key):
+        raise HTTPException(422, "invalid_refund")
     lock_access_changes(db)
     if not (actor := db.get(m.User, actor_id, populate_existing=True)) or not is_ai_admin(actor):
         raise HTTPException(403, "forbidden")
@@ -455,7 +507,7 @@ def refund_order(db, actor_id, code, amount, reason, confirm, request_key):
     total = sum(r.amount for r in refunds if r.state == "succeeded")
     if amount > order.amount - total or order.review or any(r.state in {"pending", "review"} for r in refunds):
         raise HTTPException(409, "refund_unavailable")
-    if order.provider in ("momo", "momo_live") and amount < 1000:
+    if order.provider in ("momo", "momo_live") and not 1000 <= amount <= 50_000_000:
         raise HTTPException(422, "invalid_refund")
     adapter = gateway(order.provider)
     payment = db.scalar(select(m.AiPayment).where(m.AiPayment.order_code == code, m.AiPayment.state == "paid"))

@@ -1,13 +1,14 @@
 import { useTheme } from '../../theme/ThemeProvider'
 import { planLabel } from '../../../../frontend/src/features/aiPackageLabels'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { MoMoCheckout } from './MoMoCheckout'
 import { AppState, Linking, Pressable, TextInput, View } from 'react-native'
 import { uuid } from 'expo'
 import { useQuery, useQueryClient } from 'react-query'
 import { useTranslation } from 'react-i18next'
 import { aiPlanQueryKey } from '../../../../shared-games/ai-plans'
 import {
-  dateTime, money, resultKind, isSettled, pollTimeout,
+  dateTime, money, resultKind, isSettled, pollTimeout, isWallet, validCode, walletSession, walletPolling,
   policies, languageOf, supportLabels, type OrderDetail, type Seller, type Publication, type Policy,
   comparePlans, isCurrent, matrixFeatures, type Listing, type LimitKey, type FreeReturn,
   type Offer, type Term, type Checkout,
@@ -77,6 +78,7 @@ function PlanCard({ offer, current, select, view, quote, limits, features, refre
   return <Card>
     <Title>{name}</Title>
     {offer.popular && <AppText style={{fontWeight:'700'}}>{t('popular')}</AppText>}
+    {offer.trial_price && <AppText style={{fontWeight:'700'}}>{t('trialPrice')}</AppText>}
     {current && <AppText>{t('activePlan')}</AppText>}
     <AppText style={{fontWeight:'700',fontSize:20}}>{amount(offer.price_vnd)}</AppText>
     <Muted>{offer.fallback ? t('compare.ongoing') : duration(offer)}</Muted>
@@ -92,7 +94,8 @@ function PlanCard({ offer, current, select, view, quote, limits, features, refre
       {!value ? <Muted>{t('compare.no')}</Muted> : <AppText>{value.mode === 'standard'
         ? t('compare.yes') : value.family || t('mode.' + value.mode)}</AppText>}
     </View>)}
-    {current ? <>
+    {offer.checkout_allowed === false && offer.price_vnd > 0 ?
+      <Button title={t('openingSoon')} disabled onPress={()=>undefined}/> : current ? <>
       <Button disabled title={t('compare.using')} onPress={()=>{}} />
       {!offer.fallback && offer.preview.action === 'renew' &&
         <Button title={pending ? t('pendingExists') : t('choose.renew')}
@@ -127,8 +130,8 @@ export function Current({uid,compact=false}: {uid:number; compact?: boolean}) {
   </>
 }
 
-function CheckoutButton({ send, price, label, view, refresh }: {
-  send: () => Promise<Checkout>; price: number; label: string; view: SelectOrder; refresh: () => void
+function CheckoutButton({ send, price, label, view, refresh, wallet = false }: {
+  send: () => Promise<Checkout>; price: number; label: string; view: SelectOrder; refresh: () => void; wallet?: boolean
 }) {
   const { t } = useCopy()
   const { t: mobile } = useTranslation('mobile')
@@ -148,7 +151,8 @@ function CheckoutButton({ send, price, label, view, refresh }: {
     try {
       const order = await send()
       if (!mounted.current) return
-      const url = browserUrl(order, price, apiConfiguration.url)
+      if (!validCode(order.code) || order.amount !== price) throw Error('invalid_checkout')
+      const url = isWallet(order.provider) ? null : browserUrl(order, price, apiConfiguration.url)
       view(order.code)
       refresh()
       if (url) await Linking.openURL(url)
@@ -163,7 +167,7 @@ function CheckoutButton({ send, price, label, view, refresh }: {
     }
   }
   return <>
-    {price > 0 && <Muted>{mobile('checkoutBrowser')}</Muted>}
+    {price > 0 && <Muted>{wallet ? t('wallet.onDevice') : mobile('checkoutBrowser')}</Muted>}
     {!!error && <ErrorNotice message={t(error)} />}
     <Button variant="primary" title={busy ? t('creating') : label} disabled={busy} onPress={()=>void start()} />
   </>
@@ -289,21 +293,23 @@ function Contact({uid,view}: {uid:number;view:()=>void}) {
   </Card>
 }
 
-function Confirmation({ offer, close, view, refresh, live, publication }: {
+function Confirmation({ offer, close, view, refresh, live, publication, wallet }: {
   publication: Publication
   live: boolean
+  wallet: boolean
   offer: Offer; close: () => void; view: SelectOrder; refresh: () => void
 }) {
   const {t,date,amount,duration} = useCopy()
   const {lang} = useCopy()
   const [accepted,setAccepted] = useState(false)
   const {preview} = offer
+  const {package_code,version} = offer
   const send = useMemo(() => purchaseAttempt(async key => {
-    const order = await payments.create(offer,key,{accepted:true,language:languageOf(lang),version:publication.version})
+    const order = await payments.create({package_code,version},key,{accepted:true,language:languageOf(lang),version:publication.version})
     if (order.sandbox === live) throw Error('environment_changed')
     return order
   }, uuid.v4()),
-    [offer.package_code,offer.version,live,lang,publication.version])
+    [package_code,version,live,lang,publication.version])
   return <Card>
     <Title>{t('confirmTitle')}</Title>
     <AppText>{planLabel(t, offer.package_code, offer.display_name)} · {t('version',{version:offer.version})}</AppText>
@@ -322,7 +328,7 @@ function Confirmation({ offer, close, view, refresh, live, publication }: {
         <AppText>{accepted ? '☑' : '☐'}</AppText>
         <View style={{flex:1}}><AppText>{t('sales.agree')}</AppText></View>
       </Pressable>
-      {accepted && <CheckoutButton send={send} price={offer.price_vnd} view={view} refresh={refresh}
+      {accepted && <CheckoutButton wallet={wallet} send={send} price={offer.price_vnd} view={view} refresh={refresh}
         label={offer.price_vnd ? t('pay',{amount:amount(offer.price_vnd)}) : t('activate')} />}
     </>}
     <Button title={t('change')} onPress={close}/>
@@ -356,19 +362,55 @@ function History({uid,view}: {uid:number;view:SelectOrder}) {
   </>
 }
 
+function CancelPending({row,done}: {row:OrderDetail; done:(value:OrderDetail)=>void}) {
+  const {t,amount} = useCopy()
+  const {colors} = useTheme()
+  const [open,setOpen] = useState(false)
+  const [reason,setReason] = useState('')
+  const [error,setError] = useState(false)
+  const [busy,setBusy] = useState(false)
+  const lock = useRef(false)
+  async function confirm() {
+    if (lock.current || !reason.trim()) return
+    lock.current = true
+    setBusy(true)
+    try { done(await payments.cancel(row.code,reason)) }
+    catch { setError(true) }
+    finally { setBusy(false); lock.current=false }
+  }
+  if (!open) return <Button title={t('cancel')} onPress={()=>setOpen(true)}/>
+  return <Card>
+    <Title>{t('cancelTitle')}</Title>
+    <AppText>{t('cancelOrder',{name:planLabel(t,row.package_code,row.display_name),amount:amount(row.amount)})}</AppText>
+    <AppText selectable>{row.code}</AppText>
+    <AppText>{t('reason')}</AppText>
+    <TextInput accessibilityLabel={t('reason')} value={reason} onChangeText={setReason}
+      editable={!busy} multiline maxLength={500}
+      style={{color:colors.text,borderColor:colors.border,borderWidth:1,borderRadius:12,padding:10,minHeight:74}}/>
+    {error && <AppText accessibilityRole="alert">{t('cancelError')}</AppText>}
+    <Button disabled={busy} title={t('keep')} onPress={()=>{setOpen(false);setError(false)}}/>
+    <Button disabled={busy || !reason.trim()} title={t('cancelConfirm')} onPress={()=>void confirm()}/>
+  </Card>
+}
+
 function Detail({uid,code,refresh}: {uid:number;code:string;refresh:()=>void}) {
   const {t,date,amount,duration} = useCopy()
+  const client = useQueryClient()
+  const started = useRef(Date.now())
   const [stopped,setStopped] = useState(false)
   const [round,setRound] = useState(0)
   const query = useQuery([...billingKey(uid),'order',code], ({signal})=>payments.detail(code,signal), {
     cacheTime:0, retry:false, refetchOnMount:'always', refetchOnWindowFocus:false,
-    refetchInterval: row => pollInterval(row,stopped),
+    refetchInterval: row => row && isWallet(row.provider) ? walletPolling(row,started.current)
+      : pollInterval(row,stopped),
   })
   const row = query.data
   const kind = row && resultKind(row)
   const pending = kind === 'pending'
+  const wallet = pending && isWallet(row?.provider)
   const {refetch} = query
   const check = useCallback(() => {
+    started.current = Date.now()
     setStopped(false)
     setRound(v=>v+1)
     void refetch()
@@ -393,7 +435,7 @@ function Detail({uid,code,refresh}: {uid:number;code:string;refresh:()=>void}) {
     <Card>
       <View accessibilityLiveRegion="polite"><Title>{t('states.'+kind)}</Title></View>
       <AppText>{t('outcome.'+kind)}</AppText>
-      {pending && <Muted>{stopped ? t('waitEnded') : t('polling')}</Muted>}
+      {pending && <Muted>{wallet ? t('wallet.autoCheck') : stopped ? t('waitEnded') : t('polling')}</Muted>}
       <AppText>{planLabel(t, row.package_code, row.display_name)} · {t('version',{version:row.version})}</AppText>
       <AppText>{t('total')} · {amount(row.amount)}</AppText>
       {row.refunded > 0 && <AppText>{t('refundTotal')} · {amount(row.refunded)}</AppText>}
@@ -407,14 +449,20 @@ function Detail({uid,code,refresh}: {uid:number;code:string;refresh:()=>void}) {
         <Muted>{t('validFrom')} · {date(row.subscription.starts_at)}</Muted>
         <Muted>{t('validTo')} · {date(row.subscription.ends_at)}</Muted>
       </>}
-      {(pending || kind === 'review') && <Button disabled={query.isFetching} onPress={check}
+      {((pending && !walletSession(row)) || kind === 'review') && <Button disabled={query.isFetching} onPress={check}
         title={query.isFetching ? t('checking') : t('checkAgain')}/>}
       {pending && !row.sandbox && <Title>{t('liveConfirm')}</Title>}
       <RecordInfo row={row}/>
       {pending && row.consent === null && <Muted>{t('sales.legacyPending')}</Muted>}
-      {pending && row.consent !== null && row.state === 'pending' && <CheckoutButton label={t('resume')} price={row.amount}
+      {pending && row.consent !== null && row.state === 'pending' && !walletSession(row) &&
+        row.payment_mode !== 'disabled' && !row.payment_paused && <CheckoutButton wallet={wallet} label={t('resume')} price={row.amount}
         send={()=>payments.resume(code)} view={()=>{}} refresh={check}/>}
     </Card>
+    {wallet && <MoMoCheckout order={row} recheck={check} checking={query.isFetching}/>}
+    {pending && <CancelPending row={row} done={value=>{
+      client.setQueryData([...billingKey(uid),'order',code],value)
+      void query.refetch()
+    }}/>}
     {row.amount > 0 && <Help key={row.code} initial={row.code}/>}
     {isSettled(row.state) && <Current uid={uid}/>}
   </>
@@ -425,11 +473,24 @@ function CatalogView({uid,view,refresh}: {uid:number;view:SelectOrder;refresh:()
   const [selected,setSelected] = useState<Offer>()
   const offers = useQuery([...billingKey(uid),'offers'], ({signal})=>payments.offers(signal), {retry:1})
   const membership = useQuery([...billingKey(uid),'subscription'], ({signal})=>payments.membership(signal), {retry:1})
+  const eligibility = useQuery([...billingKey(uid),'eligibility',offers.data?.payment_provider],
+    ({signal})=>payments.mode(signal), {
+      enabled:offers.data?.payment_provider==='momo',retry:false,cacheTime:0,refetchInterval:30000,
+    })
   const matrix = offers.data && comparePlans(offers.data)
   const current = membership.data?.current
+  if (selected && offers.data?.items.find(row=>row.package_code===selected.package_code)?.checkout_allowed === false)
+    return <Button title={t('openingSoon')} onPress={()=>setSelected(undefined)}/>
   if (selected && !offers.data?.publication) return <ErrorNotice message={t('sales.changed')} retry={()=>{setSelected(undefined);void offers.refetch()}}/>
+  if (selected?.price_vnd && offers.data?.payment_provider === 'momo' &&
+      (!eligibility.data?.can_checkout || eligibility.isError || eligibility.data.payment_mode !== offers.data.payment_mode)) {
+    return <Card>
+      <AppText>{t(eligibility.isLoading ? 'loading' : 'wallet.closed')}</AppText>
+      <Button title={t('change')} onPress={()=>setSelected(undefined)}/>
+    </Card>
+  }
   if (selected && offers.data?.publication && offers.data.payment_mode !== 'disabled') return <Confirmation
-    key={[offers.data.payment_mode,lang,offers.data.publication.version].join('/')} publication={offers.data.publication} live={offers.data?.payment_mode === 'live'} offer={selected} close={()=>setSelected(undefined)} view={view} refresh={refresh} />
+    key={[offers.data.payment_mode,lang,offers.data.publication.version].join('/')} publication={offers.data.publication} wallet={offers.data.payment_provider==='momo'} live={offers.data?.payment_mode === 'live'} offer={selected} close={()=>setSelected(undefined)} view={view} refresh={refresh} />
   return <>
     <Current uid={uid} compact />
     <Title>{t('catalog')}</Title>
@@ -464,6 +525,8 @@ export function PaymentsScreen({uid,initialCode,history}: Props) {
   return <Screen key={tab + (code || '')}>
     <Card>
       <AppText style={{fontWeight:'700'}}>{t('modeLabel.' + (environment.data?.payment_mode ?? (environment.data?.sandbox ? 'sandbox' : 'loading')))}</AppText>
+      {environment.data?.payment_mode==='disabled' && environment.data.configured_mode &&
+        <Muted>{t('modeLabel.'+environment.data.configured_mode)}</Muted>}
       <View style={{flexDirection:'row',flexWrap:'wrap',gap:8}}>
         <Button title={t('catalog')} selected={tab==='catalog'} onPress={()=>setTab('catalog')} />
         <Button title={t('history')} selected={tab==='history'} onPress={()=>setTab('history')} />

@@ -22,6 +22,9 @@ assert.ok(chrome, 'Set PLANS_CHROME_BIN to a Chrome or Chromium executable')
 const apiRequests = []
 const source = `
 import React from 'react'
+import PaymentMonitor from '/src/features/adminAi/PaymentMonitor.tsx'
+import DialogHost from '/src/components/feedback/AppDialogHost.tsx'
+import '/src/features/adminAi/admin.css'
 import {createRoot} from 'react-dom/client'
 import {QueryClientProvider,QueryClient} from 'react-query'
 import {MemoryRouter, Routes, Route} from 'react-router-dom'
@@ -61,10 +64,23 @@ const detail = {...active, code, state:'paid', amount:49000, subscription:null, 
   consent:{version:publication.version,at:expiry,language:'vi',publication},
   receipt:{number:'BN-'+code,buyer:{account:'sample'},seller:publication.seller,draft:true,
     words:{vi:'Bốn mươi chín nghìn đồng',en:'Forty-nine thousand dong'}}}
+const wallet = location.search.includes('wallet')
+const paused = location.search.includes('paused')
+if(wallet) {
+  Object.assign(detail, {provider:'momo',payment_mode:'sandbox',payment_provider:'momo',state:'pending',
+    expires_at:new Date(Date.now()+123000).toISOString(),paid_at:null,receipt:null,refunds:[],
+    redirect:'https://test-payment.momo.vn/v2/gateway/pay?t=offline',
+    deeplink:'momo://app?action=payWithApp&sid=fixture',qr_png:'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAQgAAAEICAAAAACGnTUjAAACQElEQVR42u3cS27DMAwFQN//0i3QZTcRf7IVj3YJYlma1QNJ5Pqx/taFAAQIECBAgAABAgQIECBAgAABAgQIECBAgAABAgQIECBAgHgtxJVc/59ffc+n76vnAQECBAgQIEDsh1gOJosQWcjqeUCAAAECBAgQ90FkD54NTN3nAQECBAgQIECcCxENTN37gwABAgQIECDOgfgUlLL7gAABAgQIECDOg+iGizaIju90gQABAgQIEC+E6Bo4nSrEHDd5CwIECBAgQLwAontFg1U0QKXPBQIECBAgQIBoh1gdAO0uvGT32ZYsQYAAAQIECBDhRsnqi7JBqFqoGWvwgAABAgQIECDGIaIDp12/qxZwQIAAAQIECBD7GjxdANUB1S4gECBAgAABAsR+iGrAWi2gTAU4ECBAgAABAsQcRPYiUaju97Q3eECAAAECBAgQ5UB1JVc0IHU/BwIECBAgQIC4HyIcVJJBJwu9LVCBAAECBAgQIMp/yFVurCwGpOw52gIVCBAgQIAAAaItUGULOVPB67ZkCQIECBAgQIAYb+hUG0jdFwcBAgQIECBA7IPINn6mL9Y1MAICBAgQIECAmIfIXiy6TzTQlQtIIECAAAECBIjHQURBqu/NQoEAAQIECBAgng8R/RwdXE0XlECAAAECBAgQj23wdAejaHADAQIECBAgQNwHkR04XT1YVzBLBzIQIECAAAECRDvEWxYIECBAgAABAgQIECBAgAABAgQIECBAgAABAgQIECBAgAAB4mvXL5RtDGN0yVTEAAAAAElFTkSuQmCC'})
+  if(paused) Object.assign(detail,{payment_paused:true,payment_mode:'disabled',configured_mode:'sandbox'})
+  window.endOffline=()=>Object.assign(detail,{expires_at:new Date(Date.now()-5000).toISOString()})
+  window.finishOffline = ()=>Object.assign(detail,{state:'paid',qr_png:null,redirect:null,subscription:null})
+}
 api.defaults.adapter = async config => {
- const data = config.url.endsWith('/publication') ? publication :
+ const data = config.url.endsWith('/mode') ? {payment_mode:'sandbox',payment_provider:'momo',sandbox:true,can_checkout:true} :
+   config.url.endsWith('/orders') && config.method==='post' && wallet ? {...detail,mode:'sandbox'} :
+   config.url.endsWith('/publication') ? publication :
    config.url.endsWith('/orders/'+code) ? detail :
-   config.url.endsWith('/packages') ? {publication,items:plans.slice(1),comparison:plans,sandbox:true} :
+   config.url.endsWith('/packages') ? {publication,...(wallet ? {payment_provider:'momo',payment_mode:'sandbox'} : {}),items:plans.slice(1),comparison:plans,sandbox:true} :
    config.url.endsWith('/subscription') ? {current:period,upcoming:[],as_of:'2028-10-25T01:00:00Z',sandbox:true,
     return_to_free:user?{package_code:plans[0].package_code,effective_at:expiry,key:'fixture-expiry'}:null} :
    config.url.endsWith('/subscription/return-to-free') ? {key:'fixture-expiry',confirmed:true} : quota
@@ -74,8 +90,11 @@ await i18n.changeLanguage(location.search.includes('en=1')?'en':'vi')
 const client = new QueryClient({defaultOptions:{queries:{retry:false}}})
 const Page = location.search.includes('summary') ? Overview : Catalog
 const target = new URLSearchParams(location.search).get('purchase')
-const path = target==='confirm' ? '/payments/confirm/standard/1' : target==='proof' ? '/payments/orders/'+code : '/payments/'+target
-const inside = target ? React.createElement(Routes,null,React.createElement(Route,{path:'/payments/*',element:React.createElement(PaymentPage,{uid:1})})) : React.createElement(Page,{uid:1})
+const path = target==='confirm' || target==='wallet-start' ? '/payments/confirm/standard/1' : target==='wallet' || target==='wallet-paused' || target==='proof' ? '/payments/orders/'+code : '/payments/'+target
+const inside = target==='monitor' ? React.createElement('section',{className:'ai-dashboard'},
+ React.createElement('div',{className:'min-w-0 w-full',style:{gridColumn:'1/-1'}},
+  React.createElement(PaymentMonitor,{uid:100}),React.createElement(DialogHost)))
+ : target ? React.createElement(Routes,null,React.createElement(Route,{path:'/payments/*',element:React.createElement(PaymentPage,{uid:1})})) : React.createElement(Page,{uid:1})
 createRoot(document.getElementById('app')).render(React.createElement(QueryClientProvider,{client},
  React.createElement(MemoryRouter,{initialEntries:target?[path]:['/']},inside)))
 `
@@ -85,7 +104,38 @@ const server=await createServer({root,server:{host:'127.0.0.1',port:0,hmr:false}
       res.writeHead(200,{'Content-Type':'text/html; charset=utf-8'})
       res.end('<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width"><main id="app" class="pay-page space-y-4 px-3 mx-auto max-w-6xl"></main><script type="module" src="/plans-check.mjs"></script>')
     })
-  }, resolveId(id){if(id==='/plans-check.mjs')return id}, load(id){if(id==='/plans-check.mjs')return source}}]})
+  },enforce:'pre',
+  resolveId(id, importer){
+    if(id==='./api' && importer?.includes('/features/adminAi/'))return 'virtual:pay-admin'
+    if(id==='/plans-check.mjs')return id
+  },load(id){
+    if(id==='/plans-check.mjs')return source
+    if(id==='virtual:pay-admin')return `
+      const policy={provider:'momo_live',trial:true,paused:false,version:1,allowed:[31],
+        order_limit:10000,user_daily_limit:50000,global_daily_limit:150000}
+      export const root='/admin/ai'
+      export const adminSessionEvent='admin-event'
+      export function adminToken(){return null}
+      export const exportAccount=()=>{throw Error('unplanned account export')}
+      export const exportAudit=exportAccount
+      window.changes=[]
+      export function read(url){
+        if(url.endsWith('/monitor'))return {payment_provider:'momo',payment_mode:policy.paused?'disabled':'live',
+          configured_mode:'live', calls:99,stuck:1,discrepancies:1,error_percent:1,rejected:1,alerts:['discrepancies']}
+        if(url.endsWith('/controls'))return {...policy}
+        return {items:[{order:'a'.repeat(32),amount:50000,gateway_amount:49000,
+            checked:'2026-10-01T00:00:00Z',issue:'missing_local_payment',result:'paid'}],more:false}
+      }
+      export async function write(method,url,body){
+        if(url==='/payments/controls/lookup' && body.account==='learner27')return {id:27,username:'learner27',active:true}
+        if(method!=='put'||url!=='/payments/controls'||body.version!==policy.version)throw Error('wrong update')
+        window.changes.push(body)
+        Object.assign(policy,{version:policy.version+1,paused:body.paused,allowed:body.allowed})
+        return {version:policy.version}
+      }
+      export async function reconciliationFile(){}
+    `
+  }}]})
 let browser, socket, call
 try {
   await server.listen()
@@ -215,6 +265,63 @@ try {
     await call('Emulation.setEmulatedMedia',{media:'print'})
     assert.equal(await evaluate("getComputedStyle(document.querySelector('.pay-receipt')).display!=='none' && getComputedStyle(document.querySelector('.pay-receipt button')).display==='none'"),true)
     await call('Emulation.setEmulatedMedia',{media:'screen'})
+    await openPage('wallet-start',"document.querySelector('[data-action=checkout]')?.disabled")
+    await evaluate("document.querySelector('input[type=checkbox]').click()")
+    await wait("document.querySelector('[data-action=checkout]')?.disabled===false")
+    await evaluate("document.querySelector('[data-action=checkout]').click()")
+    await wait("document.querySelector('.wallet-code img')?.naturalWidth>0")
+    await verifyWidth(width)
+    await screenshot('momo-'+width)
+    assert.equal(await evaluate("document.querySelector('.wallet-checkout a').hostname"),'test-payment.momo.vn')
+    if(width===375) {
+      await evaluate('window.endOffline()')
+      await wait("!document.querySelector('.wallet-checkout img') && document.querySelector('[data-outcome=pending]')")
+      await openPage('wallet-paused',"document.querySelector('[data-outcome=pending]')")
+      assert.equal(await evaluate("document.querySelector('.wallet-checkout')"),null)
+      await openPage('wallet',"document.querySelector('.wallet-code img')?.naturalWidth>0")
+    }
+    await evaluate("window.finishOffline()")
+    await wait("document.querySelector('[data-outcome=paid]') && !document.querySelector('.wallet-checkout')")
+    await openPage('monitor',"document.querySelector('textarea') && document.querySelector('[data-control=members]')")
+    const press = selector => evaluate('document.querySelector('+JSON.stringify(selector)+').click()')
+    const input = (selector,value) => evaluate('(()=>{const el=document.querySelector('+JSON.stringify(selector)+');Object.getOwnPropertyDescriptor(Object.getPrototypeOf(el),"value").set.call(el,'+JSON.stringify(value)+');el.dispatchEvent(new Event("input",{bubbles:true}))})()')
+    assert.ok(await evaluate("document.querySelector('[data-control=emergency]').disabled"))
+    await input("form input[type=text]","learner27")
+    await press("form button")
+    await wait("document.querySelectorAll('li button').length===2")
+    await input('textarea','Verify wallet rollout')
+    await screenshot('controls-'+width)
+    await verifyWidth(width)
+    await press('[data-control=members]')
+    await wait("document.querySelector('[role=alertdialog]')?.innerText.includes('27')")
+    assert.equal(await evaluate('window.changes.length'),0)
+    await press('[role=alertdialog] [data-autofocus]')
+    await wait("!document.querySelector('[role=alertdialog]') && !document.querySelector('[data-control=members]').disabled")
+    assert.equal(await evaluate('window.changes.length'),0)
+    await press('[data-control=members]')
+    await wait("document.querySelector('[role=alertdialog]')")
+    await press('[role=alertdialog] > div:last-child button:last-child')
+    await wait("window.changes.length===1 && document.querySelector('textarea').value===''")
+    const saved=await evaluate("window.changes[0]")
+    assert.deepEqual(saved.allowed,[27,31])
+    assert.equal(saved.confirm,true)
+    assert.equal(saved.reason,'Verify wallet rollout')
+    assert.ok(saved.request_id)
+    await input('textarea','Pause test')
+    await press('[data-control=emergency]')
+    await wait("document.querySelector('[role=alertdialog]')")
+    await press('[role=alertdialog] > div:last-child button:last-child')
+    await wait("window.changes[1]?.paused && document.querySelector('[data-rollout=paused]')")
+    assert.notEqual(saved.request_id,await evaluate("window.changes[1].request_id"))
+    assert.ok(await evaluate("document.querySelector('[data-control=emergency]').disabled"))
+    await input('textarea','Resume reviewed trial')
+    await press('[data-control=emergency]')
+    await wait("document.querySelector('[role=alertdialog]')")
+    await press('[role=alertdialog] > div:last-child button:last-child')
+    await wait("window.changes[2]?.paused===false && document.querySelector('[data-rollout=ready]')")
+    assert.deepEqual(await evaluate("window.changes[2].allowed"),[27,31])
+    assert.equal(await evaluate("window.changes[1].version"),2)
+    console.log('Verified QR checkout, server-backed state and admin rollout',width,lang)
     await openPage('support',"document.querySelector('form input')?.maxLength===32")
     await wait("document.querySelector('form button[type=submit]').disabled")
     console.log('Verified documents, required checkbox, receipt print controls and support',width,lang)

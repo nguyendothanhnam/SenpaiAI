@@ -385,3 +385,24 @@
 .pay-page .compare-table .pay-btn:disabled, .compare-cards .pay-btn:disabled {
   color: var(--plan-secondary); background: var(--plan-soft); opacity: 1; cursor: default;
 }
+
+.wallet-checkout {
+  display: grid;
+  align-items: center;
+  grid-template-columns: minmax(0,1fr) minmax(0,1fr);
+  gap: clamp(16px,3vw,32px);
+}
+.wallet-code { display: grid; justify-items: center; text-align: center; gap: 10px; }
+.wallet-code img { width: min(100%, 320px); height: auto; background: white; border: 1px solid var(--border); border-radius: 12px; }
+.wallet-code strong { color: var(--primary); font-size: 1.25rem; }
+.wallet-code .pay-inline { justify-content: center; }
+.wallet-steps { list-style: decimal; padding-inline-start: 1.35rem; line-height: 1.55; }
+.wallet-steps li::marker { font-weight: bold; color: var(--primary); }
+.wallet-steps li + li { margin-top: 5px; }
+@media (max-width: 680px) {
+  .wallet-checkout { grid-template-columns: minmax(0,1fr); gap: 16px; }
+  .wallet-code img { width: min(100%, 264px); }
+}
+@media print {
+  .wallet-checkout { display: none; }
+}

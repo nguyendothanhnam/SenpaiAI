@@ -14,7 +14,7 @@ from .ai_packages import OFFER_FIELDS, stamp
 
 # A positive schema also applies to historical rows and nested snapshots.
 FIELDS = set("""
-status role until must_change public active ai_locked state operation_id account_id count package reason
+status role until must_change public active ai_locked state operation_id account_id count provider version package reason
 mode preserved_accounts disabled disabled_features code name description enabled package_code number configuration notes
 created_at effective_at activated_at withdrawn_at offer provider model simple complex
 id source pinned_version starts_at ends_at
@@ -22,6 +22,7 @@ kind value expires_at order version revoked_at refunded refund amount status ite
 translations vi en template owners operation product_type price for_sale display_order sale_price sale_start sale_end effective_price cutoff days removed
 """.split())
 FIELDS.update(OFFER_FIELDS)
+FIELDS.add("tester_ids")
 FIELDS.update(Configuration.model_fields)
 FIELDS.update(FEATURES)
 EMAIL = re.compile(r"[\w.+%-]+@[\w.-]+")
@@ -79,7 +80,7 @@ def category(action):
         return "user"
     if action == "gold_shop_changed":
         return "shop"
-    if action in ("ai_quota_mode_changed", "ai_emergency_changed", "ai_default_changed"):
+    if action in ("ai_payment_controls_changed", "ai_quota_mode_changed", "ai_emergency_changed", "ai_default_changed"):
         return "settings"
     if action.startswith("ai_"):
         return "package"

@@ -115,8 +115,11 @@ test('Expo opens the external gateway once and fetches the signed-in order on fo
   let writes = 0
   let reads = 0
   let paid = false
+  let wallet = false
+  const checkoutUrl = 'https://test-payment.momo.vn/v2/gateway/pay?t=fixture'
+  const walletUrl = 'momo://app?action=payWithApp&sid=fixture'
   const now = '2026-12-24T00:00:00Z'
-  const plan = {...offer,display_name:'Plus',term_count:1,term_unit:'month',features:[],
+  const plan = {...offer,trial_price:true,display_name:'Plus',term_count:1,term_unit:'month',features:[],
     preview:{starts_at:now,ends_at:checkout.expires_at,action:'start',pending_code:null}}
   let returns = 0
   const quote = {key:'server-window-2026',effective_at:checkout.expires_at,confirmed:false,package_code:'fallback'}
@@ -126,7 +129,7 @@ test('Expo opens the external gateway once and fetches the signed-in order on fo
   const mocks:Record<string,unknown> = {
     '../../../../frontend/src/features/aiPackageLabels': labels,
     'react-native':{
-      View:'View', Pressable:'Pressable', Linking:{openURL:async (url:string)=>{launched.push(url)}},
+      Image:'Image', View:'View', Pressable:'Pressable', Linking:{canOpenURL:async()=>true,openURL:async (url:string)=>{launched.push(url)}},
       AppState:{addEventListener:(_event:string,notify:(state:string)=>void)=>{
         listener=notify
         return {remove:()=>{listener=undefined}}
@@ -147,7 +150,10 @@ test('Expo opens the external gateway once and fetches the signed-in order on fo
         if (path==='/payments/subscription') return {data:{sandbox:true,current:active,return_to_free:quote,upcoming:[]}}
         assert.equal(path,'/payments/orders/'+code)
         reads++
-        return {data:{...detail,created_at:now,state:paid?'paid':'pending'}}
+        return {data:{...detail,created_at:now,state:paid?'paid':'pending',...(wallet ? {
+          payment_mode:'sandbox',payment_provider:'momo',provider:'momo',redirect:checkoutUrl,
+          deeplink:walletUrl,qr_png:'data:image/png;base64,iVBORw0KGgoAAA=',expires_at:new Date(Date.now()+120000).toISOString(),
+        }:{})}}
       },
       post:async(path:string,body:unknown)=>{
         if (path==='/payments/subscription/return-to-free') {
@@ -161,6 +167,13 @@ test('Expo opens the external gateway once and fetches the signed-in order on fo
       },
     }},
   }
+  const walletSource = readFileSync(new URL('../src/features/payments/MoMoCheckout.tsx',import.meta.url),'utf8')
+  const walletModule = {exports:{}}
+  const walletJS = ts.transpileModule(walletSource,{compilerOptions:{
+    module:ts.ModuleKind.CommonJS,jsx:ts.JsxEmit.ReactJSX,target:ts.ScriptTarget.ES2022,
+  }}).outputText
+  new Function('require','module','exports',walletJS)((name:string)=>mocks[name]??require(name),walletModule,walletModule.exports)
+  mocks['./MoMoCheckout'] = walletModule.exports
   const source = readFileSync(new URL('../src/features/payments/PaymentsScreen.tsx',import.meta.url),'utf8')
   const js = ts.transpileModule(source,{compilerOptions:{
     module:ts.ModuleKind.CommonJS,jsx:ts.JsxEmit.ReactJSX,target:ts.ScriptTarget.ES2022,
@@ -184,6 +197,7 @@ test('Expo opens the external gateway once and fetches the signed-in order on fo
     const screen = () => JSON.stringify(tree.toJSON())
     assert.ok(screen().includes(labels.compare.max_input_tokens))
     assert.ok(screen().includes(labels.popular))
+    assert.ok(screen().includes(labels.trialPrice))
     assert.ok(screen().includes(labels.compare.using))
     assert.ok(!screen().includes(labels.mode.standard))
     await act(async()=>press(labels.compare.switch))
@@ -213,9 +227,63 @@ test('Expo opens the external gateway once and fetches the signed-in order on fo
     assert.ok(reads>before)
     assert.ok(JSON.stringify(tree!.toJSON()).includes(labels.states.paid))
     assert.equal(tree!.root.findAll(n=>String(n.type)==='Quota').length,1)
+
+    await act(async()=>tree.unmount())
+    query.clear()
+    paid=false
+    wallet=true
+    launched.length=0
+    await act(async()=>{
+      tree=create(React.createElement(QueryClientProvider,{client:query},
+        React.createElement(mod.exports.PaymentsScreen,{uid:43,initialCode:code,history:false})))
+    })
+    await settle()
+    assert.ok(screen().includes(labels.wallet.title))
+    assert.ok(screen().includes(labels.wallet.image))
+    assert.deepEqual(launched,[])
+    await act(async()=>{press(labels.wallet.launch);press(labels.wallet.launch)})
+    assert.deepEqual(launched,[walletUrl])
+    await act(async()=>listener!('active'))
+    await settle()
+    assert.ok(screen().includes(labels.states.pending))
+    paid=true
+    await act(async()=>listener!('active'))
+    await settle()
+    assert.ok(screen().includes(labels.states.paid))
+    assert.ok(!screen().includes(labels.wallet.image))
+    assert.ok(!screen().includes(walletUrl))
   } finally {
     await act(async()=>tree?.unmount())
     query.clear()
   }
   assert.equal(listener,undefined)
+})
+
+test('MoMo tries the app first, falls back safely and ignores a stale foreground result',async()=>{
+  const code = 'd'.repeat(32)
+  const order = {code,state:'pending',sandbox:true,amount:50000,currency:'VND',provider:'momo',
+    expires_at:new Date(Date.now()+65000).toISOString(),payment_mode:'sandbox',payment_provider:'momo',
+    redirect:'https://test-payment.momo.vn/v2/gateway/pay?t=demo',
+    deeplink:'momo://app?action=payWithApp&sid=demo'} as OrderDetail
+  const {openWallet} = await import('../src/features/payments/client')
+  const launched:string[]=[]
+  const opener = {canOpenURL:async()=>true,openURL:async(url:string)=>{launched.push(url)}}
+  assert.ok(await openWallet(order,opener,()=>true))
+  assert.deepEqual(launched,[order.deeplink])
+  launched.length=0
+  await openWallet(order,{...opener,canOpenURL:async()=>false},()=>true)
+  assert.deepEqual(launched,[order.redirect])
+  launched.length=0
+  await openWallet(order,{...opener,openURL:async url=>{
+    if(url===order.deeplink) throw Error('no_handler')
+    launched.push(url)
+  }},()=>true)
+  assert.deepEqual(launched,[order.redirect])
+  launched.length=0
+  let active=true
+  await openWallet(order,{...opener,canOpenURL:async()=>{active=false;return true}},()=>active)
+  for (const state of ['failed','expired','paid','cancelled'] as const) {
+    assert.equal(await openWallet({...order,state},opener,()=>true),false)
+  }
+  assert.deepEqual(launched,[])
 })

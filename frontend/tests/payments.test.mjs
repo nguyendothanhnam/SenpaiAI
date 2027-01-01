@@ -132,6 +132,7 @@ for (const lang of ['vi','en']) {
     './api':{
       keys:{detail:()=>[code]}, paymentsPath:'/payments', orderPath:id=>'/payments/orders/'+id,
       useRefreshBilling:()=>()=>{}, useMembership:()=>({data:sub,isSuccess:true}),
+      usePurchaseMode:()=>({}),
       useOffers:()=>({data:{publication,items:catalogItems ?? [offer],comparison},isSuccess:true,isFetchedAfterMount:true}),
       useUsage:()=>({data:{usage:{month_tokens:350},limits:{monthly_tokens:25000}}}),
       useHistory:()=>({data:{items:historyItems ?? [order],has_more:false}}),
@@ -140,6 +141,7 @@ for (const lang of ['vi','en']) {
   modules['./ui'] = load('ui.tsx',modules)
   modules['./SalesInfo'] = load('SalesInfo.tsx',modules)
   modules['./Membership'] = load('Membership.tsx',modules)
+  modules['./MoMoCheckout'] = load('MoMoCheckout.tsx',modules)
   const plans = load('Plans.tsx',modules)
   const orders = load('Orders.tsx',modules)
   const render = Component=>renderToStaticMarkup(React.createElement(Component,{uid:1,result:true,code}))
@@ -182,6 +184,16 @@ for (const lang of ['vi','en']) {
     assert.ok(catalog.includes(logic.money(49000,lang)))
     assert.match(catalog,/350/)
     assert.ok(catalog.includes('/payments/confirm/plus/1'))
+    try {
+      offer = {...plan,price_vnd:2000,trial_price:true,checkout_allowed:false}
+      const blocked = render(plans.Catalog)
+      assert.ok(blocked.includes(payments.openingSoon) && blocked.includes(payments.trialPrice))
+      assert.ok(blocked.includes(logic.money(2000,lang)))
+      assert.ok(!blocked.includes('/confirm/plus/1'))
+      assert.ok(render(plans.Confirmation).includes(payments.openingSoon))
+    } finally {
+      offer = plan
+    }
     const initial = render(plans.Confirmation)
     assert.match(initial,/type="checkbox"/)
     assert.ok(initial.includes(payments.sales.agree))
@@ -273,6 +285,7 @@ test('admin sees MoMo mode, alerts and discrepancies with localized VND, includi
         checked:start,issue:'missing_local_payment'}],more:false},
     }
     const Monitor = load('../adminAi/PaymentMonitor.tsx',{
+      './PaymentControls':{PaymentControls:()=>null},
       react:React, 'react-query':{useQuery:([name])=>({data:data[name]})},
       'react-i18next':{useTranslation:()=>({t:i18n.getFixedT(lang,'adminAi'),i18n})},
       './api':{},'./ui':{Panel:card,Table:props=>React.createElement('table',null,
@@ -285,4 +298,35 @@ test('admin sees MoMo mode, alerts and discrepancies with localized VND, includi
     assert.ok(html.includes(code))
     assert.doesNotMatch(html,/gateway[.]|undefined|NaN/)
   }
+})
+
+test('wallet capabilities are scoped to pending MoMo orders and verified hosts',()=>{
+  const pending = {code,state:'pending',sandbox:true,amount:50000,currency:'VND',provider:'momo',
+    expires_at:'2028-12-01T00:00:00Z',payment_mode:'sandbox',payment_provider:'momo',
+    redirect:'https://test-payment.momo.vn/v2/gateway/pay?t=test',
+    deeplink:'momo://app?action=payWithApp&sid=test',qr_png:'data:image/png;base64,iVBORw0KGgoAAA='}
+  const stamp = Date.parse(pending.expires_at)
+  const read = changes=>logic.walletSession({...pending,...changes},stamp-1500)
+  assert.equal(read({}).fallback,pending.redirect)
+  assert.equal(read({}).link,pending.deeplink)
+  assert.equal(read({}).qr,pending.qr_png)
+  assert.equal(logic.timeLeft(pending.expires_at,stamp-1500),'00:02')
+  assert.equal(logic.walletSession(pending,stamp),null)
+  assert.equal(logic.timeLeft('invalid',stamp),null)
+  assert.equal(logic.walletPolling(pending, stamp-150000, stamp-149000),2000)
+  assert.equal(logic.walletPolling(pending, stamp-150000, stamp-118000),5000)
+  assert.equal(logic.walletPolling(pending, stamp-150000, stamp-25000),15000)
+  assert.equal(logic.walletPolling(pending, stamp-150000, stamp),false)
+  assert.equal(logic.walletPolling({...pending,state:'paid'}, stamp-25000, stamp-12000),false)
+  for (const change of [{provider:'mock'},{state:'failed'},{state:'paid'},{needs_review:true},
+      {payment_mode:'live'},{payment_mode:'disabled'}, {payment_paused:true},{expires_at:'invalid'},
+      {amount:0},{amount:1000.3},{code:'fake'},{currency:'USD'},
+      {redirect:'https://test-payment.momo.vn.example.org/v2/gateway/pay?t=evil'}]) {
+    assert.equal(read(change),null)
+  }
+  assert.equal(read({qr_png:'data:image/svg+xml,<svg/>'}).qr,null)
+  assert.equal(read({deeplink:'momo://app.example.org?sid=t'}).link,null)
+  const live = {sandbox:false,provider:'momo_live',payment_mode:'live'}
+  assert.equal(read(live),null)
+  assert.equal(read({...live,redirect:pending.redirect.replace('test-','')}).fallback,pending.redirect.replace('test-',''))
 })

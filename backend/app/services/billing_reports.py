@@ -76,13 +76,16 @@ def catalog(db, uid=None):
                             sub.state.in_(billing.RUNNING), sub.ends_at > now).order_by(sub.starts_at, sub.id)).all()
         pending = {r.package_code: r.code for r in db.scalars(select(Order).where(
             Order.user_id == uid, Order.state.in_(billing.OPEN), Order.expires_at > now))}
+    from .payment_controls import eligible
+    from .plan_pricing import trial
+    permitted = eligible(db, uid)
     items = []
     for package, version in latest.values():
         if not version.for_sale:
             continue
         start, end, parent = billing.purchase_window(db, queued, version, now)
         action = "renew" if parent else "later" if start > now else "upgrade" if queued else "start"
-        items.append({**offer(package, version), "preview": {
+        items.append({**offer(package, version), "trial_price": trial(version), "checkout_allowed": permitted, "preview": {
             "starts_at": stamp(start), "ends_at": stamp(end), "action": action,
             "pending_code": pending.get(package.code),
         }})
@@ -94,7 +97,7 @@ def catalog(db, uid=None):
         comparison.append({**offer(*free), "fallback": True, "term_count": None, "term_unit": None})
     popular = settings.payment_popular_package
     comparison.extend({**item, "popular": item["package_code"] == popular} for item in items)
-    return {**display(), "publication": sales.publication(), "currency": "VND", "items": items, "comparison": comparison, "as_of": stamp(now)}
+    return {**display(db), "publication": sales.publication(), "currency": "VND", "items": items, "comparison": comparison, "as_of": stamp(now)}
 
 
 def subscription_view(row, now):
@@ -140,7 +143,7 @@ def membership(db, uid):
         or_(Subscription.grace_until.is_(None), Subscription.grace_until <= now),
     ).order_by(Subscription.ends_at.desc(), Subscription.id.desc()).limit(1))
     current["expires_to_default"] = bool(row and row.ends_at and not upcoming)
-    return {**display(), "return_to_free": billing.free_return(db, uid, now), "current": current, "upcoming": [subscription_view(r, now) for r in upcoming[:10]],
+    return {**display(db), "return_to_free": billing.free_return(db, uid, now), "current": current, "upcoming": [subscription_view(r, now) for r in upcoming[:10]],
             "has_more": len(upcoming) > 10, "auto_renew": False, "as_of": stamp(now),
             "last_expired": subscription_view(last, now) if last and current["source"] == "default" else None}
 
@@ -178,12 +181,12 @@ def summaries(db, rows, *, admin=False, now=None):
 
 def page(db, query, limit, offset, *, admin=False, now=None):
     rows = db.scalars(query.where(Order.sandbox.is_(mode() != "live")).order_by(Order.created_at.desc(), Order.code.desc()).offset(offset).limit(limit+1)).all()
-    return {**display(), "items": summaries(db, rows[:limit], admin=admin, now=now),
+    return {**display(db), "items": summaries(db, rows[:limit], admin=admin, now=now),
             "has_more": len(rows) > limit, "limit": limit, "offset": offset}
 
 
 def order_detail(db, row, admin=False, event_limit=50, event_offset=0):
-    result = {**display(), **summaries(db, [row], admin=admin)[0]}
+    result = {**display(db), **summaries(db, [row], admin=admin)[0]}
     plan = plans.get_version(db, row.package_code, row.version)
     result.update(term_count=plan.term_count, term_unit=plan.term_unit)
     sub = db.scalar(select(Subscription).where(Subscription.order_code == row.code))
@@ -285,7 +288,7 @@ def revenue(db, filters):
             bucket.record(int(amount), is_refund)
     undated = db.scalar(select(func.count()).select_from(Refund).join(Order, Refund.order_code == Order.code)
                         .where(Refund.state == SETTLED, Refund.settled_at.is_(None), *filters.criteria))
-    return {**display(), "currency": "VND", "timezone": settings.app_timezone,
+    return {**display(db), "currency": "VND", "timezone": settings.app_timezone,
             "start": filters.start or (filters.end or local_day(filters.now)) - timedelta(days=29),
             "end": filters.end or local_day(filters.now), "totals": totals.values(),
             "by_day": [{"day": day, **v.values()} for day, v in sorted(daily.items())],

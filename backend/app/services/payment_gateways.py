@@ -220,8 +220,12 @@ def status():
         return "disabled"
 
 
-def display():
-    return {"sandbox": mode() != "live", "payment_mode": status(), "payment_provider": settings.payment_provider}
+def display(db=None):
+    from .payment_controls import current
+    row = current(db) if db is not None else None
+    state = "disabled" if row and row.paused else status()
+    return {"sandbox": mode() != "live", "payment_mode": state, "payment_provider": settings.payment_provider,
+            "configured_mode": mode(), "payment_paused": bool(row and row.paused)}
 
 
 def check_settings():

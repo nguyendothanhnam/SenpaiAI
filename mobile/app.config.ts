@@ -20,6 +20,7 @@ const config: ExpoConfig = {
   userInterfaceStyle: 'automatic',
   platforms: ['android', 'ios'],
   plugins: [
+    './plugins/withMomo',
     ['expo-audio', { microphonePermission: vi.parity.microphoneUsage, recordAudioAndroid: true, enableBackgroundRecording: false, enableBackgroundPlayback: false }],
     ['expo-image-picker', { photosPermission: vi.avatarPhotoPermission, cameraPermission: false, microphonePermission: vi.parity.microphoneUsage }],
     'expo-router', 'expo-secure-store', 'expo-localization', 'expo-status-bar', 'expo-font', 'expo-notifications', 'expo-sharing',
@@ -30,6 +31,7 @@ const config: ExpoConfig = {
     bundleIdentifier: 'com.senpaiai.mobile',
     supportsTablet: true,
     infoPlist: {
+      LSApplicationQueriesSchemes: ['momo'],
       NSMicrophoneUsageDescription: vi.parity.microphoneUsage, NSLocalNetworkUsageDescription: vi.phase3.localNetworkUsage,
       NSAppTransportSecurity: { NSAllowsLocalNetworking: true },
     },

@@ -1,3 +1,4 @@
+import { PlanPricing } from './PlanPricing'
 import { planLabel } from '../aiPackageLabels'
 import { Pencil, Plus } from 'lucide-react'
 import { Badge } from './DashboardCards'
@@ -32,7 +33,8 @@ export function Comparison({ plans }: { plans: ComparedPlan[] }) {
   return <div className="min-w-0 space-y-2 sm:col-span-full">
     <Panel title={t('presets.compare')}>
       <Table label={t('presets.compare')} columns={[t('package'), ...plans.map(p => planLabel(t, p.code, p.name))]}>
-        {row(t('activeVersion'), p => t('version', { number: p.active_version }))}
+        {row(t('activeVersion'), p => [t('version', { number: p.active_version }),
+          p.trial_price && t('pricing.trial')].filter(Boolean).join(' · '))}
         {row(t('userCount'), p => number.format(p.users_using))}
         {row(t('status'), p => t(p.enabled ? 'enabled' : 'disabled'))}
         {row(t('presets.price'), price)}
@@ -153,6 +155,7 @@ export function PackageDetail({ userId, operations }: { userId: number; operatio
         {data.package.is_default && <p>{t('defaultPackage')}</p>}
         <button type="button" className={primary} disabled={busy} onClick={() => { setAction(undefined); setEditor({ mode: 'create' }) }}>{t('newVersion')}</button>
       </Panel>
+      {!data.package.is_default && <PlanPricing code={data.package.code} userId={userId}/>}
       {editor && <VersionEditor key={`${editor.mode}:${editor.version?.number}`} userId={userId} operations={operations} editor={editor} path={path}
         close={() => setEditor(undefined)} saved={() => { setEditor(undefined); setPage(0) }} />}
       {action && <Panel title={t(`versionActions.${action.kind}`)}>
@@ -173,7 +176,7 @@ export function PackageDetail({ userId, operations }: { userId: number; operatio
             const draft = version.state === 'draft'
             const scheduled = draft && !!version.effective_at
             return <tr key={version.number}>
-              <td><strong>{t('version', { number: version.number })}</strong>{version.notes && <p className="max-w-xs whitespace-pre-wrap break-words">{version.notes}</p>}</td>
+              <td><strong>{t('version', { number: version.number })}</strong>{version.trial_price ? <p className="mt-1 font-bold">{t('pricing.trial')}</p> : version.notes && <p className="max-w-xs whitespace-pre-wrap break-words">{version.notes}</p>}</td>
               <td>{t(scheduled ? 'states.scheduled' : `states.${version.state}`)}</td>
               <td>{dateTime(version.effective_at, i18n.language, operations.timezone)}</td><td>{version.users_using}</td>
               <td><div className="flex min-w-40 flex-wrap gap-2">

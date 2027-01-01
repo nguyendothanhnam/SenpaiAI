@@ -18,7 +18,7 @@ Mỗi ô cần người chịu trách nhiệm, thời điểm và tham chiếu b
 - [ ] **Nghiệm thu MoMo Sandbox.** Đã chạy [hướng dẫn Sandbox và ma trận T01–T15](momo-sandbox.md) bằng tài khoản đối tác và ví thử. Có kết quả UAT, thanh toán, hủy, hoàn, IPN lặp, đối soát và phản hồi từ MoMo. Có danh sách riêng các tình huống chỉ mô phỏng. Lưu xác nhận cho phép thử sản xuất theo [quy trình tích hợp](https://developers.momo.vn/v3/docs/payment/api/wallet/onetime/).
 - [ ] **Chữ ký phản hồi tạo phiên.** MoMo đã xác nhận bằng văn bản lược đồ phản hồi áp dụng cho đối tác ở cả hai môi trường. [Bộ điều hợp](../backend/app/services/momo_gateway.py) hiện từ chối phản hồi tạo phiên có `signature`, vì [mẫu ký và ví dụ JSON](https://developers.momo.vn/v3/vi/docs/payment/onboarding/integration-process/) chưa thống nhất. Nếu MoMo yêu cầu chữ ký này, cần tài liệu và mẫu chính thức, thay đổi bộ điều hợp rồi kiểm thử lại. Đổi biến môi trường không xử lý được tình huống đó.
 - [ ] **Có giao dịch sản xuất làm mốc kiểm tra.** `MOMO_HEALTH_ORDER_ID` phải là **orderId phía nhà bán** của đơn thật đã thanh toán thành công, đúng đối tác và truy vấn được trên môi trường thật. Đơn thử, mã giao dịch `transId`, mã hoàn hoặc mã tùy ý đều không dùng được. Nếu đơn vị chưa từng thu tiền, đề nghị MoMo thống nhất cách tạo hoặc cung cấp một đơn UAT thật hợp lệ ngoài luồng bán công khai. Cần hạn mức và phê duyệt chi riêng nếu có tiền thật. Nếu chưa có đơn mốc, giữ cửa bán đóng. Bản hiện tại chưa thể tự khởi tạo đơn thật đầu tiên để làm mốc.
-- [ ] **Có cách đối soát độc lập và xử lý bằng người.** Chỉ IPN đã xác thực mới cấp gói. Phải có người nhận việc khi truy vấn báo đã thu nhưng thiếu IPN, báo cáo cổng có khoản thiếu đơn, tiền về muộn hoặc không rõ kết quả hoàn. Xác nhận cách yêu cầu phát lại IPN, nhận báo cáo và liên hệ MoMo. Tab quản trị hiện hiển thị hàng kiểm tra và xuất CSV. Không có nút ép đơn thành công.
+- [ ] **Có cách đối soát độc lập và xử lý bằng người.** IPN có chữ ký và truy vấn máy chủ đã xác thực đều có thể chốt đơn khi khớp đầy đủ. Phải có người nhận việc khi truy vấn báo đã thu nhưng thiếu IPN, báo cáo cổng có khoản thiếu đơn, tiền về muộn hoặc không rõ kết quả hoàn. Xác nhận cách yêu cầu phát lại IPN, nhận báo cáo và liên hệ MoMo. Tab quản trị hiện hiển thị hàng kiểm tra và xuất CSV. Không có nút ép đơn thành công.
 
 ## 2. Kinh doanh, thuế và quyền lợi người mua
 
@@ -41,6 +41,21 @@ Mỗi ô cần người chịu trách nhiệm, thời điểm và tham chiếu b
 - [ ] Sao lưu và thử phục hồi vào môi trường tách biệt. Kiểm tra Alembic có một head, backend và worker dùng cùng schema. Ở bản này revision `0057` thêm hàng đợi, bảng chỉ số và khoản thiếu đơn. Áp dụng qua quy trình thay đổi DB đã duyệt. Revision này chủ động chặn hạ phiên bản để giữ dữ liệu tài chính.
 - [ ] Chứng minh người học không thể truy cập API admin và CSV, đổi số tiền, chỉ định người khác, sửa kỳ hoặc tự gửi IPN. Kiểm tra tài khoản admin thực sự nhận thông báo, có thể tải báo cáo và xử lý lý do hoàn theo quy trình đã duyệt. Phân công người trực kể cả khi admin chưa đăng nhập.
 - [ ] Đảm bảo ghi nhật ký và chống trùng cho tạo đơn, IPN, cấp gói và hoàn tiền. Ghi lại khóa chống trùng nghiệp vụ cho yêu cầu hoàn trong hệ thống xử lý nội bộ có kiểm soát. Che dữ liệu cá nhân trong lý do. Kiểm tra một yêu cầu gửi hai lần chỉ tạo một khoản hoàn.
+
+### Kiểm soát backend 0059
+
+- [ ] Sao lưu và thử phục hồi. Nâng từ 0058 lên 0059 theo quy trình duyệt. Cấp ba biến môi trường MoMo từ kho bí mật. Tách biệt bộ khóa, API, callback, dữ liệu và đơn kiểm tra sức khỏe của hai môi trường.
+- [ ] **Danh sách tài khoản được mua khi chạy thật luôn bắt buộc**, kể cả khi đặt `PAYMENT_LIVE_TRIAL=false`. Trong Quản trị → Thanh toán, nhập chính xác email hoặc tên đăng nhập, kiểm tra trạng thái, nhập lý do và xác nhận lưu. Kiểm tra cả ca vừa rút quyền trước khi mở. Danh sách ban đầu rỗng, từ chối mua. Đặt ba trần nguyên đồng `PAYMENT_LIMIT_VND`, `PAYMENT_DAILY_LIMIT_VND`, `PAYMENT_GLOBAL_DAILY_LIMIT_VND`. Tính cả đơn đã hủy trong ngày tạo theo múi giờ ứng dụng.
+- [ ] Admin đọc `GET /api/admin/ai/payments/controls` bằng phiên quản trị. Xác minh đúng provider. Gửi `PUT` cùng đường dẫn với các trường dưới đây qua công cụ nội bộ. Đây là ví dụ **đóng**. Dùng số phiên bản và danh sách ID tài khoản hiện tại từ GET khi chỉ muốn đóng.
+
+```json
+{"provider":"momo_live","version":0,"allowed":[],"paused":true,"confirm":true,
+ "request_id":"6234534e-607b-4382-aab6-8ffb039ea39b","reason":"Tạm dừng để đối chiếu kết quả thử"}
+```
+
+- [ ] Thêm ID số tài khoản học viên thử vào `allowed`, loại ID đã rút quyền. Gửi lại cùng nội dung và UUID khi mất phản hồi. Mỗi thay đổi mới cần UUID mới, lý do và phiên bản mới nhất. Lỗi 409 cần đọc lại và xem ai vừa sửa. Kiểm tra nhật ký, thử tài khoản ngoài danh sách. Chỉ đặt `paused=false` khi có quyết định mở và kiểm tra cổng đạt.
+- [ ] Khi gặp sự cố, đặt `paused=true` trước. Hệ thống chặn tạo và mở lại phiên. Mã đã gửi cho khách vẫn có thể được thanh toán. Giữ worker, IPN thật và khả năng hoàn để xử lý tiền đang đi. Liên hệ MoMo khi cần chặn tại cổng. Giữ hệ thống Sandbox tách riêng. Đối chiếu sao kê M4B độc lập và theo dõi tuần đầu.
+- [ ] Chưa được duyệt thu thật khi chưa giải quyết xác minh phản hồi tạo phiên, quyền QR, hạn mã và tài khoản kiểm tra production với MoMo. Đây là hướng dẫn kỹ thuật, không phải tư vấn pháp lý hoặc thuế.
 
 ## 4. Cấu hình thật và thử có kiểm soát
 

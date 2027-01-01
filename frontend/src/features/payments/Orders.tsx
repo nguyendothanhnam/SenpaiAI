@@ -1,4 +1,6 @@
 import { planLabel } from '../aiPackageLabels'
+import { MoMoCheckout } from './MoMoCheckout'
+import { isWallet, walletSession, walletPolling } from './logic'
 import { useEffect, useRef, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { useQuery, useQueryClient } from 'react-query'
@@ -100,12 +102,17 @@ function PendingActions({ uid, order }: {uid: number; order: OrderDetail}) {
       const next = await resumeOrder(order.code)
       if (next.sandbox !== order.sandbox) throw Error('environment_changed')
       if (next.amount !== order.amount) throw Error('order_mismatch')
+      if (isWallet(order.provider) || isWallet(next.provider)) {
+        await client.invalidateQueries(detail)
+        return
+      }
       goToGateway(next)
     } catch {
       setError(true)
+      void client.invalidateQueries(detail)
+    } finally {
       setBusy(false)
       lock.current = false
-      void client.invalidateQueries(detail)
     }
   }
   function done(value: OrderDetail) {
@@ -118,8 +125,9 @@ function PendingActions({ uid, order }: {uid: number; order: OrderDetail}) {
     {error && <Problem message="resumeError"/>}
     {order.consent === null && <p>{t('sales.legacyPending')}</p>}
     <div className="flex flex-wrap gap-3">
+      {!walletSession(order) && !order.payment_paused && order.payment_mode !== 'disabled' &&
       <button className="pay-btn pay-primary" type="button" disabled={busy || order.consent === null} onClick={() => void resume()}>
-        {busy ? t('updating') : t('resume')}</button>
+        {busy ? t('updating') : t('resume')}</button>}
       <button className="pay-btn" type="button" disabled={busy} onClick={()=>setAsk(true)}>{t('cancel')}</button>
     </div>
   </div>
@@ -178,9 +186,10 @@ function Result({ order, timedOut, recheck, result, checking }: {
     </div>
     <p>{t('outcome.' + kind)}</p>
     {ok && order.subscription && <p>{t('effective',{date:date(order.subscription.starts_at)})}</p>}
-    {pending && result && <p>{timedOut ? t('waitEnded') : t('polling')}</p>}
+    {pending && result && <p>{isWallet(order.provider)
+      ? t('wallet.autoCheck') : timedOut ? t('waitEnded') : t('polling')}</p>}
     <div className="flex flex-wrap items-center gap-3">
-      {(pending || kind === 'review') && <button type="button" className="pay-btn" disabled={checking}
+      {((pending && !walletSession(order)) || kind === 'review') && <button type="button" className="pay-btn" disabled={checking}
         onClick={recheck}>{checking ? t('checking') : t('checkAgain')}</button>}
       {!pending && kind !== 'review' && <Link className="pay-btn pay-primary" to={paymentsPath}>
         {ok ? t('viewUpdated') : t('chooseAgain')}
@@ -193,26 +202,31 @@ function Result({ order, timedOut, recheck, result, checking }: {
 export function OrderPage({uid,code,result}: {uid: number; code: string; result: boolean}) {
   const { t } = useCopy()
   const refresh = useRefreshBilling(uid)
+  const started = useRef(Date.now())
   const [timedOut,setTimedOut] = useState(false)
   const [attempt,setAttempt] = useState(0)
   const last = useRef('')
   const query = useQuery(keys.detail(uid,code), ({ signal }) => readOrder(code,signal), {
-    retry: false, cacheTime: 0, refetchOnWindowFocus: false, refetchOnMount:'always',
-    refetchInterval: row => result && !timedOut && row && resultKind(row) === 'pending' ? 2000 : false,
+    retry: false, cacheTime: 0, refetchOnWindowFocus: true, refetchOnMount:'always',
+    refetchInterval: row => row && isWallet(row.provider) ? walletPolling(row, started.current)
+      : !timedOut && row && result && resultKind(row) === 'pending' ? 2000 : false,
   })
   const row = query.data
   const waiting = row && resultKind(row) === 'pending'
+  const wallet = !!row && isWallet(row.provider)
+  const polling = result || wallet
   useEffect(() => {
-    if (!result || !waiting) return
+    if (!polling || !waiting) return
     const timer = window.setTimeout(() => setTimedOut(true), pollTimeout)
     return () => clearTimeout(timer)
-  }, [result,waiting,attempt])
+  }, [polling,waiting,attempt])
   useEffect(() => {
     if (!row || last.current === row.state) return
     last.current = row.state
     if (!isOpen(row.state)) void refresh()
   }, [row,refresh])
   const retry = () => {
+    started.current = Date.now()
     setTimedOut(false)
     setAttempt(n=>n+1)
     void query.refetch()
@@ -221,8 +235,9 @@ export function OrderPage({uid,code,result}: {uid: number; code: string; result:
   if (!row) return <Wait/>
   return <div className="mx-auto max-w-3xl space-y-4">
     <Heading title={result ? t('result') : t('detail')} />
-    <Result order={row} timedOut={timedOut} recheck={retry} result={result} checking={query.isFetching}/>
-    {waiting && (!result || timedOut) && <PendingActions uid={uid} order={row}/>}
+    {waiting && wallet && <MoMoCheckout key={row.code} order={row} recheck={retry} checking={query.isFetching}/>}
+    <Result order={row} timedOut={timedOut} recheck={retry} result={polling} checking={query.isFetching}/>
+    {waiting && (wallet || !result || timedOut) && <PendingActions uid={uid} order={row}/>}
     <Receipt order={row} />
     {isSettled(row.state) && <div className="pay-no-print"><Membership uid={uid}/></div>}
   </div>

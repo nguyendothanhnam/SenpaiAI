@@ -37,7 +37,7 @@ Bộ kiểm thử backend tạo DB SQLite cô lập, giả lập HTTP tới MoMo
 
 ### Thử bằng tay với cổng giả lập
 
-1. Chuẩn bị **một DB phát triển riêng**, tài khoản học viên thử và tài khoản admin khác nhau. Khởi động từ [hướng dẫn dự án](../README.md). Đảm bảo API và Alembic cùng dùng DB này. Kiểm tra bản sao lưu và kết nối trước khi nâng cấp. Tại `backend`, dùng `.\venv\Scripts\python.exe -m alembic current` và `.\venv\Scripts\python.exe -m alembic heads`. Nhánh tích hợp dùng revision `0057` sau `0056`. Chỉ trên DB thử đã được phép, nâng bằng `.\venv\Scripts\python.exe -m alembic upgrade 0057` nếu đang ở `0056`. Khi lệch nhánh, dừng để kiểm tra lịch sử. Giữ dữ liệu đối soát, tránh `stamp` và hạ revision.
+1. Chuẩn bị **một DB phát triển riêng**, tài khoản học viên thử và tài khoản admin khác nhau. Khởi động từ [hướng dẫn dự án](../README.md). Đảm bảo API và Alembic cùng dùng DB này. Kiểm tra bản sao lưu và kết nối trước khi nâng cấp. Tại `backend`, dùng `.\venv\Scripts\python.exe -m alembic current` và `.\venv\Scripts\python.exe -m alembic heads`. Nhánh tích hợp dùng revision `0057` sau `0056`. Chỉ trên DB thử đã được phép, nâng bằng `.\venv\Scripts\python.exe -m alembic upgrade 0059` sau khi xác nhận revision 0058. Khi lệch nhánh, dừng để kiểm tra lịch sử. Giữ dữ liệu đối soát, tránh `stamp` và hạ revision.
 2. Trong cửa sổ chạy FastAPI, đặt các biến dưới đây. Với nhiều tiến trình hoặc cần thử qua lần khởi động lại, cấp cùng `PAYMENT_MOCK_SECRET` tạm từ kho bí mật cho chúng. Thiếu biến này, khóa giả lập chỉ tồn tại trong tiến trình.
 3. Mở web bằng `npm.cmd run dev` trong `frontend`. Đặt `VITE_API_BASE_URL=http://127.0.0.1:8000/api` cho phiên chạy cục bộ nếu cần. Đăng nhập bằng tài khoản học viên, kiểm tra nhãn **Giả lập**. Trong **Quản trị AI → Gói AI**, kiểm tra có phiên bản đang bán với giá lớn hơn 0. Nếu cần, tạo gói thử riêng theo quy trình xác nhận và ghi lý do của trang quản trị. Gói giá 0 kích hoạt trực tiếp, bỏ qua cổng.
 4. Vào **So sánh gói**, chọn gói có phí, kiểm tra số tiền, thời hạn, thời điểm bắt đầu và xác nhận. Trang giả lập cung cấp các lựa chọn thành công, thất bại, hủy, hết hạn, gửi lặp và đến chậm. Dùng đơn mới cho từng kết quả cuối. Mở lịch sử và Tổng quan gói để kiểm tra. Hoàn thành các đơn còn chờ trước khi chuyển cổng.
@@ -155,7 +155,7 @@ $env:PAYMENT_PROVIDER = 'momo'
 $env:PAYMENT_MODE = 'sandbox'
 $env:PAYMENT_SANDBOX = 'true'
 $env:PAYMENT_LIVE_ENABLED = 'false'
-$env:MOMO_PARTNER_CODE = 'THAY_BANG_PARTNER_CODE_TEST'
+# Tiêm MOMO_PARTNER_CODE cùng hai khóa qua kho bí mật của tiến trình.
 $env:MOMO_REDIRECT_URL = "$base/api/payments/momo/return"
 $env:MOMO_IPN_URL = "$base/api/payments/momo/ipn"
 $env:MOMO_IPN_IPS = ''
@@ -208,7 +208,7 @@ Dùng công cụ gọi API nội bộ đã có phiên đăng nhập. Tắt lưu 
 | Tra danh mục | `GET /api/payments/packages` | Dùng `package_code`, `version` và `price_vnd` trong `items`. Gói miễn phí trong bảng so sánh không phải lựa chọn mua. |
 | Tạo đơn | `POST /api/payments/orders`, JSON bên dưới | HTTP 201. Lưu mã `code` và thời hạn `expires_at` cho ca thử. URL `redirect` có thể dùng để thanh toán, coi như dữ liệu nhạy cảm. |
 | Kiểm tra khi mất phản hồi | `GET /api/payments/orders`, rồi `GET /api/payments/orders/{code}` | Có thể đã có đơn dù yêu cầu tạo phiên bị lỗi. Kiểm tra trước khi thử lại. |
-| Tiếp tục | `POST /api/payments/orders/{code}/resume` với `{}` | Chỉ đơn đang chờ, còn hạn và không bị đánh dấu. Máy chủ giữ khóa tạo phiên 3 phút để chống trùng, có thể trả 409 khi mở lại quá sớm. |
+| Tiếp tục | `POST /api/payments/orders/{code}/resume` bằng tài khoản chủ đơn | Dùng lại phiên chưa hết hạn. Khóa tạo phiên trả 409 nếu yêu cầu khác đang thực hiện. |
 | Hủy tại ứng dụng | `POST /api/payments/orders/{code}/cancel` với `{"confirm":true,"reason":"QA huy don dang cho"}` | Sau khi xác nhận hủy, kiểm tra lại trạng thái tại cả hai phía. Hủy cục bộ không chứng minh cổng đã ngừng thu. |
 
 ~~~json
@@ -237,7 +237,7 @@ Chạy kiểm thử tự động trước, sau đó làm ca thành công trên c
 | T06 | Kiểm thử ngoại tuyến chữ ký sai, sai đối tác, mã yêu cầu, tiền, tiền tệ, ID giao dịch và thời gian. | Loại IPN giả. Khoản có chữ ký đúng nhưng sai tiền phải vào đối soát. Không cấp quyền. |
 | T07 | Dùng kiểm thử IPN đến muộn sau khi hết hạn và đã hủy. | Ghi nhận chứng cứ khoản thu, chuyển kiểm tra thủ công. Không tự gia hạn đơn. |
 | T08 | Gửi cùng yêu cầu tạo đồng thời rồi thử dùng lại khóa với phiên bản khác. Mô phỏng mất kết nối sau khi cổng nhận. | Một đơn và một thao tác từ xa. Khi thử lại cùng thao tác, giữ cùng mã. Xung đột trả 409. Không mở cổng lần nữa khi chưa rõ kết quả. |
-| T09 | Trong DB thử, chặn có kiểm soát đúng tuyến IPN trước khi thanh toán, giữ API truy vấn hoạt động. Theo dõi một đơn đã thu và một đơn hết hạn. Khôi phục IPN, đề nghị MoMo phát lại nếu hỗ trợ. | Truy vấn chốt được kết quả hủy, thất bại hoặc hết hạn khi đủ dữ liệu. Nếu cổng báo thu tiền mà thiếu IPN, đưa vào hàng kiểm tra. Chỉ IPN phù hợp khi còn hạn mới cấp gói. |
+| T09 | Chặn IPN trong khi đơn còn hạn rồi yêu cầu kiểm tra lại. | Chỉ cấp gói một lần khi truy vấn có đủ bằng chứng. Thiếu thông tin hoặc quá hạn phải đối soát. Phát lại IPN để kiểm tra chống trùng. |
 | T10 | Dùng mô phỏng cho IPN ký đúng thiếu đơn, thiếu tiền phía cổng, lệch tiền hoặc mã giao dịch, và báo cáo hoàn sai. Chạy đối soát thêm lần nữa. | Đơn lệch hiện đầu báo cáo. Khoản thu thiếu đơn không bị nhân đôi, không cấp quyền. So sánh với CSV và sổ cổng. |
 | T11 | Kiểm tra giới hạn tạo đơn, trần mỗi đơn/ngày, IPN quá tần suất và IP ngoài danh sách bằng fixture. Hạ ngưỡng cảnh báo tại máy thử rồi khôi phục. | 409 khi vượt trần, 429 khi quá tần suất, 403 nếu nguồn bị chặn. Admin nhận cảnh báo. Không gọi cổng khi bị chặn trước tạo phiên. |
 | T12 | Thử hoàn một phần, gửi lặp, hoàn hết phần còn lại, hoàn quá số dư và mất phản hồi. | Theo mục 7. Không ghi nợ lần hai khi bấm lặp. Kiểm tra lý do và nhật ký admin. |
@@ -303,7 +303,7 @@ Tải CSV đối soát bằng nút trong tab. Tệp có mã đơn và số tiề
 2. **Nhật ký máy chủ và proxy.** Đối chiếu thời điểm và loại lỗi trong đầu ra của tiến trình API. Ở proxy chỉ giữ tên tuyến, phương thức, mã HTTP, thời gian xử lý và mã tương quan nội bộ đã lọc. Nếu dùng lệnh tắt access log bên trên, lấy mã HTTP từ phép thử hoặc công cụ của nhà bán. Không bật ghi toàn bộ request để tìm lỗi.
 3. **Báo cáo MoMo.** Kiểm tra số tiền gốc, hoàn và thời điểm cổng nhận theo mã đơn. Ghi lại chênh lệch giữa báo cáo, sổ giao dịch và quyền gói. Bộ đếm theo phút được dọn sau hai ngày. Lưu bằng chứng cần thiết theo chính sách nội bộ ngay khi phát hiện lỗi.
 
-Ví dụ: một đơn đang chờ, ví thử đã trừ 49.000 ₫, cổng báo đúng 49.000 ₫, máy chủ chưa có giao dịch. Đánh dấu **cổng đã thu, thiếu thanh toán nội bộ**, kiểm tra đường IPN và liên hệ nhà bán để xin phát lại. Nếu IPN đến sau hạn, giữ đơn trong hàng kiểm tra để người có thẩm quyền quyết định.
+Ví dụ đối soát: đơn 49.000 đồng nhưng ví báo đã thu 50.000 đồng. Kiểm tra trên M4B, giữ đơn để xử lý thủ công và ghi lại quyết định.
 
 ## 9. Kết thúc phiên thử
 
@@ -316,4 +316,12 @@ Ví dụ: một đơn đang chờ, ví thử đã trừ 49.000 ₫, cổng báo 
 
 - Ghi **môi trường, phiên bản mã, thời gian và múi giờ, mã ca, mã đơn nội bộ, số tiền, trạng thái cổng, trạng thái đơn, số kỳ cấp, số hoàn, kết quả mong đợi/thực tế, người duyệt**. Tách các ca mô phỏng và các ca thực sự chạy trên Sandbox. Chỉ gửi bằng chứng đã che dữ liệu theo kênh bảo mật MoMo chấp thuận.
 - Đóng tạo đơn, chờ IPN và đối chiếu hết khoản đang chờ. Giữ danh sách đơn còn vướng. Sau khi xong mới ngừng đường hầm, ngừng Caddy và bỏ URL tạm phía đối tác nếu đã đăng ký.
-- Dừng backend của ca thử. Chạy `Remove-Item Env:MOMO_ACCESS_KEY,Env:MOMO_SECRET_KEY -ErrorAction SilentlyContinue` để xóa **hai biến trong phiên PowerShell đó**, hoặc đóng cửa sổ. Kiểm tra tiến trình con đã dừng. Nếu tiếp tục thử ngoại tuyến, dùng cấu hình mock riêng ở mục 1. Gửi kết quả UAT cho MoMo qua đầu mối tích hợp trước khi xét mở bán.
+- Dừng backend của ca thử. Chạy `Remove-Item Env:MOMO_PARTNER_CODE,Env:MOMO_ACCESS_KEY,Env:MOMO_SECRET_KEY -ErrorAction SilentlyContinue` để xóa **hai biến trong phiên PowerShell đó**, hoặc đóng cửa sổ. Kiểm tra tiến trình con đã dừng. Nếu tiếp tục thử ngoại tuyến, dùng cấu hình mock riêng ở mục 1. Gửi kết quả UAT cho MoMo qua đầu mối tích hợp trước khi xét mở bán.
+
+
+## Kiểm tra bổ sung khi có phiên QR
+
+1. Chạy từ backend trong DB thử biệt lập: `venv/Scripts/python.exe -m pytest -q tests/test_momo_controls.py tests/test_momo_gateway.py`. Dữ liệu giả. Khi có M4B, làm theo [hướng dẫn thử chính thức](https://developers.momo.vn/v3/docs/payment/onboarding/test-instructions/) để nghiệm thu riêng.
+2. Cấp ba thông tin xác thực cho môi trường tiến trình. Giữ `MOMO_REQUEST_TYPE=captureWallet`. Kiểm tra lại HTTPS và tên miền. Tạo đơn. Dùng trình đọc ngoại tuyến trên máy thử để so sánh nội dung PNG với dữ liệu QR của MoMo. Không ghi log mã, lưu ảnh hoặc tải mã lên trang giải mã. Thử quét trực tiếp từ ví thử trên thiết bị thứ hai. Ghi lại mã đơn nội bộ và trạng thái, không ghi URL.
+3. Mở lại hai lần trước hạn, kiểm tra phiên cũ. Xác minh chữ ký sai nhận ACK ở lớp IPN nhưng không kích hoạt. Khi chặn IPN, thử truy vấn đơn còn hạn, sai số tiền và quá hạn. Kiểm tra danh sách xử lý, lịch sử, quyền gói và CSV. Hoàn một phần và phần còn lại với hai khóa riêng, lặp đúng khóa. Xác nhận số dư ví và sổ hoàn trong M4B. Kết quả chưa chắc chắn thì ngừng gửi, chờ đối soát.
+4. Kiểm thử công tắc bằng tài khoản quản trị. Xác minh các đơn đã phát trước khi dừng vẫn nhận thông báo. Chỉ hạ đường hầm khi hết đơn có thể nhận IPN. Cần xin quyền trường QR và mở ứng dụng cho đúng mã nhà bán khi chuẩn bị sản xuất.

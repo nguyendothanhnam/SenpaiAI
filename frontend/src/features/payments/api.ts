@@ -21,6 +21,12 @@ async function load<T extends {sandbox: boolean}>(path: string, signal?: AbortSi
   return data
 }
 
+export function usePurchaseMode(uid: number, provider?: string) {
+  return useQuery([...key(uid), 'eligibility', provider], ({ signal }) =>
+    load<import('./logic').PaymentInfo>('/mode', signal),
+  {enabled: provider === 'momo', retry:false, cacheTime:0, refetchInterval:30000})
+}
+
 export function useMembership(uid: number) {
   return useQuery(keys.membership(uid), ({ signal }) => load<Subscription>('/subscription', signal),
     { retry: 1, staleTime: 20000, refetchOnWindowFocus: true, refetchInterval: 60000 })

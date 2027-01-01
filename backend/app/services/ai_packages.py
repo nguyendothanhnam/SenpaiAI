@@ -13,6 +13,7 @@ from ..core.config import settings
 from ..core.auth import AI_ADMIN_EMAIL, is_ai_admin_email
 from ..models import database as m
 from ..models.ai_package import Configuration, LIMIT_KINDS
+from . import plan_pricing as pricing
 from .admin_access import access_state, audit, guard_last_admin, lock_access_changes, set_user_ai_lock
 
 logger = logging.getLogger(__name__)
@@ -43,6 +44,7 @@ OFFER_FIELDS = ("price_vnd", "term_count", "term_unit", "display_name", "benefit
 
 def version_view(row):
     return {
+        "trial_price": pricing.trial(row),
         "offer": {key: getattr(row, key) for key in OFFER_FIELDS} if row.for_sale else None,
         "package_code": row.package_code, "number": row.number, "state": row.state,
         "configuration": row.published_policy, "notes": row.notes,
@@ -94,7 +96,7 @@ class EffectiveVersions:
                 self.purchased[(item.code, version.number)] = (item, version)
             if not item.enabled or version.withdrawn_at:
                 continue
-            if version.state == "draft" and not valid_scheduled_version(version):
+            if version.state == "draft" and (not valid_scheduled_version(version) or pricing.trial(current_row(db, item.code))):
                 continue
             pair = item, version
             self.pinned[(item.code, version.number)] = pair
@@ -260,7 +262,8 @@ def _record(db, actor, action, before, after, *, target=None, reason=None):
     before = {key: value for key, value in before.items() if key not in exclude} if before else None
     after = {key: value for key, value in after.items() if key not in exclude} if after else None
     if reason is not None:
-        after = {**(after or {}), "reason": reason}
+        from .momo_gateway import contains_credentials
+        after = {**(after or {}), "reason": "[redacted]" if contains_credentials(reason) else reason}
     audit(db, actor_id=actor, target_id=target, source="api" if actor is not None else "scheduler",
           action=action, before=before, after=after)
 
@@ -292,6 +295,7 @@ def current_row(db, code):
 def activate_now(db, row, when, actor):
     before = version_view(row)
     old = current_row(db, row.package_code)
+    pricing.check_transition(db, old)
     if old is not None:
         prior = version_view(old)
         old.state = "retired"
@@ -312,6 +316,8 @@ def due_query(now):
 
 def apply_due(db, now):
     for row in db.scalars(due_query(now)).all():
+        if pricing.trial(current_row(db, row.package_code)):
+            continue
         if valid_scheduled_version(row):
             activate_now(db, row, utc(row.effective_at), None)
         else:
@@ -435,6 +441,13 @@ class PackageAdmin:
                 raise HTTPException(409, "ai_cannot_schedule_active_version")
             return version_view(row)
         current = current_row(self.db, code)
+        if pricing.trial(current):
+            raise HTTPException(409, "use_price_publication")
+        if (row.for_sale and row.price_vnd and row.term_unit == "day" and row.term_count < 30
+                and settings.payment_provider == "momo" and not pricing.trial(row)):
+            raise HTTPException(422, "short_trial_only")
+        if row.for_sale and row.price_vnd and settings.payment_provider == "momo":
+            pricing.check_price(row.price_vnd)
         if row.price_vnd and code == default_code(self.db):
             raise HTTPException(409, "paid_default_forbidden")
         if row.for_sale or (current and current.for_sale):
@@ -461,6 +474,8 @@ class PackageAdmin:
         row = get_version(self.db, code, number)
         if row.withdrawn_at is not None:
             return version_view(row)
+        if row.state == "active" and pricing.trial(row):
+            raise HTTPException(409, "use_price_publication")
         if row.for_sale and not reason:
             raise HTTPException(422, "offer_reason_required")
         if row.state == "active" and code == default_code(self.db):

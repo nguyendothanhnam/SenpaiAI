@@ -16,7 +16,7 @@ from ..models.ai_package import (
     LIMIT_KINDS, Activation, Assignment, Code, Confirmed, Draft, DraftChange, LimitKind, LockChange,
     NewPackage, OverrideChange, PackageChange, Reason, RemoveOverride, Retirement,
 )
-from ..services import ai_packages as plans
+from ..services import ai_packages as plans, plan_pricing as pricing
 from ..services.admin_access import lock_access_changes
 from .admin_ai import limit_admin_reads
 
@@ -74,7 +74,7 @@ def comparison(db, catalog, counts, default):
                        "limits": {key: config.get(key) for key in LIMIT_KINDS},
                        "features": config.get("allowed_features", []) if version else [],
                        "custom_models": any(value for key, value in config.items() if key.startswith("models_")),
-                       "offer": offer,
+                       "offer": offer, "trial_price": pricing.trial(version),
                        "preserved": db.scalar(select(func.count()).select_from(m.AiFreePolicySnapshot))
                        if code == "default" and version and version.number == 1 and version.initial_defaults else 0})
     return result
@@ -199,3 +199,19 @@ class RoleChange(Confirmed):
 def role(body: RoleChange, user_id: int = Path(ge=1, le=2_147_483_647),
          admin: plans.PackageAdmin = Depends(editor)):
     return saved(admin, admin.change_role(user_id, body))
+
+@router.get("/packages/{code}/pricing")
+def pricing_preview(code: Code, db: Session = Depends(get_db), session=Depends(require_admin_session)):
+    row = plans.current_row(db, code)
+    if not row or not row.for_sale or not row.price_vnd:
+        return None
+    return {"source": row.number, "trial": pricing.trial(row), "price_vnd": row.price_vnd,
+            "days": row.term_count if row.term_unit == "day" else None,
+            "minimum": pricing.MIN_VND, "maximum": pricing.MAX_VND,
+            "users": plans.effective_counts(db).get((code, row.number), 0),
+            "pending": pricing.pending(db, row)}
+
+
+@router.post("/packages/{code}/pricing")
+def publish_price(code: Code, body: pricing.Publication, admin: plans.PackageAdmin = Depends(editor)):
+    return saved(admin, pricing.publish(admin, code, body))

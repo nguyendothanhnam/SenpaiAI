@@ -1,4 +1,5 @@
 """MoMo Wallet captureWallet, developer docs v3 and gateway API v2. See docs/momo-adapter.md."""
+import base64
 import hashlib
 import hmac
 import ipaddress
@@ -6,6 +7,7 @@ import json
 import os
 import re
 import secrets
+import socket
 import time
 from urllib.parse import urlsplit
 
@@ -22,8 +24,26 @@ IPN = ("accessKey amount extraData message orderId orderInfo orderType partnerCo
        "requestId responseTime resultCode transId").split()
 QUERY = "accessKey orderId partnerCode requestId".split()
 REFUND = "accessKey amount description orderId partnerCode requestId transId".split()
-FAILED = {1001, 1002, 1003, 1004, 1007, 1026, 4001, 4002, 4100}
+FAILED = {1001, 1002, 1004, 1007, 1026, 4001, 4002, 4100}
 health = {}
+
+
+def contains_credentials(value):
+    return any(item and item in value for item in
+               (settings.momo_partner_code, os.getenv("MOMO_ACCESS_KEY"), os.getenv("MOMO_SECRET_KEY")))
+
+
+def order_fields(code):
+    return {
+        "requestId": "pay-" + code,
+        "orderInfo": "Thanh toán gói AI " + code,
+        "extraData": base64.b64encode(json.dumps({"code": code}, separators=(",", ":")).encode()).decode(),
+    }
+
+
+def matches_order(fields, code, modern):
+    expected = order_fields(code) if modern else {"requestId": code, "orderInfo": code, "extraData": ""}
+    return all(fields.get(name) == value for name, value in expected.items())
 
 
 def healthy(adapter):
@@ -38,6 +58,17 @@ def public_url(value, path):
             or url.query or url.fragment or host.endswith((".local", ".internal", ".localhost"))
             or not re.fullmatch(r"[a-z0-9.-]+[.][a-z]{2,}", host)):
         raise ValueError()
+
+
+def check_callback_network():
+    # Outside request handling: a live health pass expires after five minutes.
+    for endpoint in (settings.momo_ipn_url, settings.momo_redirect_url):
+        try:
+            addresses = socket.getaddrinfo(urlsplit(endpoint).hostname, 443, type=socket.SOCK_STREAM)
+            if not addresses or any(not ipaddress.ip_address(info[4][0]).is_global for info in addresses):
+                raise ValueError()
+        except (OSError, ValueError, UnicodeError):
+            raise GatewayUnavailable() from None
 
 
 def unique_fields(pairs):
@@ -59,7 +90,7 @@ def result_state(code):
         return "paid"
     if code in (1006, 1017):
         return "cancelled"
-    if code in FAILED:
+    if code in FAILED or code == 1003:
         return "failed"
     if code == 1005:
         return "expired"
@@ -71,15 +102,20 @@ def result_state(code):
 class MoMo:
     def __init__(self):
         self.live = settings.payment_mode == "live"
-        self.host = LIVE if self.live else TEST
-        self.partner = settings.momo_partner_code
+        self.host = settings.momo_live_api if self.live else settings.momo_sandbox_api
+        self.partner = os.environ.get("MOMO_PARTNER_CODE", "")
         self.access = os.getenv("MOMO_ACCESS_KEY", "")
         self.secret = os.getenv("MOMO_SECRET_KEY", "").encode()
         try:
+            if any(contains_credentials(value) for value in (
+                    settings.momo_ipn_url, settings.momo_redirect_url, settings.momo_health_order_id)):
+                raise ValueError()
             public_url(settings.momo_redirect_url, "/api/payments/momo/return")
             public_url(settings.momo_ipn_url, "/api/payments/momo/ipn")
             self.ips = {str(ipaddress.ip_address(ip.strip())) for ip in settings.momo_ipn_ips.split(",") if ip.strip()}
-            if (not self.access.strip() or not self.secret.strip() or not re.fullmatch("[a-zA-Z0-9_-]{1,100}", self.partner)
+            if (settings.momo_sandbox_api != TEST or settings.momo_live_api != LIVE
+                    or settings.momo_request_type != "captureWallet"
+                    or not self.access.strip() or not self.secret.strip() or not re.fullmatch("[a-zA-Z0-9_-]{1,100}", self.partner)
                     or settings.payment_provider != "momo" or settings.payment_sandbox == self.live
                     or settings.payment_mode not in ("sandbox", "live")
                     or self.access.strip() != self.access or self.secret.strip() != self.secret
@@ -88,11 +124,15 @@ class MoMo:
                     or "&" in self.access or "=" in self.access):
                 raise ValueError()
             if self.live:
-                if (not settings.payment_live_enabled or settings.app_environment != "production"
+                if (not settings.payment_live_enabled
+                        or any(urlsplit(url).hostname not in settings.allowed_hosts
+                               for url in (settings.momo_ipn_url, settings.momo_redirect_url))
+                        or settings.app_environment != "production"
                         or settings.momo_redirect_url.startswith(("https://localhost.", "https://127."))
                         or settings.momo_ipn_url.startswith(("https://localhost.", "https://127."))
                         or any(mark in value.lower() for value in (self.partner, self.access, self.secret.decode())
                                for mark in ("test", "sandbox", "example", "fixture", "changeme"))
+                        or len({self.partner, self.secret.decode(), self.access}) != 3
                         or len(settings.momo_health_order_id) > 200
                         or not re.fullmatch(r"[A-Za-z0-9]+(?:[._-]+[A-Za-z0-9]+)*", settings.momo_health_order_id)):
                     raise ValueError()
@@ -126,6 +166,8 @@ class MoMo:
                         or result["requestId"] != request_id or result["orderId"] != order_id):
                     raise ValueError()
                 integer(result, "resultCode")
+                if any(field in result for field in ("accessKey", "secretKey", "cardNumber", "cardInfo")):
+                    raise ValueError()
                 if abs(integer(result, "responseTime") - int(time.time()*1000)) > 300_000:
                     raise ValueError()
                 if action == "create" and "signature" in result:
@@ -142,8 +184,9 @@ class MoMo:
         raise GatewayUnavailable() from None
 
     def identity(self):
-        return hashlib.sha256(self.secret + self.access.encode() + self.partner.encode()
-                              + settings.momo_health_order_id.encode()).digest()
+        values = [self.partner, self.access, self.secret.decode(), self.host, settings.momo_health_order_id,
+                  settings.momo_ipn_url, settings.momo_redirect_url]
+        return hashlib.sha256(json.dumps(values, separators=(",", ":")).encode()).digest()
 
     def healthcheck(self):
         # A known settled order proves the credential works against the production merchant.
@@ -152,6 +195,7 @@ class MoMo:
         key = self.identity()
         if health.get(key, 0) > time.monotonic():
             return
+        check_callback_network()
         result = self.post("query", settings.momo_health_order_id, secrets.token_hex(16), QUERY)
         if (result["resultCode"] != 0 or type(result.get("transId")) is not int or result["transId"] <= 0
                 or type(result.get("amount")) is not int or result["amount"] <= 0):
@@ -162,25 +206,34 @@ class MoMo:
         self.healthcheck()
         if not 1000 <= order.amount <= min(50_000_000, settings.payment_limit_vnd) or order.currency != "VND":
             raise GatewayUnavailable()
-        response = self.post("create", order.code, order.code, CREATE, amount=order.amount,
-                             orderInfo=order.code, requestType="captureWallet", extraData="",
+        meta = order_fields(order.code)
+        response = self.post("create", order.code, meta.pop("requestId"), CREATE, amount=order.amount,
+                             **meta, requestType=settings.momo_request_type,
                              redirectUrl=settings.momo_redirect_url, ipnUrl=settings.momo_ipn_url, autoCapture=True)
-        url = response.get("payUrl")
-        if (response["resultCode"] != 0 or response.get("currency","VND") != "VND"
+        if response["resultCode"] != 0:
+            self.failed += 1
+            state = result_state(response["resultCode"])
+            if state in ("expired", "cancelled", "failed", "pending"):
+                raise GatewayUnavailable("wallet_" + state)
+            raise GatewayUnavailable()
+        if (response.get("currency", "VND") != "VND"
                 or type(response.get("amount")) is not int
-                or response["amount"] != order.amount or not isinstance(url, str)
-                or not url.startswith(self.host + "/v2/gateway/pay?") or "#" in url
-                or any(ord(c) < 33 for c in url)):
+                or response["amount"] != order.amount):
             self.failed += 1
             raise GatewayUnavailable()
-        return url
+        from .momo_session import wallet_fields
+        try:
+            return wallet_fields(self, response)
+        except GatewayUnavailable:
+            self.failed += 1
+            raise
 
     def verify(self, fields):
         if (not isinstance(fields, dict) or any(isinstance(fields.get(name), (list, dict)) for name in IPN)
                 or any(not isinstance(fields.get(name), str) for name in
                        ("orderType", "payType", "message", "orderId", "orderInfo", "partnerCode", "requestId", "extraData"))):
             raise ValueError()
-        if "accessKey" in fields or "secretKey" in fields:
+        if any(name in fields for name in ("accessKey", "secretKey", "cardNumber", "cardInfo")):
             raise ValueError()
         supplied = fields["signature"]
         if (not isinstance(supplied, str) or not re.fullmatch("[a-fA-F0-9]{64}", supplied)
@@ -188,31 +241,36 @@ class MoMo:
             raise ValueError()
         code = fields["orderId"]
         if (not isinstance(code, str) or not re.fullmatch("[a-f0-9]{32}", code)
-                or fields["partnerCode"] != self.partner or fields["orderInfo"] != code
-                or fields["requestId"] != code or fields["extraData"] != ""
+                or fields["partnerCode"] != self.partner
+                or not any(matches_order(fields, code, modern) for modern in (False, True))
                 or fields["orderType"] != "momo_wallet" or fields.get("currency", "VND") != "VND"):
             raise ValueError()
         result = result_state(integer(fields, "resultCode"))
         txn = integer(fields, "transId")
         integer(fields, "responseTime")
-        if (result == "paid" and not txn) or integer(fields, "amount") > 50_000_000:
+        if result == "paid" and not txn:
             raise ValueError()
         return Notice(code, str(txn), integer(fields, "amount"), "VND", result)
 
     def query(self, order):
-        return self.post("query", order.code, secrets.token_hex(16), QUERY)
+        report = self.post("query", order.code, secrets.token_hex(16), QUERY)
+        # Only this authenticated, correlated TLS response may settle a missed IPN.
+        report["_verified_query"] = order.code
+        if report.get("currency", "VND") != "VND":
+            raise GatewayUnavailable()
+        return report
 
     def refund(self, order, transaction, refund):
         self.healthcheck()
-        if refund.amount < 1000 or not transaction.isdecimal():
+        if not 1000 <= refund.amount <= 50_000_000 or not transaction.isdecimal():
             return "failed"
         result = self.post("refund", refund.id, refund.id, REFUND, transId=int(transaction),
-                           amount=refund.amount, description="Refund " + refund.id)
+                           amount=refund.amount, description="Hoàn tiền đơn " + order.code)
         if (type(result.get("amount")) is not int or result["amount"] != refund.amount
                 or result.get("currency", "VND") != "VND"):
             self.failed += 1
             return "review"
-        if result["resultCode"] == 0 and type(result.get("transId")) is int and result["transId"] > 0:
+        if result["resultCode"] == 0 and type(result.get("transId")) is int and 0 < result["transId"] < 2**63:
             return "succeeded"
         self.failed += 1
         return "failed" if result["resultCode"] in {1080, 1088} else "review"

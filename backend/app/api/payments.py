@@ -5,6 +5,7 @@ import logging
 import re
 import time
 from html import escape
+from uuid import UUID
 from typing import Annotated, Literal
 from urllib.parse import parse_qsl
 
@@ -46,8 +47,13 @@ class PaymentRoute(APIRoute):
         async def safe(request):
             try:
                 response = await handle(request)
-            except GatewayUnavailable:
-                raise HTTPException(503, "sandbox_unavailable") from None
+            except GatewayUnavailable as error:
+                language = request.headers.get("accept-language", "").lower().split(",")[0]
+                labels = billing.TEXT["en" if language.startswith("en") else "vi"]
+                key = error.args[0] if error.args and error.args[0] in {
+                    "wallet_expired", "wallet_cancelled", "wallet_failed", "wallet_pending"} else "wallet_unavailable"
+                return JSONResponse({"detail": "sandbox_unavailable", "message": labels[key]},
+                                    status_code=503, headers={"Cache-Control":"no-store"})
             except RequestValidationError:
                 raise HTTPException(422, "invalid_payment_request") from None
             except SQLAlchemyError:
@@ -122,21 +128,29 @@ def page(request, key, code=None, *, reference=None):
                    if host.startswith(("http://", "https://"))), "")
     if reference and re.fullmatch("[a-f0-9]{32}", reference):
         target = escape(origin + "/payments/result/" + reference, quote=True)
-        controls += f'<p><a href="{target}">{escape(text["back_web"])}</a></p>'
+        label = text["wallet_recheck" if key == "returned" else "back_web"]
+        controls += f'<p><a class="recheck" href="{target}">{escape(label)}</a></p>'
         controls += f'<p><a href="senpaiai://payments?order={reference}">{escape(text["back_app"])}</a></p>'
     return HTMLResponse(f"""<!doctype html><html lang="{lang}"><meta charset="utf-8">
         <meta name="viewport" content="width=device-width, initial-scale=1"><title>{title}</title>
         <style>:root{{color-scheme:light dark;--bg:Canvas;--text:CanvasText;--border:GrayText;--primary:LinkText}}
         body{{background:var(--bg);color:var(--text);font:1rem/1.6 system-ui;margin:8vh auto;padding:1rem;max-width:28rem}}
         h1{{font-size:1.4rem}}form{{display:grid;gap:.75rem}}
-        button{{font:inherit;border:1px solid var(--border);border-radius:.75rem;padding:.7rem;cursor:pointer}}
-        button:focus-visible{{outline:3px solid var(--primary)}}</style>
+        .recheck{{display:inline-block;color:var(--primary);font-weight:600}}
+        button,.recheck{{font:inherit;border:1px solid var(--border);border-radius:.75rem;padding:.7rem;cursor:pointer}}
+        .recheck:focus-visible,button:focus-visible{{outline:3px solid var(--primary)}}</style>
         <main><h1>{title}</h1><p>{escape(text[key])}</p>{controls}</main></html>""")
 
 
 @router.get("/payments/mode")
-def payment_mode(user=Depends(get_current_active_user)):
-    return display()
+def payment_mode(user=Depends(get_current_active_user), db=Depends(get_db)):
+    from ..services.payment_controls import guard
+    summary = display(db)
+    try:
+        guard(db, user.id)
+    except HTTPException:
+        return {**summary, "can_checkout": False}
+    return {**summary, "can_checkout": summary["payment_mode"] != "disabled"}
 
 
 @router.get("/payments/momo/return")
@@ -151,7 +165,16 @@ def momo_return(request: Request, db=Depends(get_db)):
     return page(request, "returned")
 
 
-async def momo_body(request: Request):
+def ipn_quota(db=Depends(get_db)):
+    # Admit requests before buffering/parsing even malformed bodies. Release the
+    # rate-counter lock before taking the settlement lock.
+    total = operations.count(db, "ipn")
+    db.commit()
+    if total > settings.payment_ipn_per_minute:
+        raise HTTPException(429, "payment_rate_limit")
+
+
+async def momo_body(request: Request, quota=Depends(ipn_quota)):
     if request.headers.get("content-type", "").partition(";")[0].strip().lower() != "application/json":
         raise HTTPException(415, "invalid_notification")
     buf = bytearray()
@@ -177,17 +200,12 @@ def momo_ipn(request: Request, fields=Depends(momo_body), db=Depends(get_db)):
     source = request.client.host if request.client else ""
     if adapter.ips and source not in adapter.ips:
         raise HTTPException(403, "invalid_source")
-    if operations.count(db, "ipn") > settings.payment_ipn_per_minute:
-        db.commit()
-        raise HTTPException(429, "payment_rate_limit")
     result = billing.receive(db, provider, fields)
     if result == "97":
         operations.count(db, "invalid")
     db.commit()
-    if result == "97":
-        raise HTTPException(400, "invalid_notification")
-    if result == "01":
-        raise HTTPException(404, "order_not_found")
+    # Receipt ACK is independent of accepting a payment. Do not expose
+    # order existence or signature validity to the sender.
     return Response(status_code=204)
 
 
@@ -256,6 +274,39 @@ def simulate(code: str, request: Request, tasks: BackgroundTasks, fields=Depends
         billing.receive(db, "mock", signed)
     db.commit()
     return page(request, "done" if result in {"00", "02"} else "error", reference=order.code)
+
+
+class PaymentAccount(Payload):
+    account: Annotated[str, Field(min_length=1, max_length=254)]
+
+
+@router.post("/admin/ai/payments/controls/lookup", dependencies=[Depends(limit_admin_reads)])
+def lookup_account(body: PaymentAccount, admin=Depends(require_admin), db=Depends(get_db)):
+    from ..services.payment_controls import lookup
+    return lookup(db, body.account.strip())
+
+
+class PaymentControls(Confirmed):
+    request_id: UUID
+    provider: Literal["momo", "momo_live", "mock", "vnpay"]
+    version: Annotated[int, Field(strict=True, ge=0, lt=2147483647)]
+    paused: Annotated[bool, Field(strict=True)]
+    allowed: Annotated[list[Annotated[int, Field(strict=True, gt=0, le=2147483647)]], Field(max_length=500)]
+    reason: Reason
+
+
+@router.get("/admin/ai/payments/controls", dependencies=[Depends(limit_admin_reads)])
+def payment_controls(admin=Depends(require_admin), db=Depends(get_db)):
+    from ..services.payment_controls import policy
+    return policy(db)
+
+
+@router.put("/admin/ai/payments/controls", dependencies=[Depends(limit_admin_reads)])
+def update_controls(body: PaymentControls, admin=Depends(require_admin), db=Depends(get_db)):
+    from ..services.payment_controls import change
+    result = change(db, admin.id, body)
+    db.commit()
+    return result
 
 
 class Refund(Confirmed):
@@ -353,7 +404,8 @@ def check_purchase(code: OrderCode, body: SupportRequest, user=Depends(get_curre
 
 @router.get("/payments/orders/{code}")
 def my_status(code: OrderCode, user=Depends(get_current_active_user), db=Depends(get_db)):
-    return reports.order_detail(db, billing.order_for(db, code, user.id))
+    order = billing.order_for(db, code, user.id)
+    return {**reports.order_detail(db, order), **operations.existing_session(db, order)}
 
 
 @router.post("/payments/orders/{code}/resume")
@@ -379,7 +431,8 @@ admin_reads = [Depends(limit_admin_reads)]
 
 @router.get("/admin/ai/payments/monitor", dependencies=admin_reads)
 def monitor(admin=Depends(require_admin), db=Depends(get_db)):
-    return operations.metrics(db, billing.utc_now())
+    from ..services.payment_controls import policy
+    return {**operations.metrics(db, billing.utc_now()), "controls": policy(db)}
 
 
 @router.get("/admin/ai/payments/reconciliation", dependencies=admin_reads)

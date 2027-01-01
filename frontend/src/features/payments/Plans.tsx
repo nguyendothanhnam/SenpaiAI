@@ -8,7 +8,8 @@ import { languageOf, type Publication } from './logic'
 import { Membership } from './Membership'
 import { EmptyStateCard, Heading, Problem, Row, useCopy, Wait } from './ui'
 import { comparePlans, isCurrent, type Listing, type FreeReturn, type Catalog as PlanCatalog, type Membership as Subscription, requestKey, type Offer, type Plan } from './logic'
-import { confirmReturn, goToGateway, orderPath, paymentsPath, startOrder, useMembership, useOffers, useRefreshBilling } from './api'
+import { isWallet, validCode } from './logic'
+import { usePurchaseMode, confirmReturn, goToGateway, orderPath, paymentsPath, startOrder, useMembership, useOffers, useRefreshBilling } from './api'
 
 function Limits({ plan }: {plan: Plan}) {
   const {t, number} = useCopy()
@@ -104,6 +105,7 @@ export function Comparison({ catalog, membership, uid }: { catalog: PlanCatalog;
     return <div className="compare-title">
       <div className="flex flex-wrap items-center gap-2">
         <h2 className="text-lg font-bold">{planLabel(t, plan.package_code, plan.display_name)}</h2>
+        {plan.trial_price && <span className="pay-tag">{t('trialPrice')}</span>}
         {plan.popular && <span className="plan-popular">{t('popular')}</span>}
         {selected(plan) && <span className="pay-tag">{t('currentPlan')}</span>}
       </div>
@@ -114,6 +116,9 @@ export function Comparison({ catalog, membership, uid }: { catalog: PlanCatalog;
     </div>
   }
   function action(plan: Listing) {
+    if (!plan.fallback && plan.price_vnd && plan.checkout_allowed === false) {
+      return <button className="pay-btn w-full" type="button" disabled>{t('openingSoon')}</button>
+    }
     if (selected(plan)) return <>
       <button className="pay-btn" disabled>{t('compare.using')}</button>
       {!plan.fallback && plan.preview.action === 'renew' &&
@@ -173,10 +178,20 @@ export function Confirmation({ uid }: {uid: number}) {
   const { t, lang } = useCopy()
   const query = useOffers(uid)
   const sub = useMembership(uid)
+  const eligibility = usePurchaseMode(uid, query.data?.payment_provider)
   if (query.isError || sub.isError) return <Problem retry={() => Promise.all([query.refetch(),sub.refetch()])}/>
   if (!query.data || !sub.data || !query.isFetchedAfterMount) return <Wait/>
   const offer = query.data.items.find(row => row.package_code === plan && String(row.version) === version)
   if (!offer) return <><Problem message="changed"/><Link className="pay-link" to={paymentsPath}>{t('catalog')}</Link></>
+  if (offer.checkout_allowed === false && offer.price_vnd) return <p role="status">{t('openingSoon')}</p>
+  if (offer.price_vnd > 0 && !offer.preview.pending_code && query.data.payment_provider === 'momo') {
+    if (eligibility.isError) return <Problem retry={() => eligibility.refetch()}/>
+    if (!eligibility.data) return <Wait/>
+    if (!eligibility.data.can_checkout || eligibility.data.payment_mode !== query.data.payment_mode) {
+      return <><p className="pay-note" role="status">{t('wallet.closed')}</p>
+        <Link className="pay-link" to={paymentsPath}>{t('catalog')}</Link></>
+    }
+  }
   const current = sub.data.current
   // Reset consent when the terms change, while keeping the retry key across focus refetches.
   const identity = [uid, query.data.publication?.version, lang, query.data.payment_mode, plan, version, offer.price_vnd, offer.preview.action, current.package_code, current.version].join('/')
@@ -213,7 +228,8 @@ function ConfirmOffer({offer, uid, currentName, publication, environment}: {publ
         accepted:true, language:languageOf(lang), version:publication.version,
       })
       if (!inPage.current) return
-      if (order.amount !== offer.price_vnd || order.sandbox !== (environment !== "live")) {
+      if (!validCode(order.code)) throw Error('invalid_order')
+      if (isWallet(order.provider) || order.amount !== offer.price_vnd || order.sandbox !== (environment !== "live")) {
         void refresh()
         navigate(orderPath(order.code), {replace:true})
         return

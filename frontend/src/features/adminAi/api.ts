@@ -54,7 +54,7 @@ export interface Configuration extends Record<Limit, number | null> {
   on_quota_exhausted: 'fallback' | 'reject'
   on_request_too_large: 'reject' | 'truncate'
 }
-export interface Plan { code: string; name: string; description: string; enabled: boolean; is_default: boolean; active_version: number | null; users_using: number }
+export interface Plan { trial_price?: boolean; code: string; name: string; description: string; enabled: boolean; is_default: boolean; active_version: number | null; users_using: number }
 export interface ComparedPlan extends Plan {
   limits: Record<Limit, number | null>
   features: string[]
@@ -63,6 +63,7 @@ export interface ComparedPlan extends Plan {
   offer: { price_vnd: number; term_unit: 'day' | 'month'; term_count: number } | null
 }
 export interface Version {
+  trial_price?: boolean
   number: number; state: 'draft' | 'active' | 'retired'; configuration: Configuration; notes: string; users_using: number
   created_at: string; effective_at: string | null; activated_at: string | null; withdrawn_at: string | null
 }

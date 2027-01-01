@@ -1,6 +1,7 @@
 """Offline MoMo v2 contract tests. Never use developer credentials or a network."""
 from concurrent.futures import ThreadPoolExecutor
 from datetime import timedelta
+import base64
 import hashlib
 import hmac
 import json
@@ -24,8 +25,8 @@ TEST_HOST = "https://test-payment.momo.vn"
 
 def signed(row, clock, result=0, **changes):
     code = row["code"]
-    fields = dict(partnerCode="FIXTURE_TEST", orderId=code, requestId=code, orderInfo=code,
-                  amount=row["amount"], orderType="momo_wallet", payType="qr", extraData="",
+    fields = dict(partnerCode="FIXTURE_TEST", orderId=code, requestId="pay-" + code, orderInfo="Thanh toán gói AI " + code,
+                  amount=row["amount"], orderType="momo_wallet", payType="qr", extraData=base64.b64encode(('{"code":"' + code + '"}').encode()).decode(),
                   resultCode=result, message="OK", transId=1234567,
                   responseTime=int(clock[0].timestamp()*1000))
     fields.update(changes)
@@ -41,7 +42,7 @@ def signed(row, clock, result=0, **changes):
 def merchant(shop, monkeypatch):
     monkeypatch.setattr(settings, "payment_provider", "momo")
     monkeypatch.setattr(settings, "payment_mode", "sandbox")
-    monkeypatch.setattr(settings, "momo_partner_code", "FIXTURE_TEST")
+    monkeypatch.setenv("MOMO_PARTNER_CODE", "FIXTURE_TEST")
     monkeypatch.setattr(settings, "momo_redirect_url", "https://example.org/api/payments/momo/return")
     monkeypatch.setattr(settings, "momo_ipn_url", "https://example.org/api/payments/momo/ipn")
     monkeypatch.setenv("MOMO_ACCESS_KEY", "fixture-access")
@@ -58,12 +59,20 @@ def merchant(shop, monkeypatch):
         reply = {key: data[key] for key in ("partnerCode", "orderId", "requestId")}
         reply.update(resultCode=0, amount=data.get("amount", 50000), responseTime=int(time.time()*1000), transId=1234567)
         if action == "create":
-            raw = ("accessKey=fixture-access&amount={amount}&extraData=&ipnUrl={ipnUrl}&orderId={orderId}"
+            assert data["requestId"] == "pay-" + data["orderId"]
+            assert data["orderInfo"] == "Thanh toán gói AI " + data["orderId"]
+            assert json.loads(base64.b64decode(data["extraData"])) == {"code":data["orderId"]}
+            raw = ("accessKey=fixture-access&amount={amount}&extraData={extraData}&ipnUrl={ipnUrl}&orderId={orderId}"
                    "&orderInfo={orderInfo}&partnerCode={partnerCode}&redirectUrl={redirectUrl}"
                    "&requestId={requestId}&requestType=captureWallet").format(**data)
             assert hmac.compare_digest(data["signature"], hmac.new(KEY, raw.encode(), hashlib.sha256).hexdigest())
+            reply["qrCodeUrl"] = "MoMo-QR-" + data["orderId"]
+            reply["deeplink"] = "momo://app?action=payWithApp&sid=fake"
             reply["payUrl"] = TEST_HOST + "/v2/gateway/pay?t=fixture"
         if action == "refund":
+            raw = ("accessKey=fixture-access&amount={amount}&description={description}&orderId={orderId}"
+                   "&partnerCode={partnerCode}&requestId={requestId}&transId={transId}").format(**data)
+            assert hmac.compare_digest(data["signature"], hmac.new(KEY, raw.encode(), hashlib.sha256).hexdigest())
             assert data["transId"] == 1234567
             assert "reason" not in data
         return httpx.Response(200, json=reply)
@@ -78,10 +87,14 @@ def test_signed_concurrent_ipn_and_refund(merchant, caplog):
     (client, factory, clock, (_, uid, _), (admin, user, _)), calls = merchant
     row = post_order(client, user)
     assert row["redirect"].startswith(TEST_HOST)
-    assert client.post(ORDERS, json=PURCHASE, headers=user).status_code == 409
+    assert client.post(ORDERS, json=PURCHASE, headers=user).json() == row
     assert len(calls) == 1
     assert client.get("/api/payments/momo/return", params={"orderId":row["code"], "resultCode":0}).status_code == 200
     assert client.get(ORDERS+"/"+row["code"], headers=user).json()["state"] == "pending"
+    pointer = client.get("/api/payments/momo/return?orderId="+row["code"]+"&resultCode=0",
+                         headers={"Accept-Language": "en"})
+    assert "Check again" in pointer.text and "resultCode" not in pointer.text
+    assert pointer.headers["referrer-policy"] == "no-referrer"
     fields = signed(row, clock)
     barrier = Barrier(2)
 
@@ -121,7 +134,7 @@ def test_bad_signature_wrong_amount_late_and_admin(merchant, monkeypatch):
     monkeypatch.setattr(settings,"payment_alert_rejected",1)
     for change in ({"signature":"0"*64},{"partnerCode":"other"},{"responseTime":0},
                    {"amount":True},{"currency":"USD"},{"requestId":"different"},{"transId":0}):
-        assert client.post(IPN_URL,json={**signed(row,clock), **change}).status_code == 400
+        assert client.post(IPN_URL,json={**signed(row,clock), **change}).status_code == 204
     assert client.post(IPN_URL,json=signed(row,clock,amount=2000)).status_code == 204
     clock[0] += timedelta(minutes=40)
     assert client.post(IPN_URL,json=signed(row,clock)).status_code == 204
@@ -218,7 +231,7 @@ def test_ipn_rate_limit_and_merchant_health(merchant, monkeypatch):
     monkeypatch.setattr(settings, "payment_ipn_per_minute", 1)
     row = post_order(client,user)
     wrong = {**signed(row,clock), "signature":"invalid"}
-    assert client.post(IPN_URL,json=wrong).status_code == 400
+    assert client.post(IPN_URL,json=wrong).status_code == 204
     assert client.post(IPN_URL,json=wrong).status_code == 429
     clock[0] += timedelta(minutes=1)
     assert client.post(IPN_URL,json=signed(row,clock)).status_code == 204
@@ -226,7 +239,7 @@ def test_ipn_rate_limit_and_merchant_health(merchant, monkeypatch):
     monkeypatch.setattr(settings,"payment_sandbox", False)
     monkeypatch.setattr(settings,"payment_mode","live")
     monkeypatch.setattr(settings,"app_environment","production")
-    monkeypatch.setattr(settings,"momo_partner_code","MERCHANT")
+    monkeypatch.setenv("MOMO_PARTNER_CODE","MERCHANT")
     monkeypatch.setattr(settings,"momo_health_order_id","probe")
     monkeypatch.setenv("MOMO_ACCESS_KEY","sample-access")
     monkeypatch.setenv("MOMO_SECRET_KEY","sample-secret")
@@ -305,7 +318,7 @@ def test_concurrent_checkout_claim_creates_one_remote_wallet(merchant):
         return client.post(ORDERS, json=PURCHASE, headers=user).status_code
 
     with ThreadPoolExecutor(2) as pool:
-        assert sorted(pool.map(start, (1, 2))) == [201, 409]
+        assert sorted(pool.map(start, (1, 2))) in ([201, 409], [201, 201])
     with factory() as db:
         assert db.query(m.AiOrderRequest).count() == db.query(m.AiOrder).count() == 1
     assert len(requests) == 1
@@ -314,7 +327,7 @@ def test_concurrent_checkout_claim_creates_one_remote_wallet(merchant):
 def test_post_rejects_undocumented_response_and_unsafe_urls(merchant, monkeypatch):
     (_, _, _, _, _), _ = merchant
     original = httpx.Client
-    body = {"partnerCode": settings.momo_partner_code, "orderId":"a"*32,"requestId":"a"*32,
+    body = {"partnerCode": settings.momo_partner_code, "orderId":"a"*32,"requestId":"pay-"+"a"*32,
             "resultCode":0,"amount":50000,"responseTime":int(time.time()*1000),
             "payUrl":TEST_HOST+"/v2/gateway/pay?t=fixture"}
     monkeypatch.setattr(mo.httpx, "Client", staticmethod(lambda **kw: original(

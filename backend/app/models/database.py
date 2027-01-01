@@ -196,7 +196,7 @@ class OrderRecord(Base):
 
 
 class PaymentCheck(Base):
-    """Durable work queue. Never persist provider bodies or checkout URLs."""
+    """Durable work queue. The short-lived wallet payload is encrypted."""
     __tablename__ = "payment_checks"
     order_code = Column(String(32), ForeignKey("ai_orders.code"), primary_key=True)
     next_check = Column(DateTime(timezone=True), nullable=False, index=True)
@@ -205,6 +205,25 @@ class PaymentCheck(Base):
     gateway_amount = Column(BigInteger)
     issue = Column(String(40), index=True)
     checkout_until = Column(DateTime(timezone=True))
+    wallet_session = Column(Text, nullable=True)
+    observed_txn = Column(String(64))
+    checkout_attempted = Column(Boolean, nullable=False, server_default=false())
+
+
+class PaymentControl(Base):
+    __tablename__ = "payment_controls"
+    scope = Column(String(40), primary_key=True)
+    paused = Column(Boolean, nullable=False, server_default=false())
+    allowed = Column(JSON, nullable=False)
+    version = Column(Integer, nullable=False)
+
+
+class PaymentControlRequest(Base):
+    __tablename__ = "payment_control_requests"
+    actor_id = Column(Integer, primary_key=True)
+    request_id = Column(String(36), primary_key=True)
+    fingerprint = Column(String(64), nullable=False)
+    version = Column(Integer, nullable=False)
 
 
 class UnmatchedPayment(Base):

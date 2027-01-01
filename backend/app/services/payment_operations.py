@@ -6,7 +6,7 @@ from types import SimpleNamespace
 from zoneinfo import ZoneInfo
 
 from fastapi import HTTPException
-from sqlalchemy import union_all, literal, delete, func, select, update
+from sqlalchemy import union_all, literal, delete, func, select
 
 from ..core.auth import is_ai_admin, AI_ADMIN_EMAIL
 from ..core.config import settings
@@ -15,8 +15,9 @@ from . import ai_billing as billing
 from .admin_access import lock_access_changes
 from .ai_packages import utc, stamp, utc_now
 from .ai_usage import dialect_insert
-from .momo_gateway import result_state, integer
-from .payment_gateways import gateway, GatewayUnavailable, provider_id, display, mode
+from . import momo_session, payment_controls
+from .momo_gateway import result_state, integer, order_fields as momo_info
+from .payment_gateways import Notice, gateway, GatewayUnavailable, provider_id, display, mode
 
 Order = m.AiOrder
 Check = m.PaymentCheck
@@ -26,6 +27,8 @@ SETTLED = ("paid", "partially_refunded", "refunded")
 
 
 def check_limits(db, uid, amount, now):
+    payment_controls.guard(db, uid)
+    payment_controls.reserve_day(db, amount, now)
     # Caller serializes new orders. Reserve the full amount even on cancellation.
     local = now.astimezone(ZoneInfo(settings.app_timezone))
     start = local.replace(hour=0, minute=0, second=0, microsecond=0)
@@ -58,40 +61,75 @@ def validate_time(order, fields, now):
 
 
 def open_session(db, order, adapter):
-    # Commit the idempotent order before the gateway can send a callback.
+    # Commit before network I/O. Re-read access, deadline and state under the
+    # same lock as cancellation, IPN and emergency changes on both sides of I/O.
     code = order.code
+    lock_access_changes(db)
+    db.refresh(order, with_for_update=True)
+    payment_controls.guard(db, order.user_id)
     snapshot = SimpleNamespace(code=code, amount=order.amount, currency=order.currency)
     now = billing.utc_now()
-    if order.review or utc(order.expires_at) <= now:
+    if order.state != "pending" or order.review or utc(order.expires_at) <= now:
         raise HTTPException(409, "order_not_pending")
-    if order.amount > settings.payment_limit_vnd:
-        raise HTTPException(409, "payment_limit_exceeded")
-    claim = db.execute(update(Check).where(Check.order_code == code,
-                       (Check.checkout_until.is_(None)) | (Check.checkout_until <= now))
-                       .values(checkout_until=now + timedelta(minutes=3)))
-    if claim.rowcount != 1:
+    task = db.get(Check, code, populate_existing=True)
+    if task.wallet_session:
+        return momo_session.recover(adapter, code, task.wallet_session)
+    if task.checkout_until and utc(task.checkout_until) > now:
         raise HTTPException(409, "checkout_in_progress")
+    if task.checkout_until and not task.checkout_attempted:
+        # A pre-0059 request had a different signed body. Never reissue it.
+        raise HTTPException(409, "order_not_pending")
+    task.checkout_attempted = True
+    task.checkout_until = now + timedelta(minutes=3)
     db.commit()
     try:
-        url = adapter.checkout(snapshot, None)
+        session = adapter.checkout(snapshot, None)
     except GatewayUnavailable:
         record(db, adapter)
         db.commit()
         raise
+    lock_access_changes(db)
+    db.refresh(order, with_for_update=True)
     record(db, adapter)
+    if order.state != "pending" or order.review or utc(order.expires_at) <= billing.utc_now():
+        db.commit()
+        return None
+    task = db.get(Check, code, populate_existing=True)
+    task.wallet_session = momo_session.seal(adapter, code, session)
     db.commit()
+    payment_controls.guard(db, order.user_id)
     db.refresh(order)
     if order.state != "pending" or order.review or utc(order.expires_at) <= billing.utc_now():
         return None
-    return url
+    return session
+
+
+def existing_session(db, order):
+    if (order.provider not in MOMO or order.state != "pending" or order.review
+            or utc(order.expires_at) <= billing.utc_now() or order.amount > settings.payment_limit_vnd):
+        return {}
+    try:
+        payment_controls.guard(db, order.user_id)
+        if billing.status() == "disabled":
+            return {}
+        task = db.get(Check, order.code)
+        if task and task.wallet_session:
+            return momo_session.present(momo_session.recover(gateway(order.provider), order.code, task.wallet_session))
+    except (GatewayUnavailable, HTTPException):
+        pass
+    return {}
 
 
 def mark(db, order, issue, amount=None):
     task = db.get(Check, order.code)
     if task:
+        task.wallet_session = None
         task.issue, task.gateway_amount = issue, amount
         task.next_check = min(utc(task.next_check), billing.utc_now() + timedelta(minutes=1))
-    order.review = order.review or issue
+    # Weak support or availability flags must never mask hard settlement evidence.
+    critical = {"amount_or_currency_mismatch", "transaction_conflict", "late_payment", "unexpected_payment"}
+    if issue in critical or not order.review:
+        order.review = issue
 
 
 def unmatched(db, provider, data, fields, now):
@@ -127,7 +165,7 @@ def metrics(db, now):
     thresholds = {"rejected": settings.payment_alert_rejected, "stuck": settings.payment_alert_stuck,
                   "discrepancies": settings.payment_alert_discrepancies,
                   "error_percent": settings.payment_alert_error_percent}
-    return {**display(), **values, "alerts": [k for k, limit in thresholds.items() if values[k] >= limit]}
+    return {**display(db), **values, "alerts": [k for k, limit in thresholds.items() if values[k] >= limit]}
 
 
 def notify_admins(db, now):
@@ -154,16 +192,44 @@ def compare(db, order, report, now):
     amount = report.get("amount")
     paid = db.scalar(select(m.AiPayment).where(m.AiPayment.order_code == order.code, m.AiPayment.state == "paid"))
     issue = None
-    if order.state in SETTLED and state != "paid":
+    if order.provider in MOMO:
+        billing.expire_order(db, order, now)
+    verified = report.get("_verified_query") == order.code and order.provider in MOMO
+    metadata_matches = (verified and task.checkout_attempted
+                        and report.get("extraData") == momo_info(order.code)["extraData"])
+    # Legacy orders and settled IPNs can be reconciled by the original transaction ID.
+    # A new grant always requires the opaque creation metadata as well.
+    if verified and not metadata_matches and "extraData" in report and (state != "paid" or paid):
+        issue = "gateway_review"
+    elif order.state in SETTLED and state != "paid":
         issue = "missing_gateway_payment"
-    elif type(amount) is not int or amount != order.amount or report.get("currency", "VND") != order.currency:
+    elif (order.currency != "VND" or type(amount) is not int or amount != order.amount
+          or report.get("currency", "VND") != order.currency):
         issue = "amount_or_currency_mismatch"
     elif state == "paid":
         txn = report.get("transId")
-        if type(txn) is not int or txn <= 0 or not paid or order.state not in SETTLED:
+        valid_txn = type(txn) is int and 0 < txn < 2**63
+        if not valid_txn:
             issue = "missing_local_payment"
-        elif str(txn) != paid.transaction_id:
+        elif task.observed_txn and str(txn) != task.observed_txn:
             issue = "transaction_conflict"
+        elif paid:
+            if str(txn) != paid.transaction_id:
+                issue = "transaction_conflict"
+            elif order.state not in SETTLED:
+                issue = order.review or "unexpected_payment"
+        elif order.state != "pending":
+            issue = "late_payment" if order.state == "expired" else "unexpected_payment"
+        elif (not verified or not metadata_matches
+              or not order.user_id or order.provider != provider_id() or order.sandbox != (mode() != "live")
+              or order.review not in (None, "missing_local_payment", "payment_support")
+              or report.get("refundTrans") not in (None, []) or not validate_time(order, report, now)):
+            issue = order.review or "missing_local_payment"
+        else:
+            notice = Notice(order.code, str(txn), amount, order.currency, "paid")
+            task.observed_txn = str(txn)
+            billing.settle(db, order.provider, notice, order, now, signed=False)
+            issue = order.review
     elif paid:
         issue = "missing_gateway_payment"
     elif state in ("expired", "cancelled", "failed") and order.state == "pending":
@@ -192,6 +258,8 @@ def compare(db, order, report, now):
     task.gateway_amount = amount if type(amount) is int and 0 <= amount < 2**63 else None
     task.outcome = state
     task.checked_at = now
+    if order.state not in billing.OPEN or utc(order.expires_at) <= now:
+        task.wallet_session = None
     soon = order.state == "pending" or order.review == "refund_uncertain"
     task.next_check = now + (timedelta(minutes=5) if soon else timedelta(days=1))
 
@@ -245,8 +313,12 @@ def reconcile(factory, now=None, batch=25):
                 task = db.get(Check, snapshot.code)
                 task.outcome, task.checked_at = order.state, now
                 task.next_check = now + timedelta(days=1)
+            elif order.state != snapshot.state:
+                # A callback or refund won while the query was in flight. Never
+                # overwrite it with older evidence. Schedule a fresh observation.
+                db.get(Check, snapshot.code).next_check = now + timedelta(minutes=2)
             else:
-                compare(db, order, result, now)
+                compare(db, order, result, max(now, billing.utc_now()))
     with factory.begin() as db:
         notify_admins(db, now)
 
@@ -331,7 +403,7 @@ def support_check(db, uid, code, key):
         return {"status": row.support_status, "order": code}
     now = billing.utc_now()
     billing.expire_order(db, order, now)
-    if report and task:
+    if report and task and snapshot.state == order.state:
         compare(db, order, report, now)
         db.flush()
     sub = db.scalar(select(m.AiSubscription).where(m.AiSubscription.order_code == code))

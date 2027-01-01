@@ -53,6 +53,7 @@ Các hàm ghi đều đi qua services/admin_access.audit. Nhóm tài khoản dù
 | `ai_order_cancel` | code, state | code, state, reason | Người mua chủ động hủy đơn. |
 | `ai_subscription_granted` | ∅ | order, package_code, version, starts_at, ends_at, source | Cấp gói từ đơn trả phí hoặc miễn phí. |
 | `ai_subscription_revoked` | order, state, starts_at, ends_at | order, state, revoked_at, reason | Thu hồi quyền do hoàn toàn bộ tiền. Khoảng cũ là bối cảnh. |
+| `ai_payment_controls_changed` | provider, disabled, count, version | provider, disabled, count, version, reason | Thay đổi tạm dừng hoặc danh sách thử tiền thật. Nhật ký chỉ ghi tổng số thành viên cùng phiên bản. |
 | `ai_refund_requested` | R | R + refund, amount, status, reason | Gửi yêu cầu hoàn tiền, lúc này còn chờ xác nhận. |
 | `ai_refund_result` | R | R + refund, status, reason | Ghi kết quả xử lý. So sánh tổng đã hoàn trước và sau. |
 | `ai_refund_timeout` | refund, state | refund, state, order, reason | Quá hạn xác nhận, chuyển sang kiểm tra thủ công. |

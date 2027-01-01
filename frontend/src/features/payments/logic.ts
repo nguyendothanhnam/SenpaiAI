@@ -10,6 +10,8 @@ export interface Plan extends Term, Partial<Record<LimitKey, number | null>> {
   version: number
   display_name: string
   benefits: string
+  trial_price?: boolean
+  checkout_allowed?: boolean
   price_vnd: number
   daily_tokens: number | null
   monthly_tokens: number | null
@@ -39,14 +41,23 @@ export interface Membership extends PaymentInfo {
   has_more: boolean
 }
 export type PaymentMode = 'mock' | 'sandbox' | 'live' | 'disabled'
-export type PaymentInfo = {sandbox: boolean; payment_mode?: PaymentMode; payment_provider?: string}
+export type PaymentInfo = {
+  sandbox: boolean
+  payment_mode?: PaymentMode
+  payment_provider?: string
+  configured_mode?: PaymentMode
+  payment_paused?: boolean
+  can_checkout?: boolean
+}
+type WalletData = { deeplink?: string | null; qr_png?: string | null }
 
 export function validEnvironment(value: PaymentInfo) {
   return value.sandbox === true ? value.payment_mode !== 'live'
-    : value.sandbox === false && value.payment_mode === 'live' && value.payment_provider === 'momo'
+    : value.sandbox === false && value.payment_provider === 'momo' &&
+      (value.payment_mode === 'live' || (value.payment_mode === 'disabled' && value.configured_mode === 'live'))
 }
 
-export interface Checkout {
+export interface Checkout extends WalletData {
   mode?: PaymentMode
   provider?: string
   code: string
@@ -89,7 +100,8 @@ export interface SupportResult { order: string; status: keyof typeof supportLabe
 export const supportLabels = {
   active:'granted', scheduled:'scheduled', ended:'ended', pending:'wait', review:'issue', waiting:'waiting',
 }
-export interface OrderDetail extends Order, Term {
+export interface OrderDetail extends Order, Term, PaymentInfo {
+  redirect?: string | null
   consent?: {version: string; at: string; language: Language; publication: Publication} | null
   receipt?: {number: string; issued_at: string; legacy: boolean; draft: boolean; seller: Seller
     buyer: {account: string; email: string | null} | null; words: Record<Language, string>} | null
@@ -172,4 +184,48 @@ export function matrixFeatures(plan: Plan, codes: string[]) {
 
 export function isCurrent(plan: Listing, current: Membership['current']) {
   return plan.package_code === current.package_code && (plan.fallback || plan.version === current.version)
+}
+
+// Checkout POST uses mode. The authenticated GET uses payment_mode and may be
+// paused or from an older provider. Never use a return URL as a capability.
+export function isWallet(provider?: string) {
+  return provider === 'momo' || provider === 'momo_live'
+}
+
+export function walletSession(order: OrderDetail, now = Date.now()) {
+  if (!isWallet(order.provider) || order.state !== 'pending' || order.needs_review ||
+      order.payment_paused || order.payment_provider !== 'momo' || !validEnvironment(order) ||
+      order.amount <= 0 || !Number.isFinite(Date.parse(order.expires_at)) ||
+      Date.parse(order.expires_at) <= now || typeof order.redirect !== 'string' ||
+      !/^https:\/\/[^\s#\\]+$/.test(order.redirect)) return null
+  const mode = order.payment_mode
+  if (order.sandbox ? mode !== 'sandbox' || order.provider !== 'momo'
+    : mode !== 'live' || order.provider !== 'momo_live') return null
+  let fallback: string
+  try {
+    fallback = safeDestination({...order, mode, redirect:order.redirect}, '', 'https://localhost/')
+  } catch {
+    return null
+  }
+  const qr = order.qr_png
+  const link = order.deeplink
+  return {
+    fallback,
+    qr: typeof qr === 'string' && qr.length <= 160000 &&
+      /^data:image\/png;base64,iVBORw0KGgo[A-Za-z0-9+/]+={0,2}$/.test(qr) ? qr : null,
+    link: typeof link === 'string' && link.length <= 4096 &&
+      /^momo:\/\/app\?[^\s#\\]+$/.test(link) ? link : null,
+  }
+}
+
+export function timeLeft(at: string, now: number) {
+  const seconds = Math.ceil((Date.parse(at) - now) / 1000)
+  if (!Number.isFinite(seconds) || seconds <= 0) return null
+  return Math.floor(seconds / 60).toString().padStart(2,'0') + ':' + String(seconds % 60).padStart(2,'0')
+}
+
+export function walletPolling(row: OrderDetail, started: number, now = Date.now()) {
+  if (!isWallet(row.provider) || resultKind(row) !== 'pending' || !timeLeft(row.expires_at,now)) return false
+  const elapsed = now-started
+  return elapsed < 12000 ? 2000 : elapsed < pollTimeout ? 5000 : 15000
 }

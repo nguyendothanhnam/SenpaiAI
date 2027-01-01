@@ -35,6 +35,7 @@ export function PlanHeaderTabs({ active, uid }: { uid: number; active: 'overview
     <div className="pay-heading">
       <h1 className="font-heading text-2xl font-bold tracking-tight">{t('title')}</h1>
       <Sandbox mode={data?.payment_mode ?? (data?.sandbox ? 'sandbox' : 'loading')} />
+      {data?.payment_mode === 'disabled' && data.configured_mode && <Sandbox mode={data.configured_mode}/>}
     </div>
     <nav aria-label={t('title')} className="pay-tabs">
       {tabs.map(({ key, to, icon: Icon }) => <Link key={key} to={to}

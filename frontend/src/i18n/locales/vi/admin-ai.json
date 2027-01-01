@@ -1,4 +1,37 @@
 {
+  "rollout": {
+    "changes": "Thêm ID {{added}}. Bỏ ID {{removed}}.",
+    "issues": "Chỉ hiện sai lệch trên trang này",
+    "none": "Trang này chưa có sai lệch.",
+    "title": "Kiểm soát thanh toán",
+    "paused": "Đã tạm dừng",
+    "trial": "Thử tiền thật có giới hạn",
+    "open": "Đang cho phép tạo đơn",
+    "scope": "Cổng {{provider}} · Cấu hình số {{version}}",
+    "configured": "Môi trường cấu hình",
+    "order_limit": "Mỗi đơn",
+    "user_daily_limit": "Mỗi người mỗi ngày",
+    "global_daily_limit": "Toàn hệ thống mỗi ngày",
+    "limits": "Máy chủ đặt các trần này và tính cả đơn đã hủy vào hạn mức ngày.",
+    "members": "Danh sách thử · {{count}} tài khoản",
+    "account": "Email hoặc tên người dùng",
+    "add": "Thêm / xóa",
+    "remove": "Bỏ tài khoản số {{id}}",
+    "badId": "Không tìm thấy tài khoản phù hợp hoặc danh sách đã đủ 500 người.",
+    "restricted": "Chỉ người có ID trong danh sách mới được tạo đơn thật. Để trống sẽ chặn mọi người mua thử.",
+    "inactive": "Danh sách này có hiệu lực khi cổng tương ứng chạy ở chế độ thật.",
+    "draft": "Danh sách chưa lưu. Công tắc chỉ thay đổi trạng thái thanh toán.",
+    "stop": "Dừng khẩn cấp",
+    "impact": "Áp dụng cho {{provider}}. Khi tạm dừng, hệ thống chặn tạo và mở lại phiên. Mã đã phát vẫn có thể được thanh toán. Hệ thống tiếp tục nhận kết quả và đối soát.",
+    "reason": "Lý do thay đổi (bắt buộc)",
+    "pause": "Tạm dừng thanh toán",
+    "resume": "Cho phép thanh toán trở lại",
+    "save": "Lưu danh sách thử",
+    "reload": "Bỏ chỉnh sửa và tải lại",
+    "lookupHint": "Nhập chính xác email hoặc tên đăng nhập. Tài khoản có trong danh sách sẽ được đánh dấu để xóa. Kiểm tra thay đổi rồi lưu.",
+    "enabled": "Hoạt động",
+    "unavailable": "Không đủ điều kiện"
+  },
   "userDetail": {
     "back": "Về danh sách người dùng",
     "currentPlan": "Gói hiện tại",
@@ -380,6 +413,7 @@
     "ai_order_cancel": "Hủy đơn hàng",
     "ai_subscription_granted": "Cấp quyền sử dụng theo đơn",
     "ai_subscription_revoked": "Thu hồi quyền theo đơn",
+    "ai_payment_controls_changed": "Cập nhật kiểm soát thanh toán",
     "ai_refund_requested": "Yêu cầu hoàn tiền",
     "ai_refund_result": "Kết quả hoàn tiền",
     "ai_refund_timeout": "Quá hạn xác nhận hoàn tiền",
@@ -390,6 +424,8 @@
     "ai_subscription_free_return": "Xác nhận trở về gói miễn phí"
   },
   "failures": {
+    "payment_control_conflict": "Cấu hình vừa thay đổi. Hãy tải lại trước khi xác nhận.",
+    "invalid_payment_users": "Kiểm tra lại ID. Chỉ thêm tài khoản học viên đang hoạt động.",
     "shop_default_protected": "Phải giữ giao diện mặc định miễn phí và mở bán.",
     "shop_invalid_offer": "Kiểm tra giá và thời hạn ưu đãi. Thời điểm kết thúc phải ở tương lai.",
     "shop_invalid_price": "Giá vượt ngoài khoảng đã cấu hình.",
@@ -427,7 +463,16 @@
     "shop_preview_required": "Hãy xem trước ảnh đã xử lý rồi xác nhận lại.",
     "shop_use_transition": "Dùng mục Quản lý trạng thái để thay đổi trạng thái bán.",
     "shop_storage": "Máy chủ không truy cập được thư mục ảnh.",
-    "shop_upload_timeout": "Quá thời gian tải ảnh. Hãy thử lại khi kết nối ổn định."
+    "shop_upload_timeout": "Quá thời gian tải ảnh. Hãy thử lại khi kết nối ổn định.",
+    "momo_minimum_1000": "MoMo yêu cầu ít nhất 1.000 đồng mỗi đơn.",
+    "momo_maximum_exceeded": "MoMo giới hạn 50.000.000 đồng mỗi đơn.",
+    "trial_pending_orders": "Còn đơn chờ thanh toán ở phiên bản thử. Hãy xử lý trước khi đổi giá.",
+    "use_price_publication": "Dùng mục Thay đổi giá và thời hạn để kết thúc giá thử.",
+    "price_source_changed": "Phiên bản hoặc số người dùng đã thay đổi. Tải lại để xác nhận.",
+    "price_schedule_exists": "Hãy xử lý lịch kích hoạt hiện có trước khi đổi giá.",
+    "price_unchanged": "Giá và thời hạn đã được áp dụng.",
+    "short_trial_only": "Chỉ phiên bản thử nghiệm được đặt dưới 30 ngày.",
+    "offer_key_conflict": "Yêu cầu này đã được dùng. Tải lại trang."
   },
   "auditLog": {
     "hour": "Giờ",
@@ -559,6 +604,7 @@
       "ai_order_cancel": "đã hủy",
       "ai_subscription_granted": "đã cấp quyền sử dụng theo",
       "ai_subscription_revoked": "đã thu hồi quyền sử dụng theo",
+      "ai_payment_controls_changed": "đã cập nhật kiểm soát thanh toán cho",
       "ai_refund_requested": "đã yêu cầu hoàn tiền cho",
       "ai_refund_result": "đã ghi nhận kết quả hoàn tiền cho",
       "ai_refund_timeout": "đã chuyển yêu cầu hoàn tiền sang kiểm tra thủ công cho",
@@ -654,7 +700,8 @@
       "background": "Hình nền",
       "max_input_tokens": "Token đầu vào tối đa",
       "max_output_tokens": "Token đầu ra tối đa",
-      "preserved_accounts": "Tài khoản giữ chính sách cũ"
+      "preserved_accounts": "Tài khoản giữ chính sách cũ",
+      "tester_ids": "ID người thử"
     },
     "values": {
       "active": "Hoạt động",
@@ -829,5 +876,19 @@
     "unavailableGateway": "Truy vấn gặp lỗi",
     "alert": "Đã chạm ngưỡng cảnh báo",
     "price": "Chế độ thanh toán hiển thị khi xác nhận đơn."
+  },
+  "pricing": {
+    "title": "Thay đổi giá và thời hạn",
+    "trial": "Giá thử nghiệm",
+    "official": "Giá chính thức",
+    "kind": "Loại giá",
+    "amount": "Giá (đồng)",
+    "days": "Thời hạn (ngày)",
+    "minimum": "MoMo chấp nhận từ {{min}} đến {{max}}. Bản dưới 30 ngày chỉ dùng để thử nghiệm.",
+    "short": "Bản thử ngắn · {{count}} ngày",
+    "review": "Xem lại và kích hoạt",
+    "blocked": "Còn {{count}} đơn đang chờ. Hãy xử lý hoặc đợi đơn hết hạn rồi tải lại.",
+    "confirm": "Ngừng bán phiên bản {{version}} ({{count}} người đang dùng). Giá cũ {{old}}. Kích hoạt ngay phiên bản mới {{price}} cho {{days}} ngày. Đơn đã mua giữ nguyên giá và quyền lợi.",
+    "impact": "{{count}} người đang dùng phiên bản này"
   }
 }

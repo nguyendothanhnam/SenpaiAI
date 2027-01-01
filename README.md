@@ -289,6 +289,29 @@ OLLAMA_MODEL=gemma:2b
 - Điều chỉnh độ khó theo trình độ người dùng
 - Lưu trữ lịch sử học tập để tham khảo
 
+## Thanh toán gói AI qua MoMo
+
+Trong **Gói AI** → **So sánh gói**, chọn gói, đọc điều khoản và kiểm tra nhãn môi trường trước khi xác nhận. Giá, hạn đơn và quyền sử dụng do máy chủ trả về. Chỉ xác nhận khi số tiền và người nhận trên ví khớp với đơn.
+
+- **Web** hiển thị QR, mã đơn, giá VND và đồng hồ. Nếu thiếu QR hoặc chỉ có một điện thoại, chọn **Mở trang thanh toán**. Xem lại đơn từ **Lịch sử thanh toán** hoặc `/payments/orders/{code}`.
+- **Expo** ưu tiên mở MoMo khi cổng trả liên kết ứng dụng. Khi hệ điều hành không mở được ví, ứng dụng thử trang HTTPS đã kiểm tra tên miền. Có thể quét QR từ thiết bị khác. Cần build lại ứng dụng sau khi đổi `app.config.ts` hoặc plugin `withMomo.js` để áp dụng cấu hình Android/iOS. Expo Go có thể chỉ mở trình duyệt.
+- **Trạng thái** lấy từ API của người đang đăng nhập. Mở liên kết quay về chỉ dẫn đến kiểm tra đơn. Khi màn hình mở và đơn còn hạn, giao diện tăng dần khoảng cách kiểm tra từ 2 giây lên 5 rồi 15 giây. Nút **Tôi đã thanh toán, kiểm tra lại** đọc lại trạng thái máy chủ. Nếu ví đã trừ tiền mà đơn còn chờ, dùng mục hỗ trợ trong đơn để yêu cầu đối chiếu với cổng. Không thanh toán lần hai.
+- **Quản trị AI → Thanh toán** tại `/admin/ai/payments` hiển thị môi trường, cảnh báo, ba mức trần, đối soát và xuất CSV. Hạn mức do máy chủ cấu hình, tính theo đồng. Khi thử tiền thật có giới hạn, thêm ID học viên, nhập lý do, kiểm tra thay đổi và xác nhận. Danh sách rỗng chặn tất cả người mua thử. Khi xung đột phiên bản, tải lại trước khi gửi tiếp.
+- **Tạm dừng khẩn cấp** chặn tạo và mở lại phiên. Mã đã phát vẫn có thể được thanh toán. Duy trì IPN và tác vụ đối soát. Liên hệ MoMo nếu cần chặn tại cổng. Kiểm tra thông báo, biên nhận và quyền gói trước khi mở lại. Mỗi thay đổi cần lý do và xác nhận. Dùng HTTPS cho trang quản trị.
+
+### Kiểm thử thanh toán
+
+Dùng DB thử riêng đã nâng tới revision `0059`. Web và Expo dùng chung bản dịch vi/en. Giữ thông tin đối tác, khóa, liên kết thanh toán và QR thật ngoài tệp thử và ảnh báo lỗi.
+
+| Thư mục | Lệnh dùng dữ liệu giả |
+| --- | --- |
+| `backend` | `python -m pytest -q tests/test_momo_gateway.py tests/test_momo_controls.py tests/test_payment_api.py` |
+| `frontend` | `node --test tests/payments.test.mjs tests/adminAi.test.mjs` và `node tests/payments-browser.mjs` |
+| `mobile` | `npx --no-install tsx --test tests/payments.test.ts` và `npm run typecheck` |
+| `frontend`, `mobile` | `npm run i18n:check` |
+
+Chrome dùng phiên giả và QR vô hiệu riêng cho kiểm tra bố cục. Để nghiệm thu thực tế, làm theo [hướng dẫn Sandbox](docs/momo-sandbox.md) với tài khoản nhà bán, ứng dụng thử chính thức và IPN HTTPS. Kiểm tra ví cài sẵn, thiếu ví, quay lại từ nền, đóng rồi mở lại, đơn hết hạn, IPN trễ và IPN trùng. Mỗi giao dịch thành công chỉ cấp một gói. Kiểm tra [phần chờ MoMo xác nhận](docs/momo-adapter.md) cùng [điều kiện thu thật](docs/momo-live-checklist.md) trước khi mở bán.
+
 ## 🤝 Đóng góp
 
 1. Fork repository
@@ -318,3 +341,11 @@ N5–N1 assignments are **community estimates, not official JLPT vocabulary list
 ## Kanji data attribution
 
 Kanji stroke-order data is derived from KanjiVG by Ulrich Apel and distributed under CC BY-SA 3.0: https://kanjivg.tagaini.net. Kanji dictionary readings and stroke counts reference KANJIDIC (EDRDG) and the unofficial JLPT kanji lists by Jonathan Waller (tanos.co.uk). Vietnamese meanings and example words are maintained by the project. The app shows KanjiVG source, license, and source URL alongside stroke-order data; derived stroke records retain those fields.
+
+### Giá thử Gói AI và tài khoản thử
+
+Trong thư mục `backend`, chạy `python -m scripts.set_trial_prices` để xem trước. Dùng thêm `--apply` để kích hoạt một lần trên hai phiên bản gốc của standard và pro. Cả hai thay đổi nằm trong cùng giao dịch. Script dừng khi gặp phiên bản mới do admin chỉnh. Kiểm tra trần từng đơn và trần ngày trên máy chủ trước khi thử. [MoMo Developers v3, captureWallet](https://developers.momo.vn/v3/docs/payment/api/wallet/onetime/) quy định 1.000 đến 50.000.000 đồng.
+
+1. Trong **Quản trị → Thanh toán**, kiểm tra cổng và môi trường. Nhập chính xác email hoặc tên đăng nhập để thêm hoặc gỡ, kiểm tra tên và trạng thái, ghi lý do rồi lưu. Thử một tài khoản được phép và một tài khoản bị chặn. Chế độ thật bắt buộc có tên trong danh sách của cổng thật. Việc gỡ quyền chặn tạo và mở lại đơn. Đơn đã chuyển sang ví vẫn có thể nhận kết quả thanh toán.
+2. Trong **Quản trị → Gói AI → chọn gói trả phí**, mở phần thay đổi giá. Chọn giá thử nghiệm, nhập số đồng và số ngày, ví dụ 1 để thử nhắc gia hạn và hết hạn. Mỗi lần xác nhận tạo và kích hoạt ngay bản mới cho các lần mua tiếp theo. Giá thử vẫn thu tiền khi chạy thật.
+3. Khi kết thúc thử, tạm dừng tạo đơn, đợi các đơn thử đang chờ được xử lý. Với mỗi gói, chọn giá chính thức, nhập giá, thời hạn từ 30 ngày và lý do. Kiểm tra số người dùng trong xác nhận. Nếu dữ liệu thay đổi, tải lại trước khi xác nhận. Kiểm tra giá mới trong danh mục, sau đó mở lại theo quy trình vận hành. Danh sách cho phép vẫn bắt buộc trong chế độ thật.

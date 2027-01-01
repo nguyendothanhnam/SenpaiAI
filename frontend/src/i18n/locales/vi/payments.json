@@ -1,4 +1,23 @@
 {
+  "wallet": {
+    "onDevice": "Khi bạn quay lại, ứng dụng sẽ lấy trạng thái đơn từ máy chủ.",
+    "autoCheck": "Hệ thống tự kiểm tra đơn đến hạn thanh toán. Nếu đã trả tiền, bạn đừng quét lại mã.",
+    "title": "Thanh toán bằng MoMo",
+    "open": "Mở ứng dụng MoMo.",
+    "scan": "Chọn Quét mã và quét mã QR của đơn này.",
+    "verify": "Kiểm tra số tiền và người nhận trước khi xác nhận. Chỉ thanh toán một lần.",
+    "remaining": "Thời gian còn lại",
+    "image": "Mã QR thanh toán MoMo của đơn này",
+    "noSession": "Phiên ví chưa sẵn sàng. Hãy kiểm tra trạng thái đơn trước khi tiếp tục.",
+    "ended": "Đã hết thời gian quét mã. Nếu ví đã trừ tiền, hãy kiểm tra lại đơn trước khi tạo đơn mới.",
+    "noQr": "Không thể hiển thị mã QR. Bạn có thể mở trang thanh toán của MoMo.",
+    "browser": "Mở trang thanh toán",
+    "launch": "Mở MoMo",
+    "paid": "Tôi đã thanh toán, kiểm tra lại",
+    "cannotOpen": "Không mở được ví hoặc trình duyệt. Hãy kiểm tra lại đơn.",
+    "another": "Quét từ điện thoại khác",
+    "closed": "Chưa mở bán cho tài khoản này. Nếu bạn đã có đơn, hãy kiểm tra lịch sử đơn."
+  },
   "overview": "Tổng quan gói",
   "currentPlan": "Gói hiện tại",
   "emptyCatalogHelp": "Bạn vẫn có thể dùng các tính năng của gói hiện tại. Hãy quay lại sau để xem các gói mới.",
@@ -176,7 +195,7 @@
   },
   "modeLabel": {
     "mock": "Giả lập · Không thu tiền thật",
-    "sandbox": "Cổng thử nghiệm · Không thu tiền thật",
+    "sandbox": "Chế độ thử nghiệm · Không thu tiền thật",
     "live": "Thanh toán thật · Có thu tiền",
     "disabled": "Thanh toán đang tắt",
     "loading": "Đang kiểm tra chế độ thanh toán…"
@@ -261,5 +280,7 @@
     "remote_cancelled": "Đã hủy",
     "remote_expired": "Đã hết hạn",
     "remote_unavailable": "Chưa kết nối được cổng"
-  }
+  },
+  "openingSoon": "Thanh toán sắp mở",
+  "trialPrice": "Giá thử nghiệm"
 }
