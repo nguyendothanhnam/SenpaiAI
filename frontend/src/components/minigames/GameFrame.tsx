@@ -6,7 +6,7 @@ import { Link, useSearchParams, useNavigate } from 'react-router-dom'
 import { readLevel } from '../../features/gameHub/catalog'
 import { useTranslation } from 'react-i18next'
 import { BookOpen, ArrowLeft, Pause, Play, RotateCcw, Trophy, LogOut } from 'lucide-react'
-import { allowedLevels, initialGameLevel, availability, compoundsFor, DIFFICULTY, EMPTY_STATS, finish, LEVELS, mergeRecipes, statsKey, createLearningRun, advanceLearningRun, campaign, unlocked, dailyChallenge, appGameDay, playerLevel, playStreak, missionStars, type LearningRun, type Action, type Alphabet, type AnswerMode, type Difficulty, type Game, type Level, type Round } from '../../../../shared-games'
+import { allowedLevels, initialGameLevel, availability, compoundsFor, DIFFICULTY, EMPTY_STATS, finish, LEVELS, mergeRecipes, statsKey, createLearningRun, advanceLearningRun, campaign, campaignFrontier, campaignDifficulties, unlocked, dailyChallenge, appGameDay, playerLevel, playStreak, missionStars, type LearningRun, type Action, type Alphabet, type AnswerMode, type Difficulty, type Game, type Level, type Round } from '../../../../shared-games'
 import { loadRecipes, loadStats, saveRecipes, saveSession } from '../../features/minigames/storage'
 import { loadArcade,saveArcadeRound,queueLearning,markTutorial } from '../../features/minigames/learningStorage'
 import { syncArcade } from '../../services/minigameLearning'
@@ -63,7 +63,10 @@ export default function GameFrame({ game, account, preferredLevel, onLearningSyn
   const timerAvailable = playMode === 'free' && game === 'falling' && !!shop?.buffs.duration_bonus_seconds && !!companion.data?.pet?.enabled
   const charmAvailable = !!shop?.buffs.minigame_gold && !!companion.data?.pet?.enabled
   const wantsTimed = timerAvailable && useTicket
-  const stages=campaign(game,level),selectedStage=stages.find(s=>s.id===stageId)||stages[0]
+  const stages = useMemo(() => campaign(game, level), [game, level])
+  const frontier = campaignFrontier(arcade.store.progress, stages)
+  const selectedStage = stages.find(stage => stage.id === stageId) || stages[frontier]
+  const stageNumber = stages.indexOf(selectedStage) + 1
   const today=appGameDay(Date.now()),daily=dailyChallenge(today,preferredLevel||level)
   const mission=playMode==='campaign'?selectedStage:playMode==='daily'&&daily?.game===game?daily:undefined
   const playDifficulty=mission?.difficulty||difficulty,playAnswerMode=mission?'reading':mode,playAlphabet=mission?'hiragana':alphabet
@@ -206,6 +209,7 @@ export default function GameFrame({ game, account, preferredLevel, onLearningSyn
         return
       }
       timedAttempt.current = undefined
+      if (mission?.kind === 'campaign') setStageId(mission.id)
       setReceipt(ticket)
       if (timedStart) {
         const remaining = Math.max(0, deadline - (Date.now() + clockOffset))
@@ -254,7 +258,37 @@ export default function GameFrame({ game, account, preferredLevel, onLearningSyn
     <div className="mg-panel">
       {!round ? <>
         <div className="mg-actions" role="group" aria-label={t('arcadeLearning.mode')}>{(['campaign','daily','free'] as const).map(value=><button type="button" className="mg-btn" aria-pressed={playMode===value} key={value} onClick={()=>setPlayMode(value)}>{t(`arcadeLearning.modes.${value}`)}</button>)}</div>
-        {playMode==='campaign'&&<div className="my-4 grid gap-2 sm:grid-cols-3">{stages.map((stage,index)=><button type="button" key={stage.id} className="mg-btn" disabled={!unlocked(arcade.store.progress,stage)} aria-pressed={stage.id===mission?.id} onClick={()=>setStageId(stage.id)}>{t(stage.boss?'arcadeLearning.boss':'arcadeLearning.stage',{number:index+1})} · {'★'.repeat(arcade.store.progress.stars[stage.id]||0)||'☆'}<br/>{t('arcadeLearning.objective',{count:stage.target,seconds:stage.limitMs/1000})}</button>)}</div>}
+        {playMode === 'campaign' && selectedStage && (
+          <div className="my-4 space-y-3">
+            {campaignDifficulties.map(tier => {
+              const group = stages.filter(stage => stage.difficulty === tier)
+              if (!group.length) return null
+              const cleared = group.filter(stage => arcade.store.progress.stars[stage.id] > 0).length
+              return <fieldset key={tier} className="min-w-0">
+                <legend className="mb-1 font-semibold">{t(`minigames.difficulties.${tier}`)} · {cleared}/{group.length}</legend>
+                <div className="grid grid-cols-5 gap-1 sm:gap-2">
+                  {group.map(stage => {
+                    const index = stages.indexOf(stage)
+                    const stars = arcade.store.progress.stars[stage.id] || 0
+                    const title = t(stage.boss ? 'arcadeLearning.boss' : 'arcadeLearning.stage', { number: index + 1 })
+                    return <button key={stage.id} type="button" className={`mg-btn flex-col !gap-0 !px-1 !py-2 ${stage === selectedStage ? 'mg-btn-primary' : ''}`}
+                      disabled={index > frontier} aria-pressed={stage === selectedStage}
+                      aria-label={title + ' · ' + t('arcadeLearning.stars', { count: stars })}
+                      onClick={() => setStageId(stage.id)}>
+                      <span>{index + 1}</span>
+                      <span className="text-xs" aria-hidden="true">{'★'.repeat(stars)}{'☆'.repeat(3 - stars)}</span>
+                    </button>
+                  })}
+                </div>
+              </fieldset>
+            })}
+            <p role="status">
+              <strong>{t(selectedStage.boss ? 'arcadeLearning.boss' : 'arcadeLearning.stage', { number: stageNumber })}</strong>
+              {' · '}{t('arcadeLearning.objective', { count: selectedStage.target, seconds: selectedStage.limitMs / 1000 })}
+              {selectedStage.boss && game === 'battle' && ' ' + t('arcadeLearning.defeatBoss')}
+            </p>
+          </div>
+        )}
         {playMode==='daily'&&daily&&<p className="my-3">{t('arcadeLearning.dailyRules',{game:t(`minigames.games.${daily.game}.name`),level:daily.level,seconds:45})}{daily.game!==game&&<Link className="mg-btn" to={`/games/${daily.game}?level=${daily.level}&challenge=${today}`}>{t('arcadeLearning.openDaily')}</Link>}</p>}
         <p className="mg-muted">{t(`minigames.games.${game}.rules`)}</p>
         <div className="mg-setup">
@@ -281,7 +315,7 @@ export default function GameFrame({ game, account, preferredLevel, onLearningSyn
             ms={timed ? secondsLeft*1000 : remaining ?? session!.elapsedMs} remaining={timed || remaining !== undefined}
             controls={roundControls}/>}
           <div className="play-progress">
-            <span>{session!.level} · {t(`minigames.difficulties.${run!.adaptive.difficulty}`)}</span>
+            <span>{run!.mission?.kind === 'campaign' && t('arcadeLearning.stage', { number: stageNumber }) + ' · '}{session!.level} · {t(`minigames.difficulties.${run!.adaptive.difficulty}`)}</span>
             <progress value={Math.min(session!.correct,run!.goal)} max={run!.goal} aria-label={t('arcadeLearning.progressLabel')}/>
             <span>{Math.min(session!.correct,run!.goal)}/{run!.goal}</span>{cosmetic}
           </div>
@@ -295,7 +329,13 @@ export default function GameFrame({ game, account, preferredLevel, onLearningSyn
           <div className="mg-summary"><div>{t('minigames.score')}<strong>{session!.score}</strong></div>{!timed && <div>{t('minigames.best')}<strong>{highScore}</strong></div>}<div>{t('minigames.longestChain')}<strong>{session!.longestChain}</strong></div><div>{t('minigames.correct')}<strong>{session!.correct}</strong></div></div>
           {!timed && <p className="mg-muted">{t('minigames.played', { count: played })}</p>}
           {run!.mission&&<p className="text-2xl font-bold text-[color:var(--primary)]">{t('arcadeLearning.stars',{count:missionStars(session!,run!.mission)})}</p>}
-          <div className="mg-actions">{!timed && <button type="button" className="mg-btn mg-btn-primary" disabled={coins.busy} onClick={start}><RotateCcw size={18} aria-hidden="true" />{t('minigames.replay')}</button>}<button type="button" className="mg-btn" disabled={coins.busy} onClick={() => { setRun(null); setReceipt(undefined) }}>{t('minigames.changeLevel')}</button><Link className="mg-btn" to="/games?review=1">{t('arcadeLearning.review')}</Link></div>
+          <div className="mg-actions">{!timed && <button type="button" className="mg-btn mg-btn-primary" disabled={coins.busy} onClick={start}><RotateCcw size={18} aria-hidden="true" />{t('minigames.replay')}</button>}<button type="button" className="mg-btn" disabled={coins.busy} onClick={() => {
+            if (run?.mission?.kind === 'campaign' && missionStars(session!, run.mission) > 0) {
+              setStageId(stages[stageNumber]?.id || '')
+            }
+            setRun(null)
+            setReceipt(undefined)
+          }}>{t('minigames.changeLevel')}</button><Link className="mg-btn" to="/games?review=1">{t('arcadeLearning.review')}</Link></div>
         </section> : <>
           {coins.state === 'offline' && <p role="status" className="mg-alert">{t('minigameCoins.offline')}</p>}
           {timed && <div className={modern ? 'play-buff' : 'mg-alert'}>

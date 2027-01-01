@@ -6,14 +6,47 @@ export interface ArcadeProgress { version: 1; xp: number; stars: Record<string, 
 export const emptyProgress = (): ArcadeProgress => ({ version: 1, xp: 0, stars: {}, badges: [], days: [], dailyWins: [], processed: [], cosmetic: 'plain', tutorials: [] })
 export function appGameDay(time: number) { return new Date(time + 420 * 60000).toISOString().slice(0, 10) }
 export function validDay(day: string) { return /^\d{4}-\d{2}-\d{2}$/.test(day) && Number.isFinite(Date.parse(`${day}T12:00:00Z`)) && new Date(`${day}T12:00:00Z`).toISOString().slice(0, 10) === day }
+export const campaignDifficulties: Difficulty[] = ['easy', 'normal', 'hard']
+// Each band starts with a more generous timer as the board mechanics change.
+const standardTargets = [[3, 3, 4, 4, 5], [5, 5, 6, 6, 7], [7, 7, 8, 8, 9]]
+const campaignRules: Record<Game, { targets: number[][]; seconds: number[] }> = {
+  falling: { targets: standardTargets, seconds: [60, 70, 80] },
+  shiritori: { targets: standardTargets, seconds: [65, 80, 95] },
+  cipher: { targets: [[3, 3, 4, 4, 5], [5, 5, 6, 6, 7], [7, 7, 8, 8, 8]], seconds: [90, 120, 150] },
+  memory: { targets: [[2, 2, 3, 3, 4], [4, 4, 5, 5, 5], [5, 5, 6, 6, 6]], seconds: [60, 75, 90] },
+  battle: { targets: [[3, 4, 5, 5, 6], [6, 7, 8, 8, 9], [9, 10, 11, 12, 14]], seconds: [60, 80, 120] },
+  workshop: { targets: [[3, 3, 4, 4, 5], [5, 5, 6, 6, 7], [7, 7, 8, 8, 8]], seconds: [70, 90, 110] },
+  wordsearch: { targets: [[2, 3, 3, 4, 4], [4, 4, 5, 5, 5], [5, 5, 6, 6, 6]], seconds: [85, 100, 120] },
+  ninja: { targets: [[3, 4, 5, 6, 7], [7, 8, 9, 10, 11], [11, 12, 13, 14, 15]], seconds: [55, 65, 75] },
+  missing: { targets: standardTargets, seconds: [65, 80, 95] },
+}
 export function campaign(game: Game, level: Level): Mission[] {
-  return (['easy', 'normal', 'hard'] as Difficulty[]).filter(d => availability(game, level, d).enabled).map((difficulty, index, all) => ({
-    kind: 'campaign', id: `${game}:${level}:${difficulty}`, game, level, difficulty, target: (game==='wordsearch'?[3,5,6]:[3,5,7])[index], limitMs: [60000, 75000, 90000][index], boss: index === all.length - 1,
-  }))
+  const stages: Mission[] = []
+  const rules = campaignRules[game]
+  campaignDifficulties.forEach((difficulty, tier) => {
+    if (!availability(game, level, difficulty).enabled) return
+    const prefix = `${game}:${level}:${difficulty}`
+    const targets = rules.targets[tier]
+    targets.forEach((target, index) => {
+      // Keep old saves at the end of their tier so the next tier stays open.
+      const id = index === targets.length - 1 ? prefix : `${prefix}:${index + 1}`
+      const limitMs = (rules.seconds[tier] - index * 5) * 1000
+      stages.push({ kind: 'campaign', id, game, level, difficulty, target, limitMs, boss: false })
+    })
+  })
+  if (stages.length) stages[stages.length - 1].boss = true
+  return stages
+}
+export function campaignFrontier(progress: ArcadeProgress, stages: Mission[]) {
+  for (let i = stages.length - 1; i >= 0; i--) {
+    if (progress.stars[stages[i].id] > 0) return Math.min(i + 1, stages.length - 1)
+  }
+  return 0
 }
 export function unlocked(progress: ArcadeProgress, mission: Mission) {
-  const stages = campaign(mission.game, mission.level), index = stages.findIndex(s => s.id === mission.id)
-  return index >= 0 && (index === 0 || (progress.stars[stages[index - 1].id] || 0) >= 1)
+  const stages = campaign(mission.game, mission.level)
+  const index = stages.findIndex(s => s.id === mission.id)
+  return index >= 0 && index <= campaignFrontier(progress, stages)
 }
 export function hashDay(value: string) { let hash = 2166136261; for (const c of value) hash = Math.imul(hash ^ c.charCodeAt(0), 16777619); return hash >>> 0 }
 export function dailyChallenge(day: string, preferred: Level): Mission | null {
