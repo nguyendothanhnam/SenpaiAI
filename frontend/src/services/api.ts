@@ -1,8 +1,10 @@
 import { installSessionTransport } from './sessionTransport'
 import axios from 'axios'
 import type { ExplanationDetails } from '../components/questions/AnswerExplanation'
+import type { AvatarCatalog, AvatarCrop, AvatarSelection, UserAvatar } from './avatarTypes'
+export type { AvatarCatalog, AvatarCrop, AvatarSelection, UserAvatar } from './avatarTypes'
 
-const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || 'http://localhost:8000/api'
+export const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || 'http://localhost:8000/api'
 
 export const api = axios.create({
   baseURL: API_BASE_URL,
@@ -13,6 +15,8 @@ export const api = axios.create({
 
 export const maintainSession = installSessionTransport(api)
 
+export type AvatarSave = AvatarSelection | { type: 'upload'; file: File; crop: AvatarCrop }
+
 // API endpoints
 export const authAPI = {
   login: (email: string, password: string) =>
@@ -20,6 +24,15 @@ export const authAPI = {
   register: (email: string, username: string, password: string) =>
     api.post('/auth/register', { email, username, password }),
   getMe: () => api.get('/auth/me'),
+  getAvatarCatalog: () => api.get<AvatarCatalog>('/auth/me/avatar/catalog'),
+  setAvatar: (selection: AvatarSelection) => api.put<UserAvatar>('/auth/me/avatar', selection),
+  resetAvatar: () => api.delete<UserAvatar>('/auth/me/avatar'),
+  uploadAvatar: (file: File, crop: AvatarCrop) => api.post<UserAvatar>('/auth/me/avatar/upload', file, {
+    params: crop,
+    headers: { 'Content-Type': 'application/octet-stream' },
+    timeout: 30000,
+  }),
+  getAvatarImage: (path: string) => api.get<Blob>(path, { responseType: 'blob' }),
   exportFile: (format: 'json' | 'zip' | 'html', language: 'vi' | 'en') =>
     api.get<Blob>(format === 'html' ? '/auth/me/export/report' : '/auth/me/export/download', {
       params: format === 'html' ? { language } : { format }, responseType: 'blob', timeout: 180000,
@@ -27,7 +40,22 @@ export const authAPI = {
   updateMe: (data: any) => api.put('/auth/me', data),
 }
 
+export interface ProductData {
+  translations?: Record<'vi' | 'en', { name: string; description: string }>
+  image_key?: string
+  template?: string | null
+}
+
+export function shopImage(key?: string | null) {
+  return key && /^[0-9a-f]{32}$/.test(key) ? API_BASE_URL.replace(/\/$/, '') + '/rewards/shop/images/' + key + '.webp' : undefined
+}
+
+export function shopCopy(product: ProductData, language: string) {
+  return product.translations?.[language.startsWith('vi') ? 'vi' : 'en']
+}
+
 export interface RewardsMe {
+  active_image_key?: string | null
   points_balance: number
   current_streak: number
   longest_streak: number
@@ -37,7 +65,11 @@ export interface RewardsMe {
   unlocked: { themes: string[]; backgrounds: string[] }
 }
 
-export interface ShopItem {
+export interface ShopItem extends ProductData {
+  base_price?: number
+  for_sale?: boolean
+  name_key?: string
+  description_key?: string
   id: string
   name: string
   price: number
@@ -51,7 +83,7 @@ export const rewardsAPI = {
   getMe: () => api.get<RewardsMe>('/rewards/me'),
   getShop: () => api.get<{ themes: ShopItem[]; backgrounds: ShopItem[] }>('/rewards/shop'),
   getTransactions: (limit = 50) => api.get('/rewards/transactions', { params: { limit } }),
-  purchase: (data: { item_type: 'theme' | 'background'; item_id: string; equip?: boolean }) =>
+  purchase: (data: { item_type: 'theme' | 'background'; item_id: string; equip?: boolean; expected_price: number }) =>
     api.post('/rewards/shop/purchase', { equip: true, ...data }),
   equip: (data: { theme_id?: string; background_id?: string | null }) => api.put('/rewards/equip', data),
 }

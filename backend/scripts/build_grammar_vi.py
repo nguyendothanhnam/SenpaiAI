@@ -3,13 +3,15 @@
 Preparation tool only: transformers==4.40.2, ctranslate2==4.9.2,
 sentencepiece and sacremoses in isolated --tools directories (not app requirements).
 Use a locally prepared Helsinki-NLP/opus-mt-en-vi model at the pinned revision
-in output metadata. Does not touch the DB, fetch URLs, or run on API requests.
+in output metadata. No URLs are fetched. Only model usage metadata may be written to the DB.
 Curated overrides live separately and survive rebuilding this generated file.
 """
 import sys,os,json,re,time
 from pathlib import Path
 ROOT=Path(__file__).resolve().parents[2];sys.path.insert(0,str(ROOT/'backend'))
 from app.services.bundled_grammar import load_catalog
+from app.services.ai_gateway import gateway
+from app.services.ai_usage import system_usage
 catalog=load_catalog()
 import argparse
 parser=argparse.ArgumentParser(description=__doc__)
@@ -47,12 +49,17 @@ progress=ROOT/'tmp/grammar-vi-phrases.json'
 translations=json.loads(progress.read_text(encoding='utf-8')) if progress.exists() else {}
 pending=[phrase for phrase in phrases if phrase not in translations]
 start=time.perf_counter()
-for offset in range(0,len(pending),48):
- batch=pending[offset:offset+48]
- result=ct.translate_batch([tok.convert_ids_to_tokens(tok.encode('>>vie<< '+s)) for s in batch],beam_size=4,max_decoding_length=384,max_batch_size=48)
- for text,response in zip(batch,result):translations[text]=tok.decode(tok.convert_tokens_to_ids(response.hypotheses[0]),skip_special_tokens=True)
- progress.write_text(json.dumps(translations,ensure_ascii=False),encoding='utf-8')
- print(f'{offset+len(batch)}/{len(pending)} remaining phrases; {time.perf_counter()-start:.1f}s',flush=True)
+with system_usage("build_grammar_vi"):
+ for offset in range(0,len(pending),48):
+  batch=pending[offset:offset+48]
+  tokens=[tok.convert_ids_to_tokens(tok.encode('>>vie<< '+s)) for s in batch]
+  with gateway.observe("ctranslate2", "Helsinki-NLP/opus-mt-en-vi", batch) as usage:
+   result=ct.translate_batch(tokens,beam_size=4,max_decoding_length=384,max_batch_size=48)
+   usage.input_tokens=sum(map(len,tokens))
+   usage.output_tokens=sum(len(item.hypotheses[0]) for item in result)
+  for text,response in zip(batch,result):translations[text]=tok.decode(tok.convert_tokens_to_ids(response.hypotheses[0]),skip_special_tokens=True)
+  progress.write_text(json.dumps(translations,ensure_ascii=False),encoding='utf-8')
+  print(f'{offset+len(batch)}/{len(pending)} remaining phrases; {time.perf_counter()-start:.1f}s',flush=True)
 output={text:''.join((part[0]+translations[part[1]]+part[2]) if enabled else part for enabled,part in values) for text,values in segments.items()}
 # Grammar notation is translated deterministically, never guessed by MT.
 terms=json.loads((ROOT/'backend/app/data/grammar_vi_terms.json').read_text(encoding='utf-8'))

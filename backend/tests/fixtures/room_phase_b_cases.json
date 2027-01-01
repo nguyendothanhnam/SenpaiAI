@@ -1,0 +1,52 @@
+{
+  "search": {
+    "grid": [["ま","で","も","の"], ["い","ぬ","と","り"], ["あ","な","が","い"], ["ち","ず","せ","ほ"]],
+    "targets": [
+      {"id": "until", "text": "までも", "cells":[[0,0],[0,1],[0,2]]},
+      {"id": "long", "text": "ながい", "cells":[[2,1],[2,2],[2,3]]}
+    ],
+    "paths": [
+      {"cells":[[0,0],[0,1],[0,2]],"reverse":false,"claimed":[],"kind":"found","id":"until"},
+      {"cells":[[0,2],[0,1],[0,0]],"reverse":true,"claimed":[],"kind":"found","id":"until"},
+      {"cells":[[0,2],[0,1],[0,0]],"reverse":false,"claimed":[],"kind":"wrong"},
+      {"cells":[[2,1],[2,2],[2,3]],"reverse":true,"claimed":["long"],"kind":"ignored"},
+      {"cells":[[0,0],[0,2]],"reverse":true,"claimed":[],"kind":"wrong"},
+      {"cells":[[0,0],[0,1],[1,2]],"reverse":true,"claimed":[],"kind":"wrong"},
+      {"cells":[[1,1],[2,1],[3,1],[4,1]],"reverse":true,"claimed":[],"kind":"wrong"},
+      {"cells":[[0,0]],"reverse":false,"claimed":[],"kind":"ignored"}
+    ],
+    "lines": [
+      {"start":[0,0],"end":[3,3],"expected":[[0,0],[1,1],[2,2],[3,3]]},
+      {"start":[2,1],"end":[0,1],"expected":[[2,1],[1,1],[0,1]]},
+      {"start":[0,0],"end":[1,2],"expected":[]},
+      {"start":[0,0],"end":[0,21],"expected":[]}
+    ],
+    "rules": [
+      {"difficulty":"easy","expected":{"size":8,"count":4,"maxLength":4,"reverse":false}},
+      {"difficulty":"normal","expected":{"size":9,"count":5,"maxLength":6,"reverse":false}},
+      {"difficulty":"hard","expected":{"size":10,"count":6,"maxLength":7,"reverse":true}}
+    ],
+    "points":[{"length":3,"expected":90},{"length":7,"expected":210}]
+  },
+  "battle": {
+    "pairs": ["a", "b", "c"],
+    "actions":[
+      {"word":"a","meaning":"a","matched":[],"expected":"correct"},
+      {"word":"a","meaning":"b","matched":[],"expected":"wrong"},
+      {"word":"a","meaning":"a","matched":["a"],"expected":"ignored"},
+      {"word":"z","meaning":"a","matched":[],"expected":"ignored"}
+    ],
+    "combos":[
+      {"previous":3,"age":null,"expected":1},
+      {"previous":3,"age":5000,"expected":4},
+      {"previous":3,"age":5001,"expected":1},
+      {"previous":3,"age":-1,"expected":1}
+    ],
+    "damage":[{"combo":1,"expected":25,"points":100},{"combo":3,"expected":35,"points":140},{"combo":6,"expected":50,"points":200},{"combo":12,"expected":50,"points":200}],
+    "rules":[
+      {"level":"N5","difficulty":"easy","stage":1,"expected":{"boss":false,"hp":80,"pairs":3,"attackMs":18400}},
+      {"level":"N3","difficulty":"normal","stage":3,"expected":{"boss":true,"hp":280,"pairs":4,"attackMs":13200}},
+      {"level":"N1","difficulty":"hard","stage":10,"expected":{"boss":false,"hp":300,"pairs":5,"attackMs":6000}}
+    ]
+  }
+}

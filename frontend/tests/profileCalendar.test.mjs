@@ -43,7 +43,9 @@ test('application calendar date respects UTC+7 midnight rather than last complet
 })
 function renderCalendar(language,history=[]) {
  const instance=createInstance()
- instance.init({lng:language,defaultNS:'profile',initImmediate:false,interpolation:{escapeValue:false},resources:{[language]:{profile:JSON.parse(readFileSync(new URL(`../src/i18n/locales/${language}/profile.json`,import.meta.url),'utf8'))}}})
+ const profile=JSON.parse(readFileSync(new URL(`../src/i18n/locales/${language}/profile.json`,import.meta.url),'utf8'))
+ const wallet=JSON.parse(readFileSync(new URL(`../src/i18n/locales/${language}/web-wallet.json`,import.meta.url),'utf8')).profile
+ instance.init({lng:language,defaultNS:'profile',initImmediate:false,interpolation:{escapeValue:false},resources:{[language]:{profile:{...profile,...wallet}}}})
  const Component=load('../src/components/profile/ActivityCalendar.tsx',{
   '../../utils/profileCalendar':helpers,
   'react-i18next':{useTranslation:()=>({t:(key,params)=>{assert.ok(instance.exists(key),key);return instance.t(key,params)},i18n:{resolvedLanguage:language}})},
@@ -57,8 +59,8 @@ test('rendered table has seven weekday headings, 30 real dates and localized rew
   assert.equal((html.match(/scope="col"/g)||[]).length,7)
   assert.equal((html.match(/<time /g)||[]).length,30)
   assert.match(html,/datetime="2026-11-17" aria-current="date"/i)
-  assert.match(html,language==='vi'?/48 điểm thưởng/:/48 reward points/)
-  assert.match(html,language==='vi'?/0 điểm thưởng/:/0 reward points/)
+  assert.match(html,language==='vi'?/48 Vàng/:/48 Gold/)
+  assert.match(html,language==='vi'?/0 Vàng/:/0 Gold/)
   assert.match(html,language==='vi'?/>T2</:/>Mon</)
   assert.doesNotMatch(html,/NaN|undefined|điểm bài tập|exercise points/)
  }

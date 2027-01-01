@@ -24,8 +24,8 @@ export function isThemeUnlocked(themeId: string): boolean {
 }
 
 export function isBackgroundUnlocked(backgroundId: string): boolean {
-  if (!themeBackgrounds.some((item) => item.id === backgroundId)) return false
-  return isDevelopmentUnlockEnabled() || serverUnlockedItems.backgrounds.includes(backgroundId)
+  return serverUnlockedItems.backgrounds.includes(backgroundId)
+    || (isDevelopmentUnlockEnabled() && themeBackgrounds.some((item) => item.id === backgroundId))
 }
 
 // Kept for existing call sites. Unlocking is controlled by the server now.

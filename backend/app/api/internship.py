@@ -175,8 +175,10 @@ async def start_interview_with_cv(
             industry_id=payload.industry_id
         )
         return session_data
+    except HTTPException:
+        raise
     except Exception as exc:
-        raise HTTPException(status_code=500, detail=f"Không thể khởi tạo phỏng vấn kỹ thuật theo CV: {str(exc)}")
+        raise HTTPException(status_code=500, detail="interview_start_failed") from exc
 
 
 @router.post("/workplace/start")
@@ -209,12 +211,14 @@ async def answer_session_turn(
             user_response=payload.user_response
         )
         return session_data
+    except HTTPException:
+        raise
     except internship_service.InterviewEvaluationUnavailable:
         raise HTTPException(status_code=503, detail="interview_evaluation_unavailable")
     except ValueError as val_err:
         raise HTTPException(status_code=400, detail=str(val_err))
     except Exception as exc:
-        raise HTTPException(status_code=500, detail=f"turn_processing_failed: {str(exc)}")
+        raise HTTPException(status_code=500, detail="turn_processing_failed") from exc
 
 
 @router.get("/sessions/{session_id}")

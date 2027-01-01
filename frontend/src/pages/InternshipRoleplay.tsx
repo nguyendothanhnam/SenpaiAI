@@ -1,4 +1,5 @@
 import { useTranslation } from 'react-i18next'
+import { getErrorMessage } from '../utils/getErrorMessage'
 import { confirmDialog } from '../features/dialogs/queue'
 import React, { useState, useEffect, useCallback } from 'react'
 import { motion } from 'framer-motion'
@@ -147,8 +148,8 @@ export default function InternshipRoleplay() {
         setEtiquetteStage('dress_check')
         toast.success('Đã tạo 4 câu hỏi kỹ thuật theo CV & tải phòng phỏng vấn!')
       },
-      onError: (err: any) => {
-        toast.error(err.response?.data?.detail || 'Không thể bắt đầu phỏng vấn kỹ thuật theo CV.')
+      onError: (error: unknown) => {
+        toast.error(getErrorMessage(error))
       },
     }
   )

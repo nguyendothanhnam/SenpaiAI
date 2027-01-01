@@ -163,4 +163,6 @@ if __name__=='__main__':
     parser.add_argument('--models',default='available')
     parser.add_argument('--modes',default='offline,ai')
     parser.add_argument('--limit',type=int,default=1000)
-    asyncio.run(run(parser.parse_args()))
+    from app.services.ai_usage import system_usage
+    with system_usage("evaluate_chat_quality"):
+        asyncio.run(run(parser.parse_args()))

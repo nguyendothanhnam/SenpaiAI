@@ -1,4 +1,6 @@
 {
+  "studyToday": "Study Today",
+  "mistakeNotebook": "Mistake Notebook",
   "interview": "AI Job Interview",
   "internship": "Japan Internship",
   "chat": "Chat",
@@ -7,6 +9,7 @@
   "library": "Library",
   "games": "Games",
   "shop": "Theme Shop",
+  "aiPlan": "AI plan",
   "daily": "Daily",
   "kanji": "Kanji Practice",
   "profile": "Profile",

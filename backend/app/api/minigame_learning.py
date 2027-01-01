@@ -5,7 +5,7 @@ from sqlalchemy.orm import Session
 from ..core.auth import get_current_active_user
 from ..core.database import get_db
 from ..models.database import User,MinigameLearningEvent
-from ..services.minigame_learning import canonical,review_items,GAMES
+from ..services.minigame_learning import canonical_for,review_items,GAMES
 router=APIRouter(prefix='/minigames',tags=['minigame learning'])
 
 class EventRequest(BaseModel):
@@ -26,7 +26,7 @@ def sync(body:SyncRequest,user:User=Depends(get_current_active_user),db:Session=
     existing={e.event_key:e for e in db.query(MinigameLearningEvent).filter(MinigameLearningEvent.user_id==user.id,MinigameLearningEvent.event_key.in_(keys)).all()}
     try:
         for event in body.events:
-            item=canonical(event.source_type,event.source_id)
+            item=canonical_for(db,event.source_type,event.source_id)
             if not item or item['level'] and item['level']!=event.level:raise HTTPException(422,'minigame_unknown_source')
             if event.action=='reviewed' and event.source_type!='mechanic' and event.answer!=item['reading']:raise HTTPException(422,'minigame_review_answer_mismatch')
             data={'game':event.game,'source_type':event.source_type,'source_id':event.source_id,'action':event.action,'answer':event.answer,'jlpt_level':item['level']}

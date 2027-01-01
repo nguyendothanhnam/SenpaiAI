@@ -47,7 +47,7 @@ export function NotificationsScreen() {
       await action()
       await queryClient.invalidateQueries(notificationKey)
       if (item) {
-        const target = notificationTarget(item.url)
+        const target = notificationTarget(item.url, item.type)
         if (target !== '/notifications') router.push(target)
       }
     } catch (error) { setFailure(error) }

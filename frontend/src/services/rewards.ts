@@ -43,11 +43,11 @@ export function useRewardsMe(userId?: number) {
 export function useRewardsShop(userId?: number) {
   return useQuery<{ themes: ShopItem[]; backgrounds: ShopItem[] }>(rewardsShopKey(userId), async () => {
     const { data } = await rewardsAPI.getShop()
-    writeCache('rewards-shop', userId, data)
     return data
   }, {
     enabled: Boolean(userId),
-    initialData: () => readCache('rewards-shop', userId),
+    refetchInterval: 30_000,
+    refetchOnWindowFocus: 'always',
     staleTime: 0,
     refetchOnMount: 'always',
   })

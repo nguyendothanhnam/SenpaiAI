@@ -35,7 +35,6 @@ def db(monkeypatch):
     Base.metadata.create_all(engine)
     session = sessionmaker(bind=engine, expire_on_commit=False)()
     monkeypatch.setattr(settings, 'dictionary_ai_translation_enabled', False)
-    dictionary.quota.events.clear()
     yield session
     session.close(); engine.dispose()
 
@@ -233,6 +232,21 @@ def test_translation_user_quota_and_concurrent_human_update(db, monkeypatch):
     with pytest.raises(HTTPException) as error:
         dictionary.translate_one(db, word(db, 'gakkou'), 5, lambda _: 'trường học')
     assert error.value.status_code == 429
+
+
+def test_policy_fallback_releases_word_for_other_accounts(db, monkeypatch):
+    from app.services.ai_quota import AiPolicyError
+
+    seed(db)
+    row = word(db)
+    monkeypatch.setattr(settings, 'dictionary_ai_translation_enabled', True)
+
+    def denied(_):
+        raise AiPolicyError("ai_access_locked", 403, fallback=True)
+
+    result = dictionary.translate_one(db, row, 5, denied)
+    assert result['translation'] == 'unavailable' and result['entry']['display_meaning'].startswith('[EN] ')
+    assert dictionary.translate_one(db, row, 6, lambda _: 'ăn')['translation'] == 'generated'
 
 
 @pytest.mark.parametrize('text', ['to eat', '这个', 'English explanation only', '', 'x' * 601])

@@ -1,15 +1,14 @@
-import json,re
+import re
 from functools import lru_cache
-from pathlib import Path
 from sqlalchemy import func,case
-from ..models.database import MinigameLearningEvent
+from ..models.database import MinigameLearningEvent, Vocabulary
 from .kanji_dictionary_service import kanji_dictionary_service
+from .minigame_assets import minigame_catalog
 GAMES=('falling','shiritori','cipher','memory','battle','workshop','wordsearch','ninja','missing')
 
 @lru_cache(maxsize=1)
 def words():
-    data=json.loads((Path(__file__).resolve().parents[1]/'data/minigame_words.json').read_text(encoding='utf-8'))
-    return {w['id']:w for w in data['words']}
+    return {w['id']:w for w in minigame_catalog()['words']}
 
 @lru_cache(maxsize=2048)
 def canonical(kind,key):
@@ -21,6 +20,22 @@ def canonical(kind,key):
     if kind=='kana' and re.fullmatch('[ぁ-ゖァ-ヶ]',key):return {'id':key,'kind':kind,'label':key,'reading':key,'meaning':'','level':None}
     if kind=='mechanic' and key.split(':')[0] in GAMES:return {'id':key,'kind':kind,'label':key.split(':')[0],'reading':'','meaning':'','level':None}
     return None
+
+def canonical_for(db, kind, key):
+    if kind == "word" and key.startswith("vocab:"):
+        from .shiritori_lexicon import vocabulary_words
+
+        _, _, parts = key.partition(":")
+        raw_id, _, _ = parts.partition(":")
+        if not raw_id.isascii() or not raw_id.isdecimal() or len(raw_id) > 10 or int(raw_id) > 2_147_483_647:
+            return None
+        row = db.get(Vocabulary, int(raw_id))
+        if row and (word := next((word for word, _, _ in vocabulary_words(row) if word.id == key), None)):
+            return {"id": key, "kind": "word", "label": word.word, "reading": word.reading,
+                    "meaning": word.meaning_vi or word.meaning_en or "", "level": word.level}
+        return None
+    return canonical(kind, key)
+
 
 def pending_wrong_counts(db,user_id,kind):
     m=MinigameLearningEvent
@@ -39,6 +54,6 @@ def review_items(db,user_id,limit=100,offset=0,due_only=True):
     total=query.count();rows=query.order_by(last_wrong.desc(),model.source_type,model.source_id).offset(offset).limit(limit).all()
     items=[]
     for kind,key,count,wrong,reviewed in rows:
-        entry=canonical(kind,key)
+        entry=canonical_for(db,kind,key)
         if entry:items.append({**entry,'wrong_count':count,'last_wrong_at':wrong,'last_reviewed_at':reviewed})
     return {'items':items,'total':total,'offset':offset,'limit':limit,'has_more':offset+limit<total}

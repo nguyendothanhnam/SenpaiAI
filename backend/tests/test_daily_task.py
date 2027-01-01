@@ -7,15 +7,20 @@ from sqlalchemy.orm import sessionmaker
 from sqlalchemy.pool import StaticPool
 
 from app.core.database import Base
+from app.core import pet_config
 from app.models.database import (
     DailyTask,
     DailyTaskItem,
     ExerciseHistory,
     ExerciseDelivery,
+    PetEvent,
+    PetEquipment,
+    PetInventory,
     PointTransaction,
     StudyItemStat,
     User,
     UserGameProfile,
+    UserPet,
 )
 from app.services.daily_task_service import (
     calculate_reward_breakdown,
@@ -30,6 +35,7 @@ from app.services.daily_task_service import (
     weighted_sample,
 )
 from app.services.rewards_service import update_streak_on_completion
+from app.services import pet_service
 
 
 @pytest.fixture
@@ -46,6 +52,7 @@ def db():
         User.__table__, UserGameProfile.__table__, PointTransaction.__table__, DailyTask.__table__,
         DailyTaskItem.__table__, StudyItemStat.__table__,
         ExerciseHistory.__table__, ExerciseDelivery.__table__,
+        UserPet.__table__, PetEvent.__table__, PetInventory.__table__, PetEquipment.__table__,
         Base.metadata.tables['minigame_learning_events'],Base.metadata.tables['listening_lessons'],
     ]
     Base.metadata.create_all(engine, tables=tables)
@@ -108,7 +115,7 @@ def test_create_daily_task_returns_409_when_every_source_is_empty(db, monkeypatc
 
     session, user_id = db
     monkeypatch.setattr(service, "_yesterday_sources", lambda *_: set())
-    for name in ("_grammar_candidates", "_kanji_candidates", "_vocab_candidates", "_flashcard_candidates"):
+    for name in ("_grammar_candidates", "_kanji_candidates", "_vocab_candidates", "_flashcard_candidates", "_reading_candidates"):
         monkeypatch.setattr(service, name, lambda *_: [])
     with pytest.raises(DailyTaskError) as error:
         create_daily_task(session, user_id, date(2026, 8, 1), "N3")
@@ -160,7 +167,9 @@ def test_streak_transition_for_consecutive_completion(db):
 
 def test_completing_same_task_twice_does_not_award_twice(db):
     session, user_id = db
-    task = DailyTask(user_id=user_id, task_date=date(2026, 6, 3), status="in_progress", total_items=2, correct_count=1)
+    today = pet_service.app_day(datetime.now(timezone.utc))
+    pet_service.adopt(session, user_id, "cat", "Hana")
+    task = DailyTask(user_id=user_id, task_date=today, status="in_progress", total_items=2, correct_count=1)
     session.add(task)
     session.flush()
     answered_at = datetime.now(timezone.utc)
@@ -174,13 +183,20 @@ def test_completing_same_task_twice_does_not_award_twice(db):
     ])
     session.flush()
 
-    first = complete_daily_task(session, task, user_id, date(2026, 6, 3))
+    first = complete_daily_task(session, task, user_id, today)
     balance_after_first = first["balance"]
-    second = complete_daily_task(session, task, user_id, date(2026, 6, 3))
+    second = complete_daily_task(session, task, user_id, today)
     assert task.status == "completed"
     assert second == first
     assert second["balance"] == balance_after_first
     assert session.query(PointTransaction).filter(PointTransaction.user_id == user_id).count() == 2
+    assert first["balance"] == 34
+    event = session.query(PetEvent).filter_by(user_id=user_id).one()
+    assert (event.source, event.base_exp, event.bonus_exp, event.gold_delta) == ("daily", pet_config.DAILY_EXP, 1, 0)
+    assert pet_service.claim_study(session, user_id, today)["pet"]["exp"] == 19
+    assert session.query(PetEvent).count() == 1
+    session.rollback()
+    assert session.query(PointTransaction).count() == session.query(PetEvent).count() == 0
 
 
 def test_get_or_create_returns_existing_task_for_same_date(db):
@@ -217,7 +233,7 @@ def _same_level_bank(monkeypatch, sizes):
                      level=level, payload={'prompt': words[index], 'level': level, 'options': ['A','B']},
                      answer_key={'correct_answer': 'A'}) for index in range(sizes.get(level, 0))]
     monkeypatch.setattr(service, '_grammar_candidates', grammar)
-    for name in ('_kanji_candidates', '_vocab_candidates', '_flashcard_candidates'):
+    for name in ('_kanji_candidates', '_vocab_candidates', '_flashcard_candidates', '_reading_candidates'):
         monkeypatch.setattr(service, name, lambda *_: [])
     monkeypatch.setattr(daily_listening, 'listening_candidates', lambda *_: [])
     return calls
@@ -301,3 +317,46 @@ def test_today_review_returns_saved_answers_for_the_owner_without_awarding_again
         assert client.get('/daily/today', headers={'x-test-user': str(owner)}).json() == data
     assert session.query(PointTransaction).count() == 0
     assert session.query(DailyTask).count() == 2
+
+
+def test_daily_mix_survives_exhaustion_and_grades_reading(db, monkeypatch):
+    from collections import Counter
+    from datetime import timedelta
+    from app.services import daily_task_service as service, daily_listening
+    from app.services.daily_reading import reading_candidates
+
+    session, uid = db
+
+    def bank(kind, size):
+        def builder(_db, _uid, level, _seen):
+            return [{"item_type": kind, "source_id": str(i), "question_type": kind + "_test",
+                     "payload": {"level": level, "prompt": f"{kind} {i}", "options": ["a", "b"]},
+                     "answer_key": {"correct_answer": "a"}} for i in range(size)]
+        return builder
+
+    monkeypatch.setattr(service, "_grammar_candidates", bank("grammar", 3))
+    monkeypatch.setattr(service, "_kanji_candidates", bank("kanji", 100))
+    monkeypatch.setattr(service, "_vocab_candidates", bank("vocab", 15))
+    monkeypatch.setattr(service, "_flashcard_candidates", lambda *_: [])
+    monkeypatch.setattr(daily_listening, "listening_candidates", bank("listening", 1))
+    for offset in range(10):
+        day = date(2026, 9, 1) + timedelta(days=offset)
+        task = create_daily_task(session, uid, day, 'N5')
+        items = session.query(DailyTaskItem).filter_by(daily_task_id=task.id).all()
+        assert len(items) == 10
+        counts = Counter(i.item_type for i in items)
+        assert 1 <= counts['kanji'] <= 2 and counts['listening'] >= 1
+        assert len({(i.item_type, i.source_id) for i in items}) == 10
+        reading = next(i for i in items if i.question_type == 'reading_comprehension')
+        answer = reading.answer_key['correct_answer']
+        assert 'correct_answer' not in reading.payload
+        assert len(set(reading.payload['options'])) == 4
+        assert grade_daily_answer(reading.item_type, reading.question_type, answer, reading.answer_key)
+        if offset:
+            assert next(i for i in items if i.item_type == 'listening').payload['selection']['review_mode']
+        session.flush()
+
+    for level in ('N5','N4','N3','N2','N1'):
+        rows = reading_candidates(None, uid, level, set())
+        assert rows and len({r['source_id'] for r in rows}) == len(rows)
+        assert all(r['payload']['level'] == level and r['answer_key']['correct_answer'] in r['payload']['options'] for r in rows)

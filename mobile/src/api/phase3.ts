@@ -6,7 +6,7 @@ export const kanjiAPI = {
   list: (jlpt: string, search = '', offset = 0, limit = 24, filters: { search_mode?: string; stroke_count?: number; component?: string } = {}) => api.get<KanjiPage>('/kanji/list', { params: { jlpt, search: search || undefined, offset, limit, ...filters } }).then(r => r.data),
   filters: () => api.get<{components:{value:string;count:number}[]}>('/kanji/lookup-filters').then(r=>r.data),
   levels: async () => {
-    const levels = await Promise.all(['N5', 'N4', 'N3'].map(async jlpt => ({ level: jlpt, total: (await kanjiAPI.list(jlpt, '', 0, 1)).total })))
+    const levels = await Promise.all(['N5', 'N4', 'N3', 'N2', 'N1'].map(async jlpt => ({ level: jlpt, total: (await kanjiAPI.list(jlpt, '', 0, 1)).total })))
     return levels.filter(l => l.total > 0)
   },
   detail: (kanji: string) => api.get<KanjiEntry>(`/kanji/${encodeURIComponent(kanji)}`).then(r => r.data),

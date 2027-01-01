@@ -4,8 +4,10 @@ import json
 import zipfile
 import asyncio
 import importlib.util
+import sys
 from pathlib import Path
 from datetime import date
+from types import SimpleNamespace
 
 import pytest
 import sqlalchemy as sa
@@ -19,6 +21,8 @@ from app.core.auth import get_current_active_user
 from app.core.database import Base, get_db
 from app.models import database as m
 from app.services import personal_export as svc
+from app.services import pet_service
+from app.services.rewards_service import award_points
 
 
 @pytest.fixture
@@ -170,6 +174,60 @@ def test_report_escapes_user_content(ctx):
     report = client.get('/auth/me/export/report').text
     assert '<script>' not in report
     assert '&lt;script&gt;' in report
+
+
+def test_pet_export_reset_and_account_deletion(ctx, monkeypatch):
+    client, db, users, current, _ = ctx
+    owner, other = (user.id for user in users)
+    pet_service.adopt(db, owner, 'cat', 'Hana')
+    pet_service.adopt(db, other, 'dog', 'Kumo')
+    award_points(db, owner, 20, 'test', 'test', None, 'seed-pet')
+    pet_service.feed(db, owner, pet_service._clock()[1])
+    db.add_all([m.PetInventory(user_id=owner, item_id='ribbon_hat', quantity=1),
+                m.PetInventory(user_id=other, item_id='round_glasses', quantity=1)])
+    db.flush()
+    db.add_all([m.PetEquipment(user_id=owner, slot='hat', item_id='ribbon_hat'),
+                m.PetEquipment(user_id=other, slot='glasses', item_id='round_glasses')])
+    db.commit()
+
+    exported = client.get('/auth/me/export/download')
+    assert exported.status_code == 200, exported.text
+    tables = exported.json()['tables']
+    assert [row['name'] for row in tables['user_pets']] == ['Hana']
+    assert [event['gold_delta'] for event in tables['pet_events']] == [-8]
+    assert [item['item_id'] for item in tables['pet_inventory']] == ['ribbon_hat']
+    assert [item['slot'] for item in tables['pet_equipment']] == ['hat']
+    assert 'pet-food:' not in exported.text
+    legacy = client.get('/auth/me/export')
+    assert legacy.status_code == 200, legacy.text
+    section = legacy.json()['pet_companion']
+    assert section['pet']['name'] == 'Hana' and section['recent_events'][0]['gold_delta'] == -8
+    assert section['inventory'][0]['quantity'] == 1 and section['equipment'][0]['slot'] == 'hat'
+    for language, label in (('vi', 'Linh thú học tập'), ('en', 'Study companion')):
+        report = client.get('/auth/me/export/report', params={'language': language})
+        assert report.status_code == 200 and label in report.text
+
+    reset = client.post('/auth/me/reset-progress')
+    assert reset.status_code == 200, reset.text
+    assert {'user_pets', 'pet_events', 'pet_inventory', 'pet_equipment'} <= set(reset.json()['preserved_items'])
+    assert db.get(m.UserPet, owner).name == 'Hana'
+    assert db.query(m.PetEvent).filter_by(user_id=owner).count() == 1
+
+    monkeypatch.setitem(sys.modules, 'app.services.vector_db', SimpleNamespace(
+        chroma_service=SimpleNamespace(delete_user=lambda user_id: None),
+    ))
+    deleted = client.delete('/auth/me')
+    assert deleted.status_code == 204, deleted.text
+    db.expire_all()
+    assert db.get(m.User, owner) is None
+    assert db.get(m.UserPet, owner) is None
+    assert db.query(m.PetEvent).filter_by(user_id=owner).count() == 0
+    assert db.query(m.PetInventory).filter_by(user_id=owner).count() == 0
+    assert db.query(m.PetEquipment).filter_by(user_id=owner).count() == 0
+    assert db.query(m.PointTransaction).filter_by(user_id=owner).count() == 0
+    current[0] = 1
+    assert db.get(m.UserPet, other).name == 'Kumo'
+    assert db.get(m.PetEquipment, (other, 'glasses')).item_id == 'round_glasses'
 
 
 def test_document_migration_is_repeatable_preserves_sources_and_guards_downgrade():

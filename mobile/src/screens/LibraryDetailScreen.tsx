@@ -46,6 +46,7 @@ export function LibraryDetailScreen() {
       {document.source_url && <AppText selectable style={{ fontSize: 13 }}>{document.source_url}</AppText>}
       {sourceError && <ErrorNotice message={mobile('phase1.library.sourceError')} />}
       {document.is_mine === undefined && <Muted>{mobile('phase1.library.permissionsUnavailable')}</Muted>}
+      <Button secondary title={mobile('parity.createListening')} onPress={() => router.push({ pathname: '/listening-editor', params: { documentId: String(id) } })} />
       {permissions.edit && <Button title={t('library.edit')} disabled={removal.isLoading} onPress={() => router.push({ pathname: '/library-editor', params: { id: String(id) } })} />}
       {permissions.remove && <Button secondary title={t('library.delete')} disabled={removal.isLoading} onPress={confirmDelete} />}
       {removal.isError && <ErrorNotice message={mobile('phase1.library.deleteFailed')} retry={() => void query.refetch()} />}

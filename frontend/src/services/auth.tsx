@@ -1,12 +1,13 @@
 import { Fragment, createContext, useContext, useEffect, useState, useCallback, useRef, ReactNode } from 'react'
-import { api, maintainSession } from './api'
+import { api, authAPI, maintainSession, type AvatarSave, type UserAvatar } from './api'
 import { useQueryClient } from 'react-query'
 
-interface User {
+interface User extends UserAvatar {
   id: number
   email: string
   username: string
   is_active: boolean
+  role?: 'user' | 'admin'
   current_jlpt_level: string
   learning_goals: string[]
   exercise_points: number
@@ -22,6 +23,7 @@ interface AuthContextType {
   logout: () => void
   isLoading: boolean
   refreshUser: () => Promise<void>
+  saveAvatar: (selection: AvatarSave) => Promise<void>
 }
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined)
@@ -32,12 +34,20 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [isLoading, setIsLoading] = useState(true)
 
   const generation = useRef(0)
+  const avatarVersion = useRef(0)
 
   const fetchUser = useCallback(async () => {
     const requestGeneration = generation.current
+    const requestAvatarVersion = avatarVersion.current
     try {
-      const response = await api.get('/auth/me')
-      if (requestGeneration === generation.current) setUser(response.data)
+      const { data } = await api.get<User>('/auth/me')
+      if (requestGeneration === generation.current) {
+        setUser(current => {
+          if (requestAvatarVersion === avatarVersion.current || !current || current.id !== data.id) return data
+          const { avatar_type, avatar_code, avatar_color, avatar_updated_at, avatar_asset_path } = current
+          return { ...data, avatar_type, avatar_code, avatar_color, avatar_updated_at, avatar_asset_path }
+        })
+      }
     } catch (error) {
       // A temporary API or network failure does not invalidate the saved token.
       console.warn('Could not load the current user profile.')
@@ -73,6 +83,18 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, [queryClient, fetchUser])
 
   useEffect(() => {
+    function learningSignedOut() {
+      ++generation.current
+      void queryClient.cancelQueries()
+      queryClient.clear()
+      setUser(null)
+      setIsLoading(false)
+    }
+    window.addEventListener('senpai-learning-signed-out', learningSignedOut)
+    return () => window.removeEventListener('senpai-learning-signed-out', learningSignedOut)
+  }, [queryClient])
+
+  useEffect(() => {
     const tick = () => { void maintainSession() }
     const timer = window.setInterval(tick, 30000)
     window.addEventListener('focus', tick)
@@ -103,6 +125,19 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     await login(email, password)
   }
 
+  const saveAvatar = async (selection: AvatarSave) => {
+    const requestGeneration = generation.current
+    const response = selection.type === 'upload'
+      ? await authAPI.uploadAvatar(selection.file, selection.crop)
+      : selection.type === 'initials' && !selection.color
+        ? await authAPI.resetAvatar()
+        : await authAPI.setAvatar(selection)
+    if (requestGeneration === generation.current) {
+      ++avatarVersion.current
+      setUser(current => current ? { ...current, ...response.data } : current)
+    }
+  }
+
   const logout = () => {
     ++generation.current
     if (user) sessionStorage.removeItem(`placement-skipped:${user.id}`)
@@ -116,7 +151,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }
 
   return (
-    <AuthContext.Provider value={{ user, login, register, logout, isLoading, refreshUser: fetchUser }}>
+    <AuthContext.Provider value={{ user, login, register, logout, isLoading, refreshUser: fetchUser, saveAvatar }}>
       <Fragment key={user?.id ?? "anonymous"}>{children}</Fragment>
     </AuthContext.Provider>
   )

@@ -2,7 +2,7 @@ import { Tabs } from 'expo-router/js-tabs'
 import Ionicons from '@expo/vector-icons/Ionicons'
 import { useTranslation } from 'react-i18next'
 import { useTheme } from '../../src/theme/ThemeProvider'
-import { NotificationBell } from '../../src/components/NotificationBell'
+import { AppHeaderActions } from '../../src/components/AppHeaderActions'
 
 export const unstable_settings = { anchor: 'daily' }
 
@@ -12,7 +12,7 @@ export default function TabLayout() {
   const { colors } = useTheme()
   return <Tabs backBehavior="initialRoute" screenOptions={{
     headerStyle: { backgroundColor: colors.card }, headerTintColor: colors.text,
-    headerRight: () => <NotificationBell />,
+    headerRight: () => <AppHeaderActions />,
     tabBarStyle: { backgroundColor: colors.card, borderTopColor: colors.border },
     tabBarActiveTintColor: colors.primary, tabBarInactiveTintColor: colors.textMuted,
     tabBarHideOnKeyboard: true,

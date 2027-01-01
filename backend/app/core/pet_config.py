@@ -1,0 +1,44 @@
+"""Server-owned companion rules for the learning MVP."""
+
+MAX_STAT = 100
+INITIAL_SATIETY = 65
+INITIAL_HAPPINESS = 65
+MIN_SATIETY = 20
+MIN_HAPPINESS = 25
+SATIETY_LOSS_PER_DAY = 8
+HAPPINESS_LOSS_PER_DAY = 5
+SLEEP_AFTER_HOURS = 168
+HUNGRY_BELOW = 45
+HAPPY_SATIETY = 70
+HAPPY_HAPPINESS = 60
+
+NAME_MAX_LENGTH = 24
+NAME_MAX_INPUT_LENGTH = 96
+NAME_SEPARATORS = " -'’"
+
+FOOD_PRICE = 8
+FOOD_SATIETY = 24
+FOOD_HAPPINESS = 4
+# The last-fed date and the wallet debit key enforce one meal per app day.
+DAILY_CARE_SATIETY = 12
+DAILY_CARE_HAPPINESS = 5
+
+DAILY_EXP = 18
+MINIGAME_EXP = 3
+MINIGAME_EXP_ROUNDS = 2
+DAILY_BASE_EXP_CAP = 40
+DAILY_BONUS_EXP_CAP = 6
+WELL_FED_EXP_DIVISOR = 10
+
+MAX_LEVEL = 30
+LEVEL_EXP_LINEAR = 30
+LEVEL_EXP_QUADRATIC = 10
+
+
+def level_threshold(level: int) -> int:
+    steps = level - 1
+    return LEVEL_EXP_LINEAR * steps + LEVEL_EXP_QUADRATIC * steps ** 2
+
+
+LEVEL_THRESHOLDS = tuple(level_threshold(level) for level in range(1, MAX_LEVEL + 1))
+MAX_EXP = LEVEL_THRESHOLDS[-1]

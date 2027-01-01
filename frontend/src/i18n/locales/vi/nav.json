@@ -1,4 +1,6 @@
 {
+  "studyToday": "Học hôm nay",
+  "mistakeNotebook": "Sổ lỗi sai",
   "interview": "Phỏng vấn AI",
   "internship": "Thực tập sinh Nhật",
   "chat": "Trò chuyện",
@@ -7,6 +9,7 @@
   "library": "Thư viện",
   "games": "Trò chơi",
   "shop": "Cửa hàng giao diện",
+  "aiPlan": "Gói AI",
   "daily": "Hằng ngày",
   "kanji": "Luyện Kanji",
   "profile": "Hồ sơ",

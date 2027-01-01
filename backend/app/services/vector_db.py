@@ -16,7 +16,7 @@ class ChromaDBService:
     def __init__(self):
         self.persist_directory = settings.chroma_persist_directory or "./chroma_db"
         self.collection_name = "japanese_learning"
-        self.embedding_model = "nomic-embed-text"
+        self.embedding_model = settings.ollama_embedding_model
         self.ollama_base_url = settings.ollama_base_url or "http://localhost:11434"
         self.vector_file = os.path.join(self.persist_directory, "knowledge_vectors.json")
         
@@ -57,6 +57,8 @@ class ChromaDBService:
 
     def get_embedding(self, text: str) -> np.ndarray:
         """Fetch 768-dim embedding with LRU memory caching and ultra-fast deterministic n-gram fallback."""
+        from .ai_gateway import gateway, use_fallback
+        from .ai_quota import AiPolicyError
         clean_text = (text or "").strip()
         if not clean_text:
             return np.zeros(768, dtype=np.float32)
@@ -67,19 +69,22 @@ class ChromaDBService:
             return self._embedding_cache[cache_key]
 
         # 1. Try fast Ollama embedding API with low timeout to prevent blocking
+        policy_fallback = False
         try:
             url = f"{self.ollama_base_url.rstrip('/')}/api/embeddings"
             with httpx.Client(timeout=1.0) as client:
-                res = client.post(url, json={"model": self.embedding_model, "prompt": clean_text})
-                if res.status_code == 200:
-                    vec = res.json().get("embedding")
-                    if vec and len(vec) == 768:
-                        arr = np.array(vec, dtype=np.float32)
-                        norm = np.linalg.norm(arr)
-                        result = arr / norm if norm > 0 else arr
-                        if len(self._embedding_cache) < 2000:
-                            self._embedding_cache[cache_key] = result
-                        return result
+                data = gateway.ollama_http(client, url, {"model": self.embedding_model, "prompt": clean_text}, embedding=True)
+                vec = data.get("embedding")
+                if vec and len(vec) == 768:
+                    arr = np.array(vec, dtype=np.float32)
+                    norm = np.linalg.norm(arr)
+                    result = arr / norm if norm > 0 else arr
+                    if len(self._embedding_cache) < 2000:
+                        self._embedding_cache[cache_key] = result
+                    return result
+        except AiPolicyError as exc:
+            use_fallback(exc, always=True)
+            policy_fallback = True
         except Exception as exc:
             logger.debug("[VectorDB] Ollama embedding request skipped/failed: %s", exc)
 
@@ -97,7 +102,7 @@ class ChromaDBService:
             vec[h] += 1.5
         norm = np.linalg.norm(vec)
         result = vec / norm if norm > 0 else vec
-        if len(self._embedding_cache) < 2000:
+        if not policy_fallback and len(self._embedding_cache) < 2000:
             self._embedding_cache[cache_key] = result
         return result
 

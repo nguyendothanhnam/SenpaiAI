@@ -16,6 +16,9 @@ export function createBattle(pool: PairItem[], level: Level, difficulty: Difficu
   return { stage, boss: rules.boss, hp: rules.hp, maxHp: rules.hp, combo: 0, comboMs: 0, attackInMs: rules.attackMs, pairs, rightOrder: shuffle(pairs.map(pair => pair.id), random), matched: [], boardId, lastDamage: 0 }
 }
 export function battleDamage(combo: number): number { return 25 + Math.min(25, Math.max(0, combo - 1) * 5) }
+export const battleCombo = (previous: number, ageMs: number | null) =>
+  ageMs !== null && ageMs >= 0 && ageMs <= 5000 ? previous + 1 : 1
+export const battlePoints = (damage: number) => damage * 4
 export function battleMatch(board: Battle, wordId: string, meaningId: string): 'ignored' | 'wrong' | 'correct' {
   if (board.matched.includes(wordId) || board.matched.includes(meaningId) || !board.pairs.some(pair => pair.id === wordId) || !board.pairs.some(pair => pair.id === meaningId)) return 'ignored'
   return wordId === meaningId ? 'correct' : 'wrong'

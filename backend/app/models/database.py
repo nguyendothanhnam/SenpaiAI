@@ -1,10 +1,14 @@
+from sqlalchemy.orm import column_property
+from sqlalchemy import select as sa_select
 from sqlalchemy import (
     CheckConstraint,
     Column,
     DateTime,
     Date,
     Float,
+    Numeric,
     ForeignKey,
+    ForeignKeyConstraint,
     Index,
     Integer,
     BigInteger,
@@ -16,10 +20,425 @@ from sqlalchemy import (
     UniqueConstraint,
 )
 from sqlalchemy.orm import relationship
-from sqlalchemy import event
-from sqlalchemy.sql import func
+from sqlalchemy import event, text as sa_text
+from sqlalchemy.sql import false, func, true
 import uuid
 from ..core.database import Base
+
+
+class AiAdmin(Base):
+    __tablename__ = "ai_admins"
+
+    user_id = Column(Integer, ForeignKey("users.id", ondelete="CASCADE"), primary_key=True)
+
+
+class AiPlanVersion(Base):
+    __tablename__ = "ai_plan_versions"
+
+    plan_code = Column(String(32), primary_key=True)
+    version = Column(Integer, primary_key=True)
+    monthly_limit = Column(Integer)
+    published_at = Column(DateTime(timezone=True), nullable=False)
+
+
+class AiPlanAssignment(Base):
+    __tablename__ = "ai_plan_assignments"
+
+    user_id = Column(Integer, ForeignKey("users.id", ondelete="CASCADE"), primary_key=True)
+    plan_code = Column(String(32), nullable=False)
+    assigned_at = Column(DateTime(timezone=True), nullable=False)
+
+
+class AiTokenUsage(Base):
+    __tablename__ = "ai_token_usage"
+    __table_args__ = (Index("ix_ai_token_usage_user_period", "user_id", "period"),)
+
+    id = Column(Uuid, primary_key=True, default=uuid.uuid4)
+    user_id = Column(Integer, ForeignKey("users.id", ondelete="CASCADE"), nullable=False)
+    period = Column(Date, nullable=False)
+    started_at = Column(DateTime(timezone=True), nullable=False)
+    plan_code = Column(String(32), nullable=False)
+    plan_version = Column(Integer, nullable=False)
+    provider = Column(String(16), nullable=False)
+    reserved_tokens = Column(Integer, nullable=False)
+    input_tokens = Column(Integer)
+    output_tokens = Column(Integer)
+    charged_tokens = Column(BigInteger, nullable=False)
+    status = Column(String(16), nullable=False)
+
+
+class AiPackage(Base):
+    __tablename__ = "ai_packages"
+
+    code = Column(String(32), primary_key=True)
+    name = Column(String(100), nullable=False)
+    description = Column(String(1000), nullable=False)
+    enabled = Column(Boolean, nullable=False)
+
+
+class AiPackageVersion(Base):
+    __tablename__ = "ai_package_versions"
+    __table_args__ = (
+        CheckConstraint("state IN ('draft', 'active', 'retired')", name="ck_ai_package_version_state"),
+        Index("uq_ai_package_active", "package_code", unique=True,
+              postgresql_where=sa_text("state = 'active'"), sqlite_where=sa_text("state = 'active'")),
+        Index("ix_ai_package_due", "state", "effective_at"),
+    )
+
+    package_code = Column(String(32), ForeignKey("ai_packages.code"), primary_key=True)
+    number = Column(Integer, primary_key=True)
+    state = Column(String(12), nullable=False)
+    # Migration 0046 protects activated configuration. Only seed missing defaults once.
+    initial_defaults = Column(JSON)
+
+    @property
+    def published_policy(self):
+        return {**self.configuration, **self.initial_defaults} if self.initial_defaults else self.configuration
+
+    configuration = Column(JSON, nullable=False)
+    notes = Column(String(1000), nullable=False)
+    created_at = Column(DateTime(timezone=True), nullable=False)
+    created_by = Column(Integer, ForeignKey("users.id", ondelete="SET NULL"))
+    effective_at = Column(DateTime(timezone=True))
+    activated_at = Column(DateTime(timezone=True))
+    withdrawn_at = Column(DateTime(timezone=True))
+    price_vnd = Column(BigInteger, nullable=False, server_default="0")
+    term_count = Column(Integer, nullable=False, server_default="1")
+    term_unit = Column(String(8), nullable=False, server_default="month")
+    display_name = Column(String(100), nullable=False, server_default="")
+    benefits = Column(String(1000), nullable=False, server_default="")
+    tier = Column(Integer, nullable=False, server_default="0")
+    for_sale = Column(Boolean, nullable=False, server_default=false())
+    offer_key = Column(String(64), unique=True)
+
+
+class AiFreePolicySnapshot(Base):
+    """Changed fields only, for accounts already using default v1 at initial seeding."""
+    __tablename__ = "ai_free_policy_snapshots"
+
+    user_id = Column(Integer, ForeignKey("users.id", ondelete="CASCADE"), primary_key=True)
+    previous = Column(JSON, nullable=False)
+
+
+class AiPackageDefault(Base):
+    __tablename__ = "ai_package_default"
+    __table_args__ = (CheckConstraint("id = 1", name="ck_ai_package_default_singleton"),)
+
+    id = Column(Integer, primary_key=True)
+    package_code = Column(String(32), ForeignKey("ai_packages.code"), nullable=False)
+
+
+class AiPackageAssignment(Base):
+    __tablename__ = "ai_package_assignments"
+    __table_args__ = (
+        ForeignKeyConstraint(["package_code", "pinned_version"],
+                             ["ai_package_versions.package_code", "ai_package_versions.number"]),
+        Index("ix_ai_package_assignment_user_start", "user_id", "starts_at"),
+        CheckConstraint("ends_at IS NULL OR ends_at > starts_at", name="ck_ai_package_assignment_dates"),
+    )
+
+    id = Column(Integer, primary_key=True)
+    user_id = Column(Integer, ForeignKey("users.id", ondelete="CASCADE"), nullable=False)
+    package_code = Column(String(32), ForeignKey("ai_packages.code"), nullable=False)
+    pinned_version = Column(Integer)
+    starts_at = Column(DateTime(timezone=True), nullable=False)
+    ends_at = Column(DateTime(timezone=True))
+    assigned_by = Column(Integer, ForeignKey("users.id", ondelete="SET NULL"))
+    source = Column(String(12), nullable=False, server_default="admin")
+
+    reason = Column(String(500), nullable=False)
+
+
+class AiOrder(Base):
+    __tablename__ = "ai_orders"
+    __table_args__ = (
+        ForeignKeyConstraint(["package_code", "version"], ["ai_package_versions.package_code", "ai_package_versions.number"]),
+        UniqueConstraint("user_id", "request_key"),
+        CheckConstraint("amount >= 0 AND currency = 'VND'"),
+        CheckConstraint("state IN ('created','pending','paid','failed','cancelled','expired','partially_refunded','refunded')"),
+        Index("ix_ai_order_due", "state", "expires_at"),
+        Index("ix_ai_order_owner", "user_id", "created_at"),
+        Index("uq_ai_pending_plan", "user_id", "package_code", unique=True,
+              postgresql_where=sa_text("state IN ('created','pending')"), sqlite_where=sa_text("state IN ('created','pending')")),
+    )
+
+    code = Column(String(32), primary_key=True)
+    user_id = Column(Integer, ForeignKey("users.id", ondelete="SET NULL"))
+    request_key = Column(String(64))
+    package_code = Column(String(32), nullable=False)
+    version = Column(Integer, nullable=False)
+    amount = Column(BigInteger, nullable=False)
+    currency = Column(String(3), nullable=False, server_default="VND")
+    provider = Column(String(12), nullable=False)
+    sandbox = Column(Boolean, nullable=False, server_default=true())
+    state = Column(String(24), nullable=False)
+    created_at = Column(DateTime(timezone=True), nullable=False)
+    expires_at = Column(DateTime(timezone=True), nullable=False)
+    paid_at = Column(DateTime(timezone=True))
+    review = Column(String(40), index=True)
+
+
+class OrderRecord(Base):
+    """Immutable purchase terms and financial reference. Erase buyer separately."""
+    __tablename__ = "order_records"
+
+    order_code = Column(String(32), ForeignKey("ai_orders.code"), primary_key=True)
+    policy_version = Column(String(80))
+    accepted_at = Column(DateTime(timezone=True))
+    language = Column(String(2))
+    publication = Column(JSON)
+    buyer = Column(JSON(none_as_null=True))
+    receipt_number = Column(String(40), nullable=False, unique=True)
+    review_after = Column(DateTime(timezone=True), index=True)
+    support_key = Column(String(64))
+    support_at = Column(DateTime(timezone=True))
+    support_status = Column(String(24))
+
+
+class PaymentCheck(Base):
+    """Durable work queue. The short-lived wallet payload is encrypted."""
+    __tablename__ = "payment_checks"
+    order_code = Column(String(32), ForeignKey("ai_orders.code"), primary_key=True)
+    next_check = Column(DateTime(timezone=True), nullable=False, index=True)
+    checked_at = Column(DateTime(timezone=True))
+    outcome = Column(String(32))
+    gateway_amount = Column(BigInteger)
+    issue = Column(String(40), index=True)
+    checkout_until = Column(DateTime(timezone=True))
+    wallet_session = Column(Text, nullable=True)
+    observed_txn = Column(String(64))
+    checkout_attempted = Column(Boolean, nullable=False, server_default=false())
+
+
+class PaymentControl(Base):
+    __tablename__ = "payment_controls"
+    scope = Column(String(40), primary_key=True)
+    paused = Column(Boolean, nullable=False, server_default=false())
+    allowed = Column(JSON, nullable=False)
+    version = Column(Integer, nullable=False)
+
+
+class PaymentControlRequest(Base):
+    __tablename__ = "payment_control_requests"
+    actor_id = Column(Integer, primary_key=True)
+    request_id = Column(String(36), primary_key=True)
+    fingerprint = Column(String(64), nullable=False)
+    version = Column(Integer, nullable=False)
+
+
+class UnmatchedPayment(Base):
+    __tablename__ = "unmatched_payments"
+    provider = Column(String(12), primary_key=True)
+    order_code = Column(String(32), primary_key=True)
+    amount = Column(BigInteger, nullable=False)
+    created_at = Column(DateTime(timezone=True), nullable=False)
+
+
+class PaymentMetric(Base):
+    __tablename__ = "payment_metrics"
+    bucket = Column(String(60), primary_key=True)
+    total = Column(Integer, nullable=False, default=0)
+    created_at = Column(DateTime(timezone=True), nullable=False, index=True)
+
+
+class AiPayment(Base):
+    __tablename__ = "ai_payments"
+    __table_args__ = (UniqueConstraint("provider", "transaction_id"),)
+
+    id = Column(Integer, primary_key=True)
+    order_code = Column(String(32), ForeignKey("ai_orders.code"), nullable=False, index=True)
+    provider = Column(String(12), nullable=False)
+    transaction_id = Column(String(64), nullable=False)
+    amount = Column(BigInteger, nullable=False)
+    currency = Column(String(3), nullable=False)
+    state = Column(String(24), nullable=False)
+    signature_valid = Column(Boolean, nullable=False)
+    summary = Column(JSON, nullable=False)
+    created_at = Column(DateTime(timezone=True), nullable=False)
+
+
+class AiOrderEvent(Base):
+    __tablename__ = "ai_order_events"
+
+    id = Column(Integer, primary_key=True)
+    order_code = Column(String(32), ForeignKey("ai_orders.code"), nullable=False, index=True)
+    kind = Column(String(40), nullable=False)
+    before = Column(String(24))
+    after = Column(String(24), nullable=False)
+    created_at = Column(DateTime(timezone=True), nullable=False)
+
+
+class AiSubscription(Base):
+    __tablename__ = "ai_subscriptions"
+    __table_args__ = (
+        ForeignKeyConstraint(["package_code", "version"], ["ai_package_versions.package_code", "ai_package_versions.number"]),
+        Index("ix_ai_subscription_owner", "user_id", "starts_at"),
+        Index("ix_ai_subscription_due", "state", "ends_at"),
+    )
+
+    id = Column(Integer, primary_key=True)
+    user_id = Column(Integer, ForeignKey("users.id", ondelete="SET NULL"))
+    package_code = Column(String(32), nullable=False)
+    version = Column(Integer)
+    starts_at = Column(DateTime(timezone=True), nullable=False)
+    ends_at = Column(DateTime(timezone=True))
+    grace_until = Column(DateTime(timezone=True))
+    state = Column(String(16), nullable=False)
+    source = Column(String(12), nullable=False)
+    order_code = Column(String(32), ForeignKey("ai_orders.code"), unique=True)
+    renewed_from = Column(Integer, ForeignKey("ai_subscriptions.id"))
+    assignment_id = Column(Integer, ForeignKey("ai_package_assignments.id", ondelete="SET NULL"), unique=True)
+
+
+class AiRefund(Base):
+    __tablename__ = "ai_refunds"
+    __table_args__ = (CheckConstraint("amount > 0"),)
+
+    id = Column(String(32), primary_key=True)
+    order_code = Column(String(32), ForeignKey("ai_orders.code"), nullable=False, index=True)
+    request_key = Column(String(64), nullable=False, unique=True)
+    amount = Column(BigInteger, nullable=False)
+    reason = Column(String(500), nullable=False)
+    actor_id = Column(Integer, ForeignKey("users.id", ondelete="SET NULL"))
+    state = Column(String(16), nullable=False)
+    created_at = Column(DateTime(timezone=True), nullable=False)
+    settled_at = Column(DateTime(timezone=True), index=True)
+
+
+class AiOrderRequest(Base):
+    __tablename__ = "ai_order_requests"
+
+    user_id = Column(Integer, ForeignKey("users.id", ondelete="CASCADE"), primary_key=True)
+    request_key = Column(String(64), primary_key=True)
+    order_code = Column(String(32), ForeignKey("ai_orders.code"), nullable=False)
+    created_at = Column(DateTime(timezone=True), nullable=False, index=True)
+
+class AiPackageLimitOverride(Base):
+    __tablename__ = "ai_package_limit_overrides"
+    __table_args__ = (CheckConstraint("value > 0", name="ck_ai_package_override_positive"),)
+
+    user_id = Column(Integer, ForeignKey("users.id", ondelete="CASCADE"), primary_key=True)
+    kind = Column(String(32), primary_key=True)
+    value = Column(BigInteger, nullable=False)
+    expires_at = Column(DateTime(timezone=True))
+    reason = Column(String(500), nullable=False)
+    created_by = Column(Integer, ForeignKey("users.id", ondelete="SET NULL"))
+    created_at = Column(DateTime(timezone=True), nullable=False)
+
+
+class AiQuotaEntry(Base):
+    __tablename__ = "ai_quota_entries"
+    __table_args__ = (
+        Index("ix_ai_quota_user_day", "user_id", "day"),
+        Index("ix_ai_quota_user_start", "user_id", "kind", "started_at"),
+        Index("ix_ai_quota_cleanup", "day"),
+    )
+
+    id = Column(Uuid, primary_key=True, default=uuid.uuid4)
+    user_id = Column(Integer, ForeignKey("users.id", ondelete="CASCADE"))
+    day = Column(Date, nullable=False)
+    started_at = Column(DateTime(timezone=True))
+    feature = Column(String(64), nullable=False)
+    kind = Column(String(16), nullable=False)
+    reserved_tokens = Column(BigInteger, nullable=False)
+    charged_tokens = Column(BigInteger, nullable=False)
+    settled = Column(Boolean, nullable=False)
+    violation = Column(String(40))
+
+
+class AiOperationsState(Base):
+    __tablename__ = "ai_operations_state"
+    id = Column(Integer, primary_key=True)
+    disabled = Column(Boolean, nullable=False, default=False, server_default=false())
+    disabled_features = Column(JSON, nullable=False)
+    quota_mode = Column(String(8))
+
+
+class AiSpendMonth(Base):
+    __tablename__ = "ai_spend_months"
+    month = Column(Date, primary_key=True)
+    microusd = Column(BigInteger, nullable=False, server_default="0")
+
+
+class AuthAttemptWindow(Base):
+    __tablename__ = "auth_attempt_windows"
+    subject = Column(String(64), primary_key=True)
+    minute = Column(BigInteger, nullable=False, index=True)
+    attempts = Column(Integer, nullable=False)
+
+
+class AiUsageEvent(Base):
+    __tablename__ = "ai_usage_events"
+    __table_args__ = (Index("ix_ai_usage_events_user_time", "user_id", "started_at"),
+                      Index("ix_ai_usage_events_day_time", "day", "started_at"))
+    id = Column(Uuid, primary_key=True, default=uuid.uuid4)
+    user_id = Column(Integer, ForeignKey("users.id", ondelete="CASCADE"))
+    day = Column(Date, nullable=False)
+    started_at = Column(DateTime(timezone=True), nullable=False)
+    feature = Column(String(64), nullable=False)
+    provider = Column(String(24), nullable=False)
+    model = Column(String(128), nullable=False)
+    input_tokens = Column(Integer, nullable=False)
+    output_tokens = Column(Integer, nullable=False)
+    estimated = Column(Boolean, nullable=False)
+    estimated_cost_microusd = Column(BigInteger, nullable=True)
+    cache_hit = Column(Boolean, nullable=False, server_default=false())
+    duration_ms = Column(Integer, nullable=False)
+    outcome = Column(String(16), nullable=False)
+    error_type = Column(String(32))
+
+
+class AiUsageDaily(Base):
+    __tablename__ = "ai_usage_daily"
+    __table_args__ = (Index("ix_ai_usage_daily_user_day", "user_id", "day"),)
+    estimated_cost_microusd = Column(BigInteger, nullable=False, server_default="0")
+    priced_calls = Column(BigInteger, nullable=False, server_default="0")
+    cache_hits = Column(BigInteger, nullable=False, server_default="0")
+    day = Column(Date, primary_key=True)
+    owner_key = Column(Integer, primary_key=True)
+    feature = Column(String(64), primary_key=True)
+    provider = Column(String(24), primary_key=True)
+    model = Column(String(128), primary_key=True)
+    user_id = Column(Integer, ForeignKey("users.id", ondelete="CASCADE"))
+    input_tokens = Column(BigInteger, nullable=False)
+    output_tokens = Column(BigInteger, nullable=False)
+    calls = Column(BigInteger, nullable=False)
+    failures = Column(BigInteger, nullable=False)
+    timeouts = Column(BigInteger, nullable=False)
+    estimates = Column(BigInteger, nullable=False)
+
+
+class AdminAccessGuard(Base):
+    __tablename__ = "admin_access_guard"
+    id = Column(Integer, primary_key=True)
+    revision = Column(Integer, nullable=False)
+
+
+class AdminReadWindow(Base):
+    __tablename__ = "admin_read_windows"
+    admin_id = Column(Integer, ForeignKey("users.id", ondelete="CASCADE"), primary_key=True)
+    minute = Column(BigInteger, nullable=False)
+    requests = Column(Integer, nullable=False)
+
+
+class AdminAction(Base):
+    __tablename__ = "admin_actions"
+    id = Column(Uuid, primary_key=True, default=uuid.uuid4)
+    actor_ref = Column("actor_id", Integer)
+    actor_label = Column(String(128))
+    target_ref = Column("target_id", Integer)
+    source = Column(String(24), nullable=False)
+    action = Column(String(32), nullable=False)
+    before = Column(JSON)
+    after = Column(JSON)
+    created_at = Column(DateTime(timezone=True), nullable=False)
+
+
+class AdminOperationReceipt(Base):
+    """Keep account request deduplication independent of audit retention."""
+    __tablename__ = "admin_operation_receipts"
+    actor_id = Column(Integer, primary_key=True)
+    operation_id = Column(String(64), primary_key=True)
 
 
 class FlashcardDeck(Base):
@@ -107,6 +526,114 @@ class FlashcardAssessment(Base):
         Index('ix_flashcard_assessment_owner_time', 'user_id', 'created_at'))
 
 
+class MinigameRoom(Base):
+    __tablename__ = "minigame_rooms"
+
+    code = Column(String(8), primary_key=True)
+    created_at = Column(DateTime(timezone=True), nullable=False)
+    starts_at = Column(DateTime(timezone=True), nullable=True)
+    questions = Column(JSON, nullable=False)
+    game = Column(String(16))
+    mode = Column(String(12))
+    level = Column(String(2))
+    settings = Column(JSON)
+    status = Column(String(12), index=True)
+    version = Column(Integer)
+    host_seat = Column(Integer)
+    match_number = Column(Integer)
+    current_round = Column(Integer)
+    finished_at = Column(DateTime(timezone=True))
+    expires_at = Column(DateTime(timezone=True))
+    wake_at = Column(DateTime(timezone=True))
+    winner_seat = Column(Integer)
+    finish_reason = Column(String(20))
+
+
+class MinigameRoomPlayer(Base):
+    __tablename__ = "minigame_room_players"
+    __table_args__ = (
+        UniqueConstraint("room_code", "user_id", name="uq_minigame_room_player"),
+        UniqueConstraint("room_code", "seat", name="uq_minigame_room_seat"),
+        Index("uq_minigame_room_active_player", "user_id", "active_slot", unique=True),
+    )
+
+    id = Column(Integer, primary_key=True)
+    room_code = Column(String(8), ForeignKey("minigame_rooms.code", ondelete="CASCADE"), nullable=False)
+    user_id = Column(Integer, ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True)
+    seat = Column(Integer, nullable=False)
+    joined_at = Column(DateTime(timezone=True), nullable=False)
+    left_at = Column(DateTime(timezone=True), nullable=True)
+    answers = Column(JSON, nullable=False)
+    display_name = Column(String(64))
+    avatar = Column(JSON)
+    ready = Column(Boolean)
+    last_seen_at = Column(DateTime(timezone=True))
+    score = Column(Integer)
+    rank = Column(Integer)
+    active_slot = Column(Integer)
+    kicked = Column(Boolean)
+    playing_match = Column(Integer)
+
+
+class MinigameRoomAction(Base):
+    __tablename__ = "minigame_room_actions"
+    __table_args__ = (Index("ix_minigame_room_action_owner_time", "user_id", "created_at"),)
+
+    user_id = Column(Integer, ForeignKey("users.id", ondelete="CASCADE"), primary_key=True)
+    request_id = Column(String(36), primary_key=True)
+    command = Column(JSON, nullable=False)
+    result = Column(JSON, nullable=False)
+    created_at = Column(DateTime(timezone=True), nullable=False)
+
+
+class MinigameRoomRound(Base):
+    __tablename__ = "minigame_room_rounds"
+    __table_args__ = (UniqueConstraint("room_code", "match_number", "number", name="uq_minigame_room_round"),)
+
+    id = Column(Integer, primary_key=True)
+    room_code = Column(String(8), ForeignKey("minigame_rooms.code", ondelete="CASCADE"), nullable=False)
+    match_number = Column(Integer, nullable=False)
+    number = Column(Integer, nullable=False)
+    public = Column(JSON, nullable=False)
+    answer_key = Column(JSON, nullable=False)
+    starts_at = Column(DateTime(timezone=True), nullable=False)
+    deadline_at = Column(DateTime(timezone=True), nullable=False)
+    ended_at = Column(DateTime(timezone=True))
+
+
+class MinigameRoomAnswer(Base):
+    __tablename__ = "minigame_room_answers"
+    __table_args__ = (UniqueConstraint("round_id", "player_id", name="uq_minigame_room_answer"),)
+
+    id = Column(Integer, primary_key=True)
+    round_id = Column(Integer, ForeignKey("minigame_room_rounds.id", ondelete="CASCADE"), nullable=False)
+    player_id = Column(Integer, ForeignKey("minigame_room_players.id", ondelete="CASCADE"), nullable=False)
+    user_id = Column(Integer, ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True)
+    submission = Column(JSON, nullable=False)
+    received_at = Column(DateTime(timezone=True), nullable=False)
+    correct = Column(Boolean, nullable=False)
+    score = Column(Integer, nullable=False)
+    attempts = Column(Integer, nullable=False)
+
+
+class MinigameRoomResult(Base):
+    __tablename__ = "minigame_room_results"
+    __table_args__ = (UniqueConstraint("room_code", "match_number", "user_id", name="uq_minigame_room_result"),)
+
+    id = Column(Integer, primary_key=True)
+    room_code = Column(String(8), ForeignKey("minigame_rooms.code", ondelete="CASCADE"), nullable=False)
+    user_id = Column(Integer, ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True)
+    match_number = Column(Integer, nullable=False)
+    game = Column(String(16), nullable=False)
+    level = Column(String(2), nullable=False)
+    score = Column(Integer, nullable=False)
+    rank = Column(Integer, nullable=False)
+    correct_count = Column(Integer, nullable=False)
+    average_ms = Column(Integer)
+    outcome = Column(String(20), nullable=False)
+    finished_at = Column(DateTime(timezone=True), nullable=False)
+
+
 class User(Base):
     __tablename__ = "users"
 
@@ -115,6 +642,18 @@ class User(Base):
     username = Column(String, unique=True, index=True, nullable=False)
     hashed_password = Column(String, nullable=False)
     is_active = Column(Boolean, default=True)
+    role = Column(String(12), nullable=False, server_default="user")
+    ai_locked = Column(Boolean, nullable=False, server_default=false())
+    locked_at = Column(DateTime(timezone=True), nullable=True)
+    locked_by = Column(Integer, nullable=True)
+    lock_reason = Column(String(500), nullable=True)
+    lock_public = Column(Boolean, nullable=True)
+    locked_until = Column(DateTime(timezone=True), nullable=True)
+    last_login_at = Column(DateTime(timezone=True), nullable=True)
+    temporary_until = Column(DateTime(timezone=True), nullable=True)
+    sessions_revoked_at = Column(DateTime(timezone=True), nullable=True)
+    deleted_at = Column(DateTime(timezone=True), nullable=True)
+    deleted_email_digest = Column(String(64), nullable=True)
     created_at = Column(DateTime(timezone=True), server_default=func.now())
     updated_at = Column(DateTime(timezone=True), onupdate=func.now())
 
@@ -124,12 +663,66 @@ class User(Base):
     learning_goals = Column(JSON, default=list)
     exercise_points = Column(Integer, default=0, server_default="0", nullable=False)
     ui_language = Column(String(2), nullable=True)
+    avatar_type = Column(String(12), nullable=True)
+    avatar_code = Column(String(32), nullable=True)
+    avatar_color = Column(String(16), nullable=True)
+    avatar_updated_at = Column(DateTime(timezone=True), nullable=True)
+    avatar_upload_key = Column(String(32), nullable=True)
+    avatar_upload_window_at = Column(Integer, nullable=True)
+    avatar_upload_attempts = Column(Integer, nullable=True)
+
+    @property
+    def avatar_asset_path(self):
+        from ..data.avatar_catalog import PRESET_AVATARS
+
+        if self.avatar_type == "preset":
+            return PRESET_AVATARS.get(self.avatar_code, {}).get("asset_path")
+        if self.avatar_type == "upload" and self.avatar_upload_key:
+            return f"/auth/me/avatar/image/{self.avatar_upload_key}"
+        return None
 
     # Relationships
     chat_history = relationship("ChatHistory", back_populates="user")
     learning_sessions = relationship("LearningSession", back_populates="user")
     chat_folders = relationship("ChatFolder", back_populates="user")
     chat_conversations = relationship("ChatConversation", back_populates="user")
+
+
+# Historical numbers never cascade. Legacy ORM lookups expose only live accounts.
+def live_account(reference):
+    return column_property(sa_select(User.id).where(User.id == reference, User.deleted_at.is_(None),
+                                               User.created_at <= AdminAction.created_at)
+                           .correlate_except(User).scalar_subquery())
+
+
+AdminAction.actor_id = live_account(AdminAction.actor_ref)
+AdminAction.target_id = live_account(AdminAction.target_ref)
+
+
+class AvatarMedia(Base):
+    __tablename__ = "avatar_media"
+
+    key = Column(String(32), primary_key=True)
+    delete_after = Column(DateTime(timezone=True), index=True, nullable=True)
+
+
+class UserBadge(Base):
+    __tablename__ = "user_badges"
+    __table_args__ = (
+        CheckConstraint("tier IN ('bronze', 'silver', 'gold')", name="ck_user_badge_tier"),
+        CheckConstraint("pin_slot BETWEEN 1 AND 3", name="ck_user_badge_pin_slot"),
+        CheckConstraint("coins_granted >= 0", name="ck_user_badge_coins"),
+        UniqueConstraint("user_id", "pin_slot", name="uq_user_badge_pin_slot"),
+    )
+
+    user_id = Column(Integer, ForeignKey("users.id", ondelete="CASCADE"), primary_key=True)
+    badge_code = Column(String(32), primary_key=True)
+    tier = Column(String(8), primary_key=True)
+    earned_at = Column(DateTime(timezone=True), nullable=False)
+    progress_snapshot = Column(JSON, nullable=False)
+    coins_granted = Column(Integer, nullable=False, server_default="0")
+    seen_at = Column(DateTime(timezone=True), nullable=True)
+    pin_slot = Column(Integer, nullable=True)
 
 
 class WeeklyLearningGoal(Base):
@@ -302,6 +895,86 @@ class PointTransaction(Base):
     created_at = Column(DateTime(timezone=True), nullable=False, server_default=func.now())
 
 
+class GoldShopCode(Base):
+    """A permanent SKU reference for immutable receipts, even after catalog deletion."""
+    __tablename__ = "gold_shop_codes"
+    item_type = Column(String(32), primary_key=True)
+    item_id = Column(String(64), primary_key=True)
+    purchased = Column(Boolean, nullable=False, default=False, server_default=sa_text("false"))
+    pending_removal = Column(String(32))
+
+
+class GoldShopContent(Base):
+    __tablename__ = "gold_shop_content"
+    __table_args__ = (
+        ForeignKeyConstraint(["item_type", "item_id"], ["gold_shop_items.item_type", "gold_shop_items.item_id"]),
+        CheckConstraint("status IN ('draft', 'selling', 'archived')", name="ck_gold_content_status"),
+    )
+    item_id = Column(String(64), primary_key=True)
+    item_type = Column(String(32), nullable=False)
+    status = Column(String(12), nullable=False)
+    translations = Column(JSON, nullable=False)
+    template = Column(String(40))
+    image_key = Column(String(32), nullable=False, unique=True)
+
+
+class ShopUploadQuota(Base):
+    __tablename__ = "shop_upload_quotas"
+    admin_id = Column(Integer, ForeignKey("users.id", ondelete="CASCADE"), primary_key=True)
+    started = Column(BigInteger, nullable=False)
+    attempts = Column(Integer, nullable=False)
+
+
+class GoldShopItem(Base):
+    __tablename__ = "gold_shop_items"
+    __table_args__ = (
+        CheckConstraint("price >= 0 AND display_order >= 0 AND revenue >= 0", name="ck_gold_shop_nonnegative"),
+        CheckConstraint("item_type <> 'theme' OR item_id <> 'classic' OR "
+                        "(price = 0 AND for_sale AND sale_price IS NULL)", name="ck_gold_shop_classic"),
+        CheckConstraint("(sale_price IS NULL AND sale_start IS NULL AND sale_end IS NULL) OR "
+                        "(sale_price IS NOT NULL AND sale_price >= 0 AND sale_price < price AND "
+                        "sale_start IS NOT NULL AND sale_end IS NOT NULL AND sale_start < sale_end)",
+                        name="ck_gold_shop_sale"),
+    )
+
+    item_type = Column(String(32), primary_key=True)
+    item_id = Column(String(64), primary_key=True)
+    price = Column(Integer, nullable=False)
+    for_sale = Column(Boolean, nullable=False, default=True, server_default=sa_text("true"))
+    display_order = Column(Integer, nullable=False)
+    name_key = Column(String(160), nullable=False)
+    description_key = Column(String(160), nullable=False)
+    unlock_condition = Column(JSON)
+    sale_price = Column(Integer)
+    sale_start = Column(DateTime(timezone=True))
+    sale_end = Column(DateTime(timezone=True))
+    revenue = Column(BigInteger, nullable=False, default=0, server_default="0")
+    version = Column(Integer, nullable=False, default=1, server_default="1")
+    updated_at = Column(DateTime(timezone=True), nullable=False, server_default=func.now())
+    updated_by = Column(Integer, ForeignKey("users.id", ondelete="SET NULL"))
+
+
+class GoldShopChange(Base):
+    __tablename__ = "gold_shop_changes"
+    __table_args__ = (
+        ForeignKeyConstraint(["item_type", "item_id"], ["gold_shop_codes.item_type", "gold_shop_codes.item_id"]),
+        UniqueConstraint("item_type", "item_id", "version", name="uq_gold_shop_change"),
+        UniqueConstraint("actor_id", "request_key", name="uq_gold_shop_request"),
+    )
+    id = Column(Integer, primary_key=True)
+    item_type = Column(String(32), nullable=False)
+    item_id = Column(String(64), nullable=False)
+    version = Column(Integer, nullable=False)
+    actor_id = Column(Integer, ForeignKey("users.id", ondelete="SET NULL"))
+    request_key = Column(String(64), nullable=False)
+    old_price = Column(Integer, nullable=False)
+    new_price = Column(Integer, nullable=False)
+    before = Column(JSON, nullable=False)
+    after = Column(JSON, nullable=False)
+    reason = Column(String(500), nullable=False)
+    created_at = Column(DateTime(timezone=True), nullable=False)
+
+
 class UserUnlockedItem(Base):
     __tablename__ = "user_unlocked_items"
     __table_args__ = (
@@ -315,6 +988,81 @@ class UserUnlockedItem(Base):
     item_id = Column(String, nullable=False)
     price_paid = Column(Integer, nullable=False)
     unlocked_at = Column(DateTime(timezone=True), nullable=False, server_default=func.now())
+
+
+class UserPet(Base):
+    __tablename__ = "user_pets"
+    __table_args__ = (
+        CheckConstraint("species IN ('cat', 'dog')", name="ck_user_pets_species"),
+        CheckConstraint("exp >= 0 AND satiety >= 0", name="ck_user_pets_progress"),
+    )
+
+    user_id = Column(Integer, ForeignKey("users.id", ondelete="CASCADE"), primary_key=True)
+    species = Column(String(3), nullable=False)
+    enabled = Column(Boolean, nullable=False, server_default=false())
+    enabled_since = Column(DateTime(timezone=True), nullable=True)
+    exp = Column(Integer, nullable=False, server_default="0")
+    satiety = Column(Integer, nullable=False, server_default="0")
+    satiety_date = Column(Date, nullable=True)
+    last_fed_date = Column(Date, nullable=True)
+    last_study_date = Column(Date, nullable=True)
+    name = Column(String(24), nullable=True)
+    level = Column(Integer, nullable=False, server_default="1")
+    satiety_value = Column(Numeric(9, 6), nullable=True)
+    happiness = Column(Numeric(9, 6), nullable=False, server_default="65")
+    adopted_at = Column(DateTime(timezone=True), nullable=True)
+    state_updated_at = Column(DateTime(timezone=True), nullable=True)
+    last_interaction_at = Column(DateTime(timezone=True), nullable=True)
+    food_exp_day = Column(Date, nullable=True)
+    food_exp_bonus = Column(Integer, nullable=False, server_default="0")
+
+
+class PetInventory(Base):
+    __tablename__ = "pet_inventory"
+    __table_args__ = (CheckConstraint("quantity >= 0", name="ck_pet_inventory_quantity"),)
+
+    user_id = Column(Integer, ForeignKey("user_pets.user_id", ondelete="CASCADE"), primary_key=True)
+    item_id = Column(String(40), primary_key=True)
+    quantity = Column(Integer, nullable=False)
+
+
+class PetEquipment(Base):
+    __tablename__ = "pet_equipment"
+    __table_args__ = (
+        ForeignKeyConstraint(
+            ["user_id", "item_id"], ["pet_inventory.user_id", "pet_inventory.item_id"],
+            name="fk_pet_equipment_owned_item", ondelete="CASCADE",
+        ),
+        CheckConstraint("slot IN ('hat', 'shirt', 'glasses', 'charm', 'timer')", name="ck_pet_equipment_slot"),
+    )
+
+    user_id = Column(Integer, primary_key=True)
+    slot = Column(String(8), primary_key=True)
+    item_id = Column(String(40), nullable=False)
+
+
+class PetEvent(Base):
+    __tablename__ = "pet_events"
+    __table_args__ = (
+        UniqueConstraint("idempotency_key", name="uq_pet_events_idempotency_key"),
+        Index("ix_pet_events_user_day", "user_id", "app_day"),
+        CheckConstraint(
+            "base_exp >= 0 AND bonus_exp >= 0 AND eligible_base_exp BETWEEN 0 AND base_exp AND gold_delta <= 0",
+            name="ck_pet_events_amounts",
+        ),
+    )
+
+    id = Column(Integer, primary_key=True)
+    user_id = Column(Integer, ForeignKey("user_pets.user_id", ondelete="CASCADE"), nullable=False)
+    source = Column(String(16), nullable=False)
+    source_id = Column(String(64), nullable=False)
+    app_day = Column(Date, nullable=False)
+    base_exp = Column(Integer, nullable=False)
+    bonus_exp = Column(Integer, nullable=False)
+    eligible_base_exp = Column(Integer, nullable=False)
+    gold_delta = Column(Integer, nullable=False)
+    idempotency_key = Column(String(128), nullable=False)
+    created_at = Column(DateTime(timezone=True), nullable=False)
 
 
 class DailyTask(Base):
@@ -492,9 +1240,52 @@ class MinigameRewardRound(Base):
     finished_at = Column(DateTime(timezone=True), nullable=True)
     coins = Column(Integer, nullable=False, default=0, server_default='0')
     result = Column(JSON, nullable=True)
+    pet_context = Column(JSON, nullable=True)
     __table_args__ = (UniqueConstraint('user_id', 'client_id', name='uq_minigame_reward_client'),
                      CheckConstraint('coins >= 0', name='ck_minigame_reward_coins'),
                      Index('ix_minigame_reward_user_time', 'user_id', 'finished_at'))
+
+
+class ShiritoriMatch(Base):
+    __tablename__ = "shiritori_matches"
+    __table_args__ = (
+        UniqueConstraint("user_id", "start_key", name="uq_shiritori_match_start"),
+        UniqueConstraint("user_id", "active_slot", name="uq_shiritori_match_active"),
+        CheckConstraint("active_slot = 1", name="ck_shiritori_active_slot"),
+        CheckConstraint("mode IN ('practice', 'rewarded')", name="ck_shiritori_mode"),
+        CheckConstraint("difficulty IN ('easy', 'normal', 'hard')", name="ck_shiritori_difficulty"),
+        Index("ix_shiritori_match_owner_time", "user_id", "created_at"),
+    )
+
+    id = Column(String(36), primary_key=True)
+    user_id = Column(Integer, ForeignKey("users.id", ondelete="CASCADE"), nullable=False)
+    start_key = Column(String(36), nullable=False)
+    level = Column(String(2), nullable=False)
+    difficulty = Column(String(8), nullable=False)
+    mode = Column(String(8), nullable=False)
+    active_slot = Column(Integer, nullable=True)
+    state = Column(JSON, nullable=False)
+    created_at = Column(DateTime(timezone=True), nullable=False)
+    opens_at = Column(DateTime(timezone=True), nullable=False)
+    deadline_at = Column(DateTime(timezone=True), nullable=False)
+    finished_at = Column(DateTime(timezone=True), nullable=True)
+
+
+class ShiritoriAction(Base):
+    __tablename__ = "shiritori_actions"
+    __table_args__ = (
+        UniqueConstraint("match_id", "request_key", name="uq_shiritori_action_request"),
+        Index("ix_shiritori_action_owner_time", "user_id", "created_at"),
+    )
+
+    id = Column(Integer, primary_key=True)
+    user_id = Column(Integer, ForeignKey("users.id", ondelete="CASCADE"), nullable=False)
+    match_id = Column(String(36), ForeignKey("shiritori_matches.id", ondelete="CASCADE"), nullable=False)
+    request_key = Column(String(36), nullable=False)
+    fingerprint = Column(String(64), nullable=False)
+    kind = Column(String(8), nullable=False)
+    response = Column(JSON, nullable=False)
+    created_at = Column(DateTime(timezone=True), nullable=False)
 
 
 class MinigameLearningEvent(Base):

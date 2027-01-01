@@ -1,0 +1,44 @@
+.achievement-badge {
+  position: relative;
+  display: inline-grid;
+  flex-shrink: 0;
+  place-items: center;
+  vertical-align: middle;
+}
+
+.achievement-badge-frame {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+
+.achievement-badge-icon {
+  position: relative;
+  display: grid;
+  place-items: center;
+  font-weight: 700;
+  line-height: 1;
+}
+
+.achievement-badge-icon > svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.achievement-badge-icon svg:not([fill]),
+.achievement-badge-icon svg [fill]:not([fill='none']):not([fill='transparent']),
+.achievement-badge-icon svg[fill]:not([fill='none']):not([fill='transparent']) {
+  fill: currentColor;
+}
+
+.achievement-badge-icon svg [stroke]:not([stroke='none']):not([stroke='transparent']),
+.achievement-badge-icon svg[stroke]:not([stroke='none']):not([stroke='transparent']) {
+  stroke: currentColor;
+}
+
+.achievement-badge[data-unlocked='false'] .achievement-badge-icon {
+  filter: grayscale(1);
+}

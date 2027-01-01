@@ -11,12 +11,28 @@ export const notificationRoutes = {
   '/kanji': '/kanji',
   '/settings/reminders': '/reminder-settings',
 } as const
-export function notificationTarget(url: string | null | undefined) {
+export function notificationTarget(url: string | null | undefined, type?: string) {
   if (!url || !url.startsWith('/') || url.startsWith('//') || /[\\\s%]/.test(url)) return '/notifications'
+  if (url === '/profile?tab=badges' && type === 'badge_earned') return '/badges'
   const path = url.split(/[?#]/, 1)[0].replace(/\/$/, '') || '/'
   return notificationRoutes[path as keyof typeof notificationRoutes] ?? '/notifications'
 }
 export function notificationCopy(item: AppNotification, translator: i18n) {
+  if (item.type === 'badge_earned') {
+    const title = translator.t('badges.notificationTitle', { ns: 'profile' })
+    const code = item.data?.badge_code
+    const tier = item.data?.tier
+    if (typeof code === 'string' && /^[a-z_]{1,32}$/.test(code) &&
+        (tier === 'bronze' || tier === 'silver' || tier === 'gold') &&
+        translator.exists(`badges.catalog.${code}.name`, { ns: 'profile' })) {
+      return { title, body: translator.t('badges.notificationBody', {
+        ns: 'profile',
+        name: translator.t(`badges.catalog.${code}.name`, { ns: 'profile' }),
+        tier: translator.t(`badges.tiers.${tier}`, { ns: 'profile' }),
+      }) }
+    }
+    return { title, body: translator.t('badges.toast', { ns: 'profile', count: 1 }) }
+  }
   const kind = reminderTypes.includes(item.type as typeof reminderTypes[number]) ? item.type : 'unknown'
   const number = (value: unknown) => typeof value === 'number' && Number.isFinite(value) ? Math.max(0, Math.floor(value)) : 0
   const options = { ns: 'common', streak: number(item.data?.streak), count: number(item.data?.review_count) }

@@ -1,0 +1,27 @@
+%%{init: {"theme":"neutral","htmlLabels":false,"flowchart":{"htmlLabels":false},"themeVariables":{"background":"#ffffff","fontFamily":"Arial, sans-serif","primaryTextColor":"#111827","lineColor":"#475569"}}}%%
+sequenceDiagram
+  actor U as Người học
+  participant C as Canvas
+  participant A as Kanji Writing API
+  participant T as Template / Geometry
+  participant DB as CSDL
+  C->>A: GET /kanji-writing/template/{kanji}
+  A->>T: Lấy nét chuẩn
+  T-->>C: Template và nguồn
+  U->>C: Vẽ các nét
+  C->>A: POST /evaluate, final=false
+  A->>T: Kiểm tra và chấm
+  T-->>A: Điểm và nhận xét
+  A-->>C: Kết quả chưa lưu
+  U->>C: Nộp kết quả
+  C->>A: POST /evaluate, final=true, attempt_id
+  A->>DB: Kiểm tra khóa và digest
+  alt ID mới và hợp lệ
+    A->>T: Chấm chữ
+    A->>DB: Lưu KanjiWritingAttempt
+    A-->>C: Kết quả đã lưu
+  else Cùng ID khác dữ liệu
+    A-->>C: 409
+  else Cùng ID cùng dữ liệu
+    A-->>C: Kết quả đã có
+  end

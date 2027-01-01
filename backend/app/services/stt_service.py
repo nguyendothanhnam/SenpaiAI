@@ -68,12 +68,36 @@ def _get_model():
 
 
 def _transcribe_sync(audio_bytes: bytes) -> dict[str, Any]:
-    audio = _decode_audio(audio_bytes)
+    from .ai_gateway import gateway
+
+    if gateway.quota_factory is not None:
+        audio = _decode_audio(audio_bytes)
+        seconds = len(audio) / 16000
+        admission = gateway.prepare("whisper", settings.whisper_model_size, "", max(1, math.ceil(seconds * 4)) * 448,
+                                    feature="speech_transcription", input_bound=math.ceil(seconds * 50))
+        counts = []
+        with gateway.observe("whisper", admission.call.model, "", feature="speech_transcription", admission=admission) as usage:
+            result = _transcribe_with_model(audio_bytes, decoded=audio, counts=counts)
+            usage.output_chars = len(result["text"])
+            if all(count is not None for count in counts):
+                usage.output_tokens = sum(counts)
+        return result
+    with gateway.observe("whisper", settings.whisper_model_size, "", feature="speech_transcription") as usage:
+        result = _transcribe_with_model(audio_bytes)
+        usage.output_chars = len(result["text"])
+        return result
+
+
+def _transcribe_with_model(audio_bytes: bytes, *, decoded=None, counts=None) -> dict[str, Any]:
+    audio = _decode_audio(audio_bytes) if decoded is None else decoded
     model = _get_model()
     segments, info = model.transcribe(audio, beam_size=5, vad_filter=True)
     results = []
     confidence_values = []
     for segment in segments:
+        if counts is not None:
+            tokens = getattr(segment, "tokens", None)
+            counts.append(len(tokens) if tokens is not None else None)
         no_speech = max(0.0, min(1.0, float(segment.no_speech_prob or 0)))
         confidence = max(0.0, min(1.0, math.exp(min(0.0, float(segment.avg_logprob))) * (1 - no_speech)))
         confidence_values.append(confidence)

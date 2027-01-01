@@ -1,0 +1,25 @@
+%%{init: {"theme":"neutral","htmlLabels":false,"flowchart":{"htmlLabels":false},"themeVariables":{"background":"#ffffff","fontFamily":"Arial, sans-serif","primaryTextColor":"#111827","lineColor":"#475569"}}}%%
+sequenceDiagram
+  actor U as Người học
+  participant C as Web / Expo
+  participant A as Chat API
+  participant DB as SQLAlchemy / PostgreSQL
+  participant V as JSON vector + NumPy
+  participant L as JapaneseLearningService
+  participant M as Ollama / OpenAI
+  U->>C: Nhập câu hỏi
+  C->>A: POST /chat/message + Bearer
+  A->>DB: Kiểm tra phiên, hội thoại, lịch sử
+  A->>DB: Tìm học liệu và ID system
+  opt Cần tìm vector
+    A->>V: Tìm với phạm vi và bộ lọc
+    V-->>A: Nội dung và độ tương tự
+  end
+  A->>L: Câu hỏi + evidence + lịch sử cần thiết
+  L->>M: Prompt có giới hạn
+  M-->>L: Đầu ra hoặc lỗi
+  L-->>A: Câu trả lời / lỗi có xử lý
+  A->>A: Kiểm chứng, fallback, làm sạch
+  A->>DB: Ghi ChatHistory, cập nhật hội thoại
+  A-->>C: ChatResponse
+  C-->>U: Câu trả lời và nguồn

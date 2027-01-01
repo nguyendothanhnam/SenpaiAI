@@ -163,16 +163,18 @@ def main() -> int:
     from app.models.database import Document
     from app.services.library_service import library_service
     from app.services.vector_db import chroma_service
+    from app.services.ai_usage import system_usage
 
     db = SessionLocal()
     try:
-        stats = upsert_documents(
-            db,
-            Document,
-            docs,
-            index_fn=library_service._index_document,
-            delete_vectors_fn=lambda document_id: chroma_service.delete_document(str(document_id)),
-        )
+        with system_usage("seed_library"):
+            stats = upsert_documents(
+                db,
+                Document,
+                docs,
+                index_fn=library_service._index_document,
+                delete_vectors_fn=lambda document_id: chroma_service.delete_document(str(document_id)),
+            )
     finally:
         db.close()
 

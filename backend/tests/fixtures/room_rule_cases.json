@@ -1,0 +1,101 @@
+{
+  "kana": [
+    {"text":"ｺｰﾋｰ","hiragana":"こーひー","katakana":"コーヒー","first":"こ","last":"い"},
+    {"text":"ゃっ","hiragana":"ゃっ","katakana":"ャッ","first":"や","last":"つ"},
+    {"text":"きゅーー","hiragana":"きゅーー","katakana":"キューー","first":"き","last":"う"},
+    {"text":"ヵー","hiragana":"ゕー","katakana":"ヵー","first":"か","last":""},
+    {"text":"みかん","hiragana":"みかん","katakana":"ミカン","first":"み","last":"ん"},
+    {"text":"ーー","hiragana":"ーー","katakana":"ーー","first":"ー","last":""},
+    {"text":"","hiragana":"","katakana":"","first":"","last":""}
+  ],
+  "falling": {
+    "pool": [
+      {"id":"雨","level":"N5","readings":["ウ","あめ"],"meaning":" mưa "},
+      {"id":"飴","level":"N5","readings":["アメ"],"meaning":"kẹo"},
+      {"id":"犬","level":"N5","readings":["いぬ"],"meaning":"chó"},
+      {"id":"猫","level":"N5","readings":["ねこ"],"meaning":"mèo"},
+      {"id":"水","level":"N5","readings":["みず"],"meaning":"nước"},
+      {"id":"前","level":"N5","readings":["いぬ"],"meaning":"chó"},
+      {"id":"風","level":"N4","readings":["かぜ"],"meaning":"gió"}
+    ],
+    "cases": [
+      {"mode":"reading","answer":"う","distractors":["いぬ","ねこ","みず"]},
+      {"mode":"meaning","answer":"mưa","distractors":["kẹo","chó","mèo","nước"]}
+    ],
+    "rules": [
+      {"level":"N5","difficulty":"normal","correct":0,"expected":{"durationMs":12500,"maxActive":1,"spawnMs":4200}},
+      {"level":"N3","difficulty":"easy","correct":10,"expected":{"durationMs":12500,"maxActive":2,"spawnMs":3840}},
+      {"level":"N1","difficulty":"hard","correct":400,"expected":{"durationMs":2800,"maxActive":3,"spawnMs":1800}}
+    ],
+    "points": [
+      {"age":-5,"duration":100,"expected":150},
+      {"age":15,"duration":40,"expected":113},
+      {"age":100,"duration":100,"expected":50},
+      {"age":150,"duration":100,"expected":50}
+    ]
+  },
+  "cipher": {
+    "words": [
+      {"id":"one","word":"蚊","reading":"か","level":"N5"},
+      {"id":"two","word":"猫","reading":"ねこ","level":"N5"},
+      {"id":"three","word":"庭","reading":"にわに","level":"N5"},
+      {"id":"four","word":"天麩羅","reading":"てんぷら","level":"N5"},
+      {"id":"five","word":"桜餅","reading":"さくらもち","level":"N5"},
+      {"id":"seven","word":"小学校","reading":"しょうがっこう","level":"N3"}
+    ],
+    "candidates": [
+      {"difficulty":"easy","expected":["two","three","four"]},
+      {"difficulty":"normal","expected":["three","four","five"]},
+      {"difficulty":"hard","expected":["four","five","seven"]}
+    ],
+    "progression": [
+      {"difficulty":"normal","correct":0,"expected":["three","four"]},
+      {"difficulty":"normal","correct":6,"expected":["five"]},
+      {"difficulty":"hard","correct":30,"expected":["four","five","seven"]}
+    ],
+    "boards": [
+      {"word":"three","alphabet":"hiragana","difficulty":"easy","plain":"にわに","reveals":2},
+      {"word":"four","alphabet":"katakana","difficulty":"normal","plain":"テンプラ","reveals":1},
+      {"word":"seven","alphabet":"hiragana","difficulty":"normal","plain":"しょうがっこう","reveals":0},
+      {"word":"two","alphabet":"hiragana","difficulty":"hard","plain":"ねこ","reveals":0}
+    ],
+    "solutions": [
+      {"plain":"ねこ","answer":" ネコ　","expected":true},
+      {"plain":"テンプラ","answer":"ﾃﾝﾌﾟﾗ","expected":true},
+      {"plain":"こーひー","answer":"こおひい","expected":false},
+      {"plain":"ねこ","answer":"ね こ","expected":false}
+    ],
+    "points": [
+      {"length":3,"hints":0,"expected":120},
+      {"length":3,"hints":1,"expected":95},
+      {"length":2,"hints":8,"expected":10}
+    ]
+  },
+  "shiritori": {
+    "words": [
+      {"id":"cat","word":"猫","reading":"ねこ","level":"N5"},
+      {"id":"coffee","word":"珈琲","reading":"コーヒー","level":"N5"},
+      {"id":"child","word":"子供","reading":"こども","level":"N5"},
+      {"id":"coin","word":"硬貨","reading":"こうか","level":"N4"},
+      {"id":"rice","word":"御飯","reading":"ごはん","level":"N5"},
+      {"id":"dream","word":"夢","reading":"ゆめ","level":"N5"},
+      {"id":"rain","word":"雨","reading":"あめ","level":"N5"},
+      {"id":"island","word":"島","reading":"しま","level":"N5"}
+    ],
+    "choices": {"current":"cat","used":["child"],"legal":["coffee"],"boardLength":4},
+    "turns": [
+      {"reading":"コーヒー","level":"N5","ceiling":"N4","required":"こ","repeated":false,"expected":null},
+      {"reading":"ねこ","level":"N4","ceiling":"N5","required":"ね","repeated":false,"expected":"level_locked"},
+      {"reading":"ねこ","level":"N5","ceiling":"N5","required":"ね","repeated":true,"expected":"already_used"},
+      {"reading":"ゆめ","level":"N5","ceiling":"N5","required":"ね","repeated":false,"expected":"wrong_initial"},
+      {"reading":"みかん","level":"N5","ceiling":"N5","required":"み","repeated":false,"expected":"ends_n"}
+    ],
+    "points": [{"chain":0,"expected":100},{"chain":3,"expected":130},{"chain":20,"expected":300},{"chain":50,"expected":300}]
+  },
+  "placement": [
+    {"base":150,"position":0,"expected":205},
+    {"base":50,"position":1,"expected":90},
+    {"base":95,"position":3,"expected":105},
+    {"base":120,"position":4,"expected":120}
+  ]
+}

@@ -12,6 +12,16 @@ export function recentServerDates(serverDate: string, count: number) {
   const end = Date.parse(`${serverDate}T00:00:00Z`)
   return Array.from({ length: count }, (_, index) => new Date(end - (count - 1 - index) * 86400000).toISOString().slice(0, 10))
 }
+
+export function appDateFromTimestamp(value: string) {
+  const date = new Date(value)
+  if (!Number.isFinite(date.getTime())) return null
+  const parts = new Intl.DateTimeFormat('en-US', {
+    timeZone: 'Asia/Ho_Chi_Minh', year: 'numeric', month: '2-digit', day: '2-digit',
+  }).formatToParts(date)
+  const part = (type: string) => parts.find(entry => entry.type === type)?.value
+  return `${part('year')}-${part('month')}-${part('day')}`
+}
 // Existing server APP_TIMEZONE defaults to Asia/Ho_Chi_Minh (UTC+07).
 // Neither the date nor the countdown falls back to the device wall clock.
 export function remainingToServerMidnight(serverDate: string, serverNowMs: number | undefined, receivedAtMs: number | undefined, monotonicNow: number) {

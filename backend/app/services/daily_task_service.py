@@ -32,8 +32,10 @@ from ..models.database import (
 )
 from .grammar_practice_service import grade_answer, public_question
 from .kanji_dictionary_service import kanji_dictionary_service
+from .pet_service import record_learning
 from .rewards_service import award_points, get_or_create_profile, update_streak_on_completion
 from .exercise_content import grammar_content
+from .daily_reading import reading_candidates as _reading_candidates
 from .exercise_selection import Candidate, Selection, record_served, select_for_user
 
 logger = logging.getLogger(__name__)
@@ -317,22 +319,29 @@ def _flashcard_candidates(db: Session, user_id: int, level: str, yesterday: set[
 
 
 def daily_distribution():
-    weights = {key: max(0, int(settings.daily_item_weights.get(key, 0))) for key in ("grammar", "kanji", "vocab", "flashcard", "listening")}
+    # Reading borrows one of the existing vocabulary slots on older configurations.
+    weights = {key: max(0, int(settings.daily_item_weights.get(key, 0)))
+               for key in ("grammar", "kanji", "vocab", "flashcard", "listening", "reading")}
     if not any(weights.values()):
-        return dict(DAILY_ITEM_DISTRIBUTION)
+        weights = dict(DAILY_ITEM_DISTRIBUTION)
+    if "reading" not in settings.daily_item_weights and weights.get("vocab"):
+        weights["vocab"] = max(1, weights["vocab"] - 1)
+    for key in ("listening", "reading", "kanji"):
+        weights[key] = max(1, weights.get(key, 1))
+    weights["kanji"] = min(2, weights["kanji"])
     total = sum(weights.values())
     return {key: value * DAILY_ITEM_COUNT / total for key, value in weights.items()}
 
 
 def create_daily_task(db: Session, user_id: int, task_date: date, jlpt_level: str) -> DailyTask:
     """Build and add a task to the session; the caller owns commit/rollback."""
-    # Shared history replaces the one-day exclusion. Keep all candidates so the
-    # selector can explicitly enter review mode when every source is exhausted.
+    # Keep recent material available for skill-specific review.
     yesterday = set()
-    pools = {name: [] for name in ("grammar", "kanji", "vocab", "flashcard", "listening")}
     from .daily_listening import listening_candidates
-    source_builders = {"listening": listening_candidates,"grammar": _grammar_candidates, "kanji": _kanji_candidates,
+    source_builders = {"listening": listening_candidates, "reading": _reading_candidates,
+                       "grammar": _grammar_candidates, "kanji": _kanji_candidates,
                        "vocab": _vocab_candidates, "flashcard": _flashcard_candidates}
+    pools = {name: [] for name in source_builders}
     level_counts: dict[str, dict[str, int]] = {}
     # Daily work must match the learner's current level. Exhaustion may enter
     # review at that same level, but must not silently borrow easier/harder items.
@@ -354,16 +363,18 @@ def create_daily_task(db: Session, user_id: int, task_date: date, jlpt_level: st
     candidates = []
     for name, pool in pools.items():
         for item in pool:
-            source_type = "vocab" if name == "flashcard" else name
+            source_type = "vocab" if name in ("flashcard", "reading") else name
             payload = item.get("payload", {})
             content = item.get("selection_content") or payload.get("word") or payload.get("kanji") or payload.get("prompt") or f"{source_type}:{item['source_id']}"
             candidates.append(Candidate(source_type, str(item["source_id"]), item["level"],
-                "vocab" if name == "flashcard" else name, item["question_type"], content,
+                "vocab" if name in ("flashcard", "reading") else name, item["question_type"], content,
                 pattern=item.get("selection_pattern", item["question_type"]), category=name, value=item))
     local_now = datetime.now(ZoneInfo(settings.app_timezone))
     served_at = datetime.combine(task_date, local_now.timetz()).astimezone(timezone.utc)
     selection = select_for_user(db, user_id, jlpt_level, None, DAILY_ITEM_COUNT, "daily",
         {"distribution": daily_distribution()}, candidates=candidates, now=served_at)
+    # Persist one random order so resuming never reshuffles an existing task.
+    random.shuffle(selection.items)
     selected = [candidate.value for candidate in selection.items]
     if len(selected) < 5:
         logger.info("Daily insufficient content user=%s requested_level=%s counts_by_level=%s selected=%s minimum=5",
@@ -457,12 +468,15 @@ def complete_daily_task(db: Session, task: DailyTask, user_id: int, task_date: d
     task.points_awarded = breakdown["total_points"]
     task.streak_after = profile.current_streak
     task.completed_at = datetime.now(timezone.utc)
+    record_learning(db, user_id, "daily", str(task.id), task_date, task.completed_at)
     db.flush()
     return {"points_awarded": task.points_awarded, "breakdown": breakdown,
             "streak": task.streak_after, "balance": profile.points_balance}
 
 
 def update_study_stats(db: Session, user_id: int, item: DailyTaskItem, is_correct: bool, now: datetime | None = None) -> None:
+    if item.question_type == "reading_comprehension":
+        return  # A passage is not a vocabulary entry.
     item_type = item.item_type
     item_id = item.source_id
     if item_type == "flashcard":

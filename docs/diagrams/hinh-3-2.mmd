@@ -1,0 +1,29 @@
+%%{init: {"theme":"neutral","htmlLabels":false,"flowchart":{"htmlLabels":false},"themeVariables":{"background":"#ffffff","fontFamily":"Arial, sans-serif","primaryTextColor":"#111827","lineColor":"#475569"}}}%%
+flowchart LR
+  Guest["Khách"]
+  Learner["Người học"]
+  Client["Client web / Expo"]
+  subgraph Account["SenpaiAI — tài khoản và phiên"]
+    Register(["Đăng ký tài khoản"])
+    Login(["Đăng nhập"])
+    Verify(["Kiểm tra mật khẩu và tài khoản hoạt động"])
+    Session(["Tạo phiên và phát access / refresh credential"])
+    Refresh(["Làm mới phiên"])
+    Rotate(["Kiểm tra và xoay refresh credential"])
+    Logout(["Đăng xuất / thu hồi phiên"])
+    Profile(["Xem / cập nhật hồ sơ"])
+    Export(["Xuất dữ liệu cá nhân"])
+    Reset(["Đặt lại tiến độ"])
+    Delete(["Xóa tài khoản"])
+  end
+  Guest --- Register
+  Guest --- Login
+  Login -.->|include| Verify
+  Login -.->|include| Session
+  Client --- Refresh
+  Refresh -.->|include| Rotate
+  Learner --- Logout
+  Learner --- Profile
+  Learner --- Export
+  Learner --- Reset
+  Learner --- Delete

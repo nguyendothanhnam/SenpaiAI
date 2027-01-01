@@ -1,6 +1,16 @@
-import i18n from 'i18next'
+import i18n, { type ResourceLanguage } from 'i18next'
+import paymentsVi from './locales/vi/payments.json'
+import paymentsEn from './locales/en/payments.json'
+import adminAiVi from './locales/vi/admin-ai.json'
+import adminAiEn from './locales/en/admin-ai.json'
 import placementVi from './locales/vi/placement.json'
 import placementEn from './locales/en/placement.json'
+import petsVi from './locales/vi/pets.json'
+import petsEn from './locales/en/pets.json'
+import walletVi from './locales/vi/web-wallet.json'
+import walletEn from './locales/en/web-wallet.json'
+import studyHomeVi from './locales/vi/study-home.json'
+import studyHomeEn from './locales/en/study-home.json'
 import LanguageDetector from 'i18next-browser-languagedetector'
 import { initReactI18next } from 'react-i18next'
 import commonVi from './locales/vi/common.json'
@@ -30,18 +40,29 @@ export type AppLanguage = (typeof supportedLanguages)[number]
 export const isAppLanguage = (value: unknown): value is AppLanguage =>
   typeof value === 'string' && supportedLanguages.includes(value as AppLanguage)
 
+function withWebWallet(base: ResourceLanguage, copy: ResourceLanguage): ResourceLanguage {
+  const result = { ...base }
+  for (const [key, value] of Object.entries(copy)) {
+    const current = base[key]
+    result[key] = typeof value === 'object'
+      ? withWebWallet(typeof current === 'object' ? current : {}, value)
+      : value
+  }
+  return result
+}
+
 i18n
   .use(LanguageDetector)
   .use(initReactI18next)
   .init({
     resources: {
-      vi: { placement: placementVi, common: commonVi, nav: navVi, auth: authVi, profile: profileVi, settings: settingsVi, errors: errorsVi, grammar: grammarVi, dailyStatus: dailyStatusVi, grammarStatus: grammarStatusVi, kanjiStatus: kanjiStatusVi },
-      en: { placement: placementEn, common: commonEn, nav: navEn, auth: authEn, profile: profileEn, settings: settingsEn, errors: errorsEn, grammar: grammarEn, dailyStatus: dailyStatusEn, grammarStatus: grammarStatusEn, kanjiStatus: kanjiStatusEn },
+      vi: withWebWallet({ payments: paymentsVi, adminAi: adminAiVi, studyHome: studyHomeVi, pets: petsVi, placement: placementVi, common: commonVi, nav: navVi, auth: authVi, profile: profileVi, settings: settingsVi, errors: errorsVi, grammar: grammarVi, dailyStatus: dailyStatusVi, grammarStatus: grammarStatusVi, kanjiStatus: kanjiStatusVi }, walletVi),
+      en: withWebWallet({ payments: paymentsEn, adminAi: adminAiEn, studyHome: studyHomeEn, pets: petsEn, placement: placementEn, common: commonEn, nav: navEn, auth: authEn, profile: profileEn, settings: settingsEn, errors: errorsEn, grammar: grammarEn, dailyStatus: dailyStatusEn, grammarStatus: grammarStatusEn, kanjiStatus: kanjiStatusEn }, walletEn),
     },
     supportedLngs: [...supportedLanguages],
     fallbackLng: 'vi',
     defaultNS: 'common',
-    ns: ['common', 'nav', 'auth', 'profile', 'settings', 'errors', 'grammar', 'dailyStatus', 'grammarStatus', 'kanjiStatus', 'placement'],
+    ns: ['common', 'nav', 'auth', 'profile', 'settings', 'errors', 'grammar', 'dailyStatus', 'grammarStatus', 'kanjiStatus', 'placement', 'pets', 'studyHome', 'adminAi', 'payments'],
     load: 'languageOnly',
     detection: {
       order: ['localStorage', 'navigator'],

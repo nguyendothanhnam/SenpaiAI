@@ -1,0 +1,18 @@
+%%{init: {"theme":"neutral","htmlLabels":false,"flowchart":{"htmlLabels":false},"themeVariables":{"background":"#ffffff","fontFamily":"Arial, sans-serif","primaryTextColor":"#111827","lineColor":"#475569"}}}%%
+flowchart TB
+  Web[React / Vite web] --> API[FastAPI app.main:app]
+  Mobile[Expo / React Native] --> API
+  API --> Auth[Xác thực và dependency]
+  Auth --> Routes[Router API]
+  Routes --> Services[Service nghiệp vụ]
+  Services --> Repo[Repository / SQLAlchemy]
+  Repo --> PG[(PostgreSQL)]
+  Services --> Vec[JSON vector / NumPy]
+  Vec --> Embed[Ollama nomic-embed-text]
+  Services --> LLM[Ollama Qwen / Gemma hoặc OpenAI]
+  Services --> CNN[PyTorch CNN / KanjiVG]
+  Services --> Audio[VOICEVOX / media audio]
+  API --> Scheduler[APScheduler / Web Push]
+  Scheduler --> PG
+  Compose[Docker Compose] -. khai báo tùy chọn .-> Redis[(Redis)]
+  Mobile -. gọi nhưng chưa được mount .-> Voice[voice.py / faster-whisper]

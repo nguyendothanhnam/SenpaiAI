@@ -1,7 +1,7 @@
 from typing import Literal
 
 from fastapi import APIRouter, Depends
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, StrictBool
 from sqlalchemy.orm import Session
 
 from ..core.auth import get_current_active_user
@@ -18,6 +18,8 @@ class StartRound(BaseModel):
     client_id: str = Field(min_length=1, max_length=180)
     game: Literal['falling', 'shiritori', 'cipher', 'memory', 'battle', 'workshop', 'wordsearch', 'ninja', 'missing']
     level: Literal['N5', 'N4', 'N3', 'N2', 'N1']
+    use_pet_buffs: StrictBool = False
+    mode: Literal['timed_practice'] | None = None
 
 
 class FinishRound(BaseModel):
@@ -26,6 +28,7 @@ class FinishRound(BaseModel):
     mistakes: int = Field(ge=0, le=500, strict=True)
     elapsed_ms: int = Field(ge=0, le=7_200_000, strict=True)
     reason: Literal['lives', 'completed', 'exhausted', 'endsN', 'quit']
+    client_id: str | None = Field(default=None, min_length=1, max_length=180)
 
 
 @router.get('')

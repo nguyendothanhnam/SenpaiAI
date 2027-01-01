@@ -32,7 +32,13 @@ def main(argv=None):
     for name in selected:
         print(f'[{name}] RUN',flush=True)
         try:
-            value=run_step(name,engine,settings,args);results.append({'step':name,'status':'done','result':value})
+            if name == 'index' and args.external:
+                from app.services.ai_usage import system_usage
+                with system_usage("data_setup_index"):
+                    value=run_step(name,engine,settings,args)
+            else:
+                value=run_step(name,engine,settings,args)
+            results.append({'step':name,'status':'done','result':value})
             print(f'[{name}] DONE '+json.dumps(value,ensure_ascii=False,default=str))
         except Skipped as exc:
             results.append({'step':name,'status':'skipped','reason':str(exc)});print(f'[{name}] SKIP: {exc}')

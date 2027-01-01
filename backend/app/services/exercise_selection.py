@@ -74,7 +74,7 @@ class Selection:
 
 
 def choose_candidates(candidates, history, level, count, *, now=None, cooldown_days=COOLDOWN_DAYS,
-                      distribution=None, excluded=(), rng=None):
+                      distribution=None, excluded=(), rng=None, daily_mix=False):
     """Pure selection: strict within-session dedup; cooldown relaxed only after exhaustion."""
     if count < 0 or cooldown_days < 0:
         raise ValueError("Counts and cooldown must be nonnegative")
@@ -116,10 +116,15 @@ def choose_candidates(candidates, history, level, count, *, now=None, cooldown_d
     duplicates = 0
     # Exhaust unseen/due content across levels before early review, and only
     # relax cooldown after both those pools are exhausted.
-    for phase in (0, 1, 2):
+    # Daily tasks can revisit a scarce skill before using surplus unseen Kanji.
+    # Other exercises keep their global cooldown phases.
+    for phase in ((2,) if daily_mix else (0, 1, 2)):
         while len(chosen) < count:
             available = [entry for entry in pool if entry[0].key not in used_keys
                          and (phase == 2 or not entry[2]) and (phase != 0 or entry[3] < 2)]
+            if daily_mix:
+                available = [entry for entry in available
+                             if entry[0].category not in ("kanji", "reading") or categories[entry[0].category] < 2]
             if not available:
                 break
             def priority(entry):
@@ -131,6 +136,9 @@ def choose_candidates(candidates, history, level, count, *, now=None, cooldown_d
                 # Rank level before freshness; quotas and variety are soft constraints.
                 rest = (ranks[item.level], freshness, item.pattern == previous_pattern if item.pattern else False,
                         types[item.question_type], last_time, tie)
+                if daily_mix:
+                    first = category in ("listening", "reading", "kanji") and not categories[category]
+                    return (not first, coverage, recent, *rest)
                 return (coverage, *rest) if distribution else (*rest[:3], coverage, *rest[3:])
             available.sort(key=priority)
             accepted = None
@@ -166,7 +174,8 @@ def select_for_user(db, user_id, level, skill, count, context, constraints=None,
     history = db.query(ExerciseHistory).filter_by(user_id=user_id).all()
     return choose_candidates(candidates, history, level, count, now=now, rng=rng,
         cooldown_days=constraints.get("cooldown_days", COOLDOWN_DAYS),
-        distribution=constraints.get("distribution"), excluded=constraints.get("excluded", ()))
+        distribution=constraints.get("distribution"), daily_mix=context == "daily" and bool(constraints.get("distribution")),
+        excluded=constraints.get("excluded", ()))
 
 
 def record_served(db, user_id, selection, context, context_ref, *, now=None):

@@ -1,28 +1,47 @@
-from fastapi import APIRouter, Depends, HTTPException, status, Query
-from sqlalchemy.orm import Session
-from datetime import timedelta, datetime
+import asyncio
 
+from fastapi import APIRouter, Depends, HTTPException, Request, Response, status, Query
+from starlette.concurrency import run_in_threadpool
+from sqlalchemy.orm import Session
+from sqlalchemy import func
+from datetime import timedelta, datetime
+from typing import Literal
+
+from ..data.avatar_catalog import AVATAR_COLORS, PRESET_AVATARS, is_unlocked
+from ..services import avatar_media
 from ..core.database import get_db
 from ..core.auth import (
     verify_password,
     get_password_hash,
     create_access_token,
-    get_current_active_user
+    get_current_active_user,
+    AI_ADMIN_EMAIL,
+    is_ai_admin_email,
 )
 from ..core.config import settings
-from ..models.database import User as UserDB, GrammarTranslationReport, MinigameRewardRound
+from ..models.database import (
+    AdminReadWindow, AiAdmin, AiPackageAssignment, AiPackageLimitOverride, AiPackageVersion,
+    AiPlanAssignment, AiQuotaEntry, AiTokenUsage, AiUsageDaily, AiUsageEvent,
+    GrammarTranslationReport, MinigameRewardRound,
+    ShiritoriAction, ShiritoriMatch, User as UserDB, UserBadge,
+)
 from ..models.schemas import (
+    AvatarCatalog,
+    AvatarUpdate,
     UserCreate,
     UserLogin,
     User,
     UserUpdate,
-    Token
+    Token,
+    UserAvatar,
 )
 
 router = APIRouter(prefix="/auth", tags=["authentication"])
 
 from pydantic import BaseModel, Field
+from ..services import accounts
 from ..services.auth_sessions import start_session, rotate_session, revoke_session
+from ..services.auth_throttle import account_windows, apply as throttle_auth
 
 
 class RefreshRequest(BaseModel):
@@ -41,11 +60,17 @@ def logout_session(payload: RefreshRequest, db: Session = Depends(get_db)):
 
 
 @router.post("/register", response_model=User, status_code=status.HTTP_201_CREATED)
-async def register(user: UserCreate, db: Session = Depends(get_db)):
+async def register(user: UserCreate, request: Request, db: Session = Depends(get_db)):
     """Register a new user."""
+    await run_in_threadpool(throttle_auth, db, request, "register", user.email)
     try:
-        # Check if user already exists
-        db_user = db.query(UserDB).filter(UserDB.email == user.email).first()
+        from ..services.admin_access import lock_access_changes
+        hashed_password = await run_in_threadpool(get_password_hash, user.password)
+        lock_access_changes(db)
+        # Use the same write guard as the admin create endpoint.
+        email = AI_ADMIN_EMAIL if is_ai_admin_email(user.email) else user.email
+        condition = func.lower(UserDB.email) == email.lower()
+        db_user = db.query(UserDB).filter(condition).first()
         if db_user:
             raise HTTPException(
                 status_code=status.HTTP_400_BAD_REQUEST,
@@ -53,7 +78,7 @@ async def register(user: UserCreate, db: Session = Depends(get_db)):
             )
 
         # Check if username already exists
-        db_user = db.query(UserDB).filter(UserDB.username == user.username).first()
+        db_user = db.query(UserDB).filter(func.lower(UserDB.username) == user.username.lower()).first()
         if db_user:
             raise HTTPException(
                 status_code=status.HTTP_400_BAD_REQUEST,
@@ -61,9 +86,10 @@ async def register(user: UserCreate, db: Session = Depends(get_db)):
             )
 
         # Create new user
-        hashed_password = get_password_hash(user.password)
         db_user = UserDB(
-            email=user.email,
+            email=email,
+            # New accounts only accept session-backed tokens, even if an erased email is registered again.
+            sessions_revoked_at=accounts.now(),
             username=user.username,
             hashed_password=hashed_password,
             current_jlpt_level="N5",
@@ -77,37 +103,59 @@ async def register(user: UserCreate, db: Session = Depends(get_db)):
         return db_user
     except HTTPException:
         raise
-    except Exception as e:
+    except Exception:
         db.rollback()
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail=f"Error creating user: {str(e)}"
+            detail="registration_failed"
         )
 
 
 @router.post("/login", response_model=Token)
-async def login(user_credentials: UserLogin, db: Session = Depends(get_db)):
+async def login(user_credentials: UserLogin, request: Request, db: Session = Depends(get_db)):
     """Login user and return access token."""
 
+    await run_in_threadpool(throttle_auth, db, request, "login", user_credentials.email)
     # Authenticate user by email or username
     user = db.query(UserDB).filter(
         (UserDB.email == user_credentials.email) | (UserDB.username == user_credentials.email)
     ).first()
 
-    if not user or not verify_password(user_credentials.password, user.hashed_password):
+    if not user or user.deleted_at or not await run_in_threadpool(verify_password, user_credentials.password, user.hashed_password):
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="Incorrect email or password",
             headers={"WWW-Authenticate": "Bearer"},
         )
 
-    if not user.is_active:
-        raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST,
-            detail="Inactive user"
-        )
-
+    user = accounts.verified(db, user)
     return start_session(db, user)
+
+
+@router.post("/initial-password")
+def initial_password(request: Request, db: Session = Depends(get_db), body: dict = None):
+    # Never echo invalid credential values in validation errors.
+    try:
+        login_data = UserLogin.model_validate(body)
+        password = body["new_password"]
+        if not isinstance(password, str) or len(password.encode("utf-8")) > 72:
+            raise ValueError()
+        UserCreate(email=login_data.email, username="setup", password=password)
+    except (TypeError, KeyError, ValueError):
+        raise HTTPException(422, "invalid_password") from None
+    throttle_auth(db, request, "login", login_data.email)
+    user = db.query(UserDB).filter(UserDB.email == login_data.email).first()
+    if not user or user.deleted_at or not verify_password(login_data.password, user.hashed_password):
+        raise HTTPException(401, "Incorrect email or password")
+    if password == login_data.password:
+        raise HTTPException(422, "password_reused")
+    user = accounts.verified(db, user, changing=True)
+    user.hashed_password = get_password_hash(password)
+    user.temporary_until = None
+    accounts.revoke(db, user)
+    accounts.record(db, None, user.id, "password_changed", "first_login")
+    db.commit()
+    return {"changed": True}
 
 
 @router.get("/me", response_model=User)
@@ -175,6 +223,102 @@ async def update_current_user(
         )
 
 
+@router.get("/me/avatar/catalog", response_model=AvatarCatalog)
+def get_avatar_catalog(_current_user: UserDB = Depends(get_current_active_user)):
+    return {
+        "presets": [
+            {**item, "unlocked": is_unlocked(item)}
+            for item in PRESET_AVATARS.values()
+        ],
+        "colors": AVATAR_COLORS,
+        "upload": avatar_media.upload_policy(),
+    }
+
+
+@router.put("/me/avatar", response_model=UserAvatar)
+def set_current_avatar(
+    payload: AvatarUpdate,
+    current_user: UserDB = Depends(get_current_active_user),
+    db: Session = Depends(get_db),
+):
+    if payload.type == "preset":
+        preset = PRESET_AVATARS.get(payload.code)
+        if preset is None or payload.color is not None:
+            raise HTTPException(status_code=422, detail="avatar_invalid_selection")
+        if not is_unlocked(preset):
+            raise HTTPException(status_code=403, detail="avatar_locked")
+        return avatar_media.save_choice(db, current_user.id, "preset", code=payload.code)
+
+    if payload.code is not None:
+        raise HTTPException(status_code=422, detail="avatar_invalid_selection")
+    if payload.color is not None and payload.color not in AVATAR_COLORS:
+        raise HTTPException(status_code=422, detail="avatar_invalid_color")
+    return avatar_media.save_choice(db, current_user.id, "initials", color=None if payload.color == "theme" else payload.color)
+
+
+@router.delete("/me/avatar", response_model=UserAvatar)
+def reset_current_avatar(
+    current_user: UserDB = Depends(get_current_active_user),
+    db: Session = Depends(get_db),
+):
+    return avatar_media.save_choice(db, current_user.id, "initials")
+
+
+@router.post("/me/avatar/upload", response_model=UserAvatar)
+async def upload_current_avatar(
+    request: Request,
+    x: float = Query(0.5, ge=0, le=1),
+    y: float = Query(0.5, ge=0, le=1),
+    zoom: float = Query(1, ge=1, le=avatar_media.MAX_ZOOM),
+    current_user: UserDB = Depends(get_current_active_user),
+    db: Session = Depends(get_db),
+):
+    user_id = current_user.id
+    with avatar_media.upload_slot():
+        await run_in_threadpool(avatar_media.reserve_attempt, db, user_id)
+        length = request.headers.get("content-length", "")
+        if length.isascii() and length.isdecimal() and (len(length) > 20 or int(length) > avatar_media.MAX_BYTES):
+            raise HTTPException(413, detail="avatar_image_too_large")
+        body = bytearray()
+        try:
+            async with asyncio.timeout(20):
+                async for chunk in request.stream():
+                    if len(body) + len(chunk) > avatar_media.MAX_BYTES:
+                        raise HTTPException(413, detail="avatar_image_too_large")
+                    body.extend(chunk)
+        except TimeoutError as error:
+            raise HTTPException(408, detail="avatar_upload_timeout") from error
+        image = await run_in_threadpool(avatar_media.sanitize, body, x, y, zoom)
+        return await run_in_threadpool(avatar_media.save_upload, db, user_id, image)
+
+
+@router.get("/me/avatar/image/{key}")
+def get_current_avatar_image(
+    key: str,
+    request: Request,
+    representation: Literal["webp", "base64"] = "webp",
+    current_user: UserDB = Depends(get_current_active_user),
+):
+    if current_user.avatar_type != "upload" or key != current_user.avatar_upload_key:
+        raise HTTPException(404, detail="avatar_image_missing")
+    image = avatar_media.read_avatar(key)
+    if image is None:
+        raise HTTPException(404, detail="avatar_image_missing")
+    etag = f'"{key}-{representation}"'
+    headers = {
+        "Cache-Control": "private, no-cache",
+        "Vary": "Authorization",
+        "ETag": etag,
+        "X-Content-Type-Options": "nosniff",
+    }
+    if request.headers.get("if-none-match") == etag:
+        return Response(status_code=304, headers=headers)
+    if representation == "base64":
+        from fastapi.responses import JSONResponse
+        return JSONResponse(avatar_media.avatar_export(image), headers=headers)
+    return Response(image, media_type="image/webp", headers=headers)
+
+
 @router.get("/me/export/download")
 def download_personal_data(
         format: str = Query("json", pattern="^(json|zip)$"),
@@ -207,6 +351,7 @@ async def export_user_data(
     from ..services.exercise_selection import export_history
     from ..services.learning_history import LearningSnapshot
     from ..services.learning_progress import export_progress
+    from ..services.personal_export import export_ai_data
 
     try:
         # Get chat history
@@ -245,9 +390,14 @@ async def export_user_data(
         reminder_settings = db.query(ReminderSettings).filter(ReminderSettings.user_id == current_user.id).first()
 
         from ..services.flashcards import export_data as export_flashcards
+        from ..services.personal_export import export_badge_data, export_room_data, export_shiritori_data, legacy_pet_data
         # Format data for export
         export_data = {
             "flashcards": export_flashcards(db, current_user.id),
+            "pet_companion": legacy_pet_data(db, current_user.id),
+            "badges": export_badge_data(db, current_user.id),
+            "shiritori": export_shiritori_data(db, current_user.id),
+            "minigame_rooms": export_room_data(db, current_user.id),
             "learning_progress": export_progress(LearningSnapshot(db, current_user)),
             "minigame_learning_events": [{"event_id":row.event_key,"game":row.game,"source_type":row.source_type,"source_id":row.source_id,"action":row.action,"answer":row.answer,"level":row.jlpt_level,"created_at":row.created_at.isoformat()}
                 for row in db.query(MinigameLearningEvent).filter_by(user_id=current_user.id).order_by(MinigameLearningEvent.id).all()],
@@ -272,6 +422,12 @@ async def export_user_data(
                 "current_jlpt_level": current_user.current_jlpt_level,
                 "learning_goals": current_user.learning_goals,
                 "ui_language": current_user.ui_language,
+                "avatar_type": current_user.avatar_type,
+                "avatar_code": current_user.avatar_code,
+                "avatar_color": current_user.avatar_color,
+                "avatar_updated_at": current_user.avatar_updated_at,
+                "avatar_upload_window_at": current_user.avatar_upload_window_at,
+                "avatar_upload_attempts": current_user.avatar_upload_attempts,
                 "created_at": current_user.created_at.isoformat() if current_user.created_at else None,
             },
             "chat_history": [
@@ -373,11 +529,15 @@ async def export_user_data(
                 "max_per_day": reminder_settings.max_per_day,
                 "snooze_until": reminder_settings.snooze_until.isoformat() if reminder_settings.snooze_until else None,
             } if reminder_settings else None),
+            "ai_plans": export_ai_data(db, current_user.id),
+            "auth_attempt_windows": account_windows(db, current_user.email),
             "export_date": datetime.utcnow().isoformat(),
             "total_chat_messages": len(chat_history),
             "total_learning_sessions": len(learning_sessions),
         }
 
+        if current_user.avatar_upload_key:
+            export_data["avatar_image"] = avatar_media.avatar_export(avatar_media.read_avatar(current_user.avatar_upload_key))
         return export_data
 
     except Exception as e:
@@ -428,7 +588,7 @@ async def reset_user_progress(
             "message": "Progress reset successfully",
             "reset_items": ["chat_history", "chat_conversations", "voice_conversations", "learning_sessions", "grammar_practice_attempts", "exercise_history", "kanji_writing_attempts", "kanji_writing_reports", "chat_answer_feedback", "minigame_learning_events", "flashcard_progress", "flashcard_sessions", "flashcard_assessments"],
             "preserved_chat_items": ["chat_folders"],
-            "preserved_items": ["rewards", "daily_tasks", "study_item_stats", "reminder_settings", "push_subscriptions", "flashcard_decks", "flashcard_cards", "flashcard_transfers"],
+            "preserved_items": ["rewards", "daily_tasks", "study_item_stats", "reminder_settings", "push_subscriptions", "flashcard_decks", "flashcard_cards", "flashcard_transfers", "user_pets", "pet_events", "pet_inventory", "pet_equipment", "user_badges"],
             "preserved_reason": "Giữ điểm, nhiệm vụ và thống kê học để tránh làm lại nhằm nhận điểm lần nữa.",
         }
 
@@ -445,19 +605,48 @@ async def delete_current_user(
         current_user: User = Depends(get_current_active_user),
         db: Session = Depends(get_db)
 ):
-    """Delete current user account."""
+    return erase_account(db, current_user)
+
+
+def erase_account(db, current_user, *, soft=False, actor=None, reason=None, operation_id=None):
+    """One data purge path for self-service and administrator deletion."""
     from ..services.exercise_selection import clear_history
+    from ..services.room_matches import delete_user_data as delete_room_data
+    from ..services.admin_access import access_state, audit, guard_last_admin, lock_access_changes
+    from .minigame_rooms import publish as publish_room
     try:
+        lock_access_changes(db)
+        current_user = avatar_media.lock_owner(db, current_user.id)
+        guard_last_admin(db, current_user, remains_available=False)
+        from ..services.ai_billing import anonymize
+        anonymize(db, current_user.id)
+        if current_user.role == "admin":
+            audit(db, target_id=current_user.id, source="account_delete", action="admin_account_deleted",
+                  before=access_state(current_user), after=None)
+        avatar_key = current_user.avatar_upload_key
+        changed_rooms = delete_room_data(db, current_user.id)
         clear_history(db, current_user.id)
         from ..services.flashcards import clear_data
         clear_data(db, current_user.id, decks=True)
         from ..models.database import (ChatConversation, ChatFolder, ChatHistory, LearningSession, GrammarPracticeAttempt, PointTransaction, VoiceConversation, ListeningAttempt,
-                                       UserGameProfile, UserUnlockedItem, DailyTask, DailyTaskItem, StudyItemStat,
+                                       UserGameProfile, UserUnlockedItem, DailyTask, DailyTaskItem, StudyItemStat, PetEvent,
+                                       UserPet, PetInventory, PetEquipment,
                                        ReminderSettings, Notification, PushSubscription, PlacementAttempt, PlacementAttemptItem, WeeklyLearningGoal, KanjiWritingAttempt, KanjiWritingReport, ChatAnswerFeedback, UserKanjiNote, MinigameLearningEvent)
 
         # Delete related data first
+        for model in (AiTokenUsage, AiPlanAssignment, AiAdmin, AiUsageEvent, AiUsageDaily,
+                      AiPackageAssignment, AiPackageLimitOverride, AiQuotaEntry):
+            db.query(model).filter_by(user_id=current_user.id).delete(synchronize_session=False)
+        for model, column in ((AiPackageAssignment, AiPackageAssignment.assigned_by),
+                              (AiPackageLimitOverride, AiPackageLimitOverride.created_by),
+                              (AiPackageVersion, AiPackageVersion.created_by)):
+            db.query(model).filter(column == current_user.id).update({column: None}, synchronize_session=False)
+        db.query(AdminReadWindow).filter_by(admin_id=current_user.id).delete(synchronize_session=False)
+        account_windows(db, current_user.email, remove=True)
         db.query(GrammarTranslationReport).filter_by(user_id=current_user.id).delete(synchronize_session=False)
         db.query(MinigameRewardRound).filter_by(user_id=current_user.id).delete(synchronize_session=False)
+        db.query(ShiritoriAction).filter_by(user_id=current_user.id).delete(synchronize_session=False)
+        db.query(ShiritoriMatch).filter_by(user_id=current_user.id).delete(synchronize_session=False)
         db.query(MinigameLearningEvent).filter_by(user_id=current_user.id).delete(synchronize_session=False)
         db.query(UserKanjiNote).filter_by(user_id=current_user.id).delete(synchronize_session=False)
         db.query(ChatAnswerFeedback).filter_by(user_id=current_user.id).delete(synchronize_session=False)
@@ -480,8 +669,14 @@ async def delete_current_user(
         task_ids = db.query(DailyTask.id).filter(DailyTask.user_id == current_user.id)
         db.query(DailyTaskItem).filter(DailyTaskItem.daily_task_id.in_(task_ids)).delete(synchronize_session=False)
         db.query(DailyTask).filter(DailyTask.user_id == current_user.id).delete(synchronize_session=False)
+        db.query(UserPet.user_id).filter_by(user_id=current_user.id).with_for_update().first()
+        db.query(PetEquipment).filter_by(user_id=current_user.id).delete(synchronize_session=False)
+        db.query(PetInventory).filter_by(user_id=current_user.id).delete(synchronize_session=False)
+        db.query(PetEvent).filter_by(user_id=current_user.id).delete(synchronize_session=False)
+        db.query(UserPet).filter_by(user_id=current_user.id).delete(synchronize_session=False)
         db.query(StudyItemStat).filter(StudyItemStat.user_id == current_user.id).delete(synchronize_session=False)
         db.query(Notification).filter(Notification.user_id == current_user.id).delete(synchronize_session=False)
+        db.query(UserBadge).filter_by(user_id=current_user.id).delete(synchronize_session=False)
         db.query(PushSubscription).filter(PushSubscription.user_id == current_user.id).delete(synchronize_session=False)
         db.query(ReminderSettings).filter(ReminderSettings.user_id == current_user.id).delete(synchronize_session=False)
 
@@ -489,6 +684,13 @@ async def delete_current_user(
         db.query(PlacementAttemptItem).filter(PlacementAttemptItem.attempt_id.in_(placement_ids)).delete(synchronize_session=False)
         db.query(PlacementAttempt).filter(PlacementAttempt.user_id == current_user.id).delete(synchronize_session=False)
 
+        # A soft deletion retains the account row, so ON DELETE CASCADE cannot clean these records.
+        from ..models import database as data
+        for owned in (data.GrammarLessonProgress, data.UserKanjiStudyProgress, data.InternshipSession, data.InternshipProfile):
+            db.query(owned).filter_by(user_id=current_user.id).delete(synchronize_session=False)
+        for shared, creator in ((data.ListeningLesson, data.ListeningLesson.created_by),
+                                (data.GrammarQuestion, data.GrammarQuestion.created_by_user_id)):
+            db.query(shared).filter(creator == current_user.id).update({creator: None}, synchronize_session=False)
         from ..models.database import Document, AuthSession
         from ..services.vector_db import chroma_service
         for document in db.query(Document).filter_by(user_id=current_user.id, scope='personal').all():
@@ -500,15 +702,30 @@ async def delete_current_user(
 
         # Delete user
         db.query(WeeklyLearningGoal).filter_by(user_id=current_user.id).delete(synchronize_session=False)
-        db.delete(current_user)
+        avatar_media.retire_avatar(db, avatar_key)
+        if actor is not None:
+            accounts.record(db, actor, current_user.id,
+                            "soft_delete" if soft else "purge", reason, account_id=current_user.id,
+                            previous=accounts.snapshot(current_user), state="deleted" if soft else "purged", operation_id=operation_id)
+        if soft:
+            accounts.erase_identity(current_user)
+        else:
+            db.delete(current_user)
         db.commit()
+        for code in changed_rooms:
+            publish_room(code)
+        if avatar_key:
+            avatar_media.remove_due(db, avatar_key)
 
         return None
 
+    except HTTPException:
+        db.rollback()
+        raise
     except Exception as e:
         db.rollback()
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail=f"Error deleting user: {str(e)}"
+            detail="account_cleanup_failed"
         )
 

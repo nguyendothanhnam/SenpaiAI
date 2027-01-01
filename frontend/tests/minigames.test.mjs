@@ -13,7 +13,14 @@ try {
   const {default:GameFrame}=await server.ssrLoadModule('/src/components/minigames/GameFrame.tsx')
   const {default:GameHub}=await server.ssrLoadModule('/src/pages/GameHub.jsx')
   const {AuthProvider}=await server.ssrLoadModule('/src/services/auth.tsx')
-  const render=node=>renderToStaticMarkup(React.createElement(MemoryRouter,null,React.createElement(QueryClientProvider,{client:new QueryClient()},node)))
+  const render = node => {
+    const client = new QueryClient()
+    try {
+      return renderToStaticMarkup(React.createElement(MemoryRouter, null, React.createElement(QueryClientProvider, { client }, node)))
+    } finally {
+      client.clear()
+    }
+  }
   for(const language of ['vi','en']) {
     await i18n.changeLanguage(language)
     for(const game of engine.GAMES) {
@@ -35,7 +42,23 @@ try {
       if(game==='shiritori') assert.equal((html.match(/class="mg-btn mg-option"/g)||[]).length,4)
       if(game==='cipher') { assert.ok(html.includes('<form')); assert.ok(html.includes(i18n.t('minigames.cipherTable'))) }
       if(game==='memory') assert.equal((html.match(/mg-kana-cell/g)||[]).length,9)
-      if(game==='battle'){assert.equal((html.match(/mg-match /g)||[]).length+ (html.match(/class="mg-btn mg-match"/g)||[]).length,round.battle.pairs.length*2)}
+      if(game==='battle') {
+        assert.equal((html.match(/class="mg-btn mg-match/g)||[]).length,round.battle.pairs.length*2)
+        assert.equal((html.match(/data-full="true"/g)||[]).length,round.session.lives)
+        assert.ok(html.includes(i18n.t('minigames2.battleArena')))
+        assert.ok(html.includes(i18n.t('minigames2.attackIn',{seconds:Math.ceil(round.battle.attackInMs/1000)})))
+        assert.ok(html.includes(i18n.t('minigames2.wordColumn')))
+        assert.ok(html.includes(i18n.t('minigames2.meaningColumn')))
+
+        const paused = render(React.createElement(Component,{round:engine.reduceRound(round,{type:'pause'}),onAction:()=>{}}))
+        assert.match(paused, /class="battle-arena"[^>]+data-status="paused"/)
+        assert.equal((paused.match(/class="mg-btn mg-match[^>]+disabled/g)||[]).length,round.battle.pairs.length*2)
+
+        const finished = {...round, session:{...round.session,status:'finished',reason:'lives',lives:0}}
+        const defeated = render(React.createElement(Component,{round:finished,onAction:()=>{}}))
+        assert.match(defeated, /class="battle-player-motion" data-state="defeated"/)
+        assert.doesNotMatch(defeated, /class="mg-btn mg-match/)
+      }
       if(game==='workshop'){assert.equal((html.match(/class="mg-btn mg-kanji-card"/g)||[]).length,round.workshop.cards.length)}
       if(game==='wordsearch')assert.equal((html.match(/class="mg-word-cell /g)||[]).length,round.wordsearch.size**2)
       if(game==='ninja') {
@@ -52,7 +75,7 @@ try {
         assert.equal((html.match(/class="mg-btn mg-stroke-choice"/g)||[]).length,4)
       }
     }
-    const hub=render(React.createElement(QueryClientProvider,{client:new QueryClient()},React.createElement(AuthProvider,null,React.createElement(GameHub))))
+    const hub=render(React.createElement(AuthProvider,null,React.createElement(GameHub)))
     for(const path of ['/quiz','/flashcard',...engine.GAMES.map(game=>`/games/${game}`)]) assert.ok(hub.includes(`href="${path}"`),path)
     assert.ok(!/minigames2?\./.test(hub))
   }

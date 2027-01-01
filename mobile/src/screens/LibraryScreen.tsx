@@ -1,6 +1,6 @@
 import { KeyboardFlatList as FlatList, KeyboardLayout } from '../components/KeyboardLayout'
 import { useState } from 'react'
-import { Alert, RefreshControl, View } from 'react-native'
+import { RefreshControl, View } from 'react-native'
 import { router } from 'expo-router'
 import { useInfiniteQuery, useQuery } from 'react-query'
 import { useTranslation } from 'react-i18next'
@@ -11,7 +11,9 @@ import { useTheme } from '../theme/ThemeProvider'
 import { DOCUMENT_TYPES, JLPT_LEVELS, nextPageOffset, uniqueDocuments } from '../features/library/logic'
 import type { DocumentScope, LibraryPage, LibrarySort } from '../api/types'
 import { getErrorMessage } from '../utils/getErrorMessage'
-import { AppText, Badge, Button, Card, ErrorNotice, Muted, Title, styles } from '../components/ui'
+import { AppText, Button, EmptyBanner, ErrorNotice, IconButton, Muted, Title } from '../components/ui'
+import { InfoBottomSheet } from '../components/InfoBottomSheet'
+import { HorizontalFilterChips } from '../components/SelectionBar'
 import { ChoiceSheet } from '../components/ChoiceSheet'
 import { DocumentCard } from '../components/library/DocumentCard'
 import { SkeletonList } from '../components/SkeletonList'
@@ -46,23 +48,35 @@ export function LibraryScreen() {
       contentContainerStyle={{ padding: 20, paddingBottom: 30, maxWidth: 720, width: '100%', alignSelf: 'center', flexGrow: 1 }}
       refreshControl={<RefreshControl refreshing={documents.isRefetching || stats.isRefetching} onRefresh={refresh} tintColor={colors.primary} colors={[colors.primary]} />}
       ListHeaderComponent={<View style={{ gap: 14, marginBottom: 18 }}>
-        <Title>{t('library.pageTitle')}</Title><Muted>{t('library.pageSubtitle')}</Muted>
-        <View style={styles.row}>{stats.data && <><Badge>{t('library.stats.totalDocuments')}: {stats.data.total_documents}</Badge><Badge>{t('library.stats.vectorChunks')}: {stats.data.vector_chunks}</Badge></>}</View>
-        {stats.isError && <ErrorNotice message={getErrorMessage(stats.error, i18n)} retry={() => void stats.refetch()} />}
-        <Button secondary title={t('library.workspace.explainStats')} onPress={() => Alert.alert(t('library.workspace.explainStats'), t('library.workspace.statsHelp.totalDocuments') + '\n\n' + t('library.workspace.statsHelp.vectorChunks'))} />
-        <Button title={t('library.addNewDocument')} onPress={() => router.push('/library-editor')} />
-        <View style={styles.row}>
-          <Button secondary title={level || t('library.allLevels')} onPress={() => setPicker('level')} />
-          <Button secondary title={sortOptions.find(option => option.value === sort)!.label} onPress={() => setPicker('sort')} />
-          <Button secondary title={type ? t(`library.documentTypes.${type}`, { defaultValue: type }) : t('library.allTypes')} onPress={() => setPicker('type')} />
-          <Button secondary title={t(`library.scope.${scope}`)} onPress={() => setPicker('scope')} />
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+          <View style={{ flex: 1 }}><Title>{t('library.pageTitle')}</Title></View>
+          <IconButton icon="add-outline" label={t('library.addNewDocument')} onPress={() => router.push('/library-editor')} />
         </View>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+          <View style={{ flex: 1 }}>
+            <EmptyBanner icon="library-outline" label={t('library.stats.totalDocuments')} value={stats.data?.total_documents ?? '—'} />
+          </View>
+          <InfoBottomSheet title={t('library.workspace.explainStats')}>
+            <AppText>{t('library.pageSubtitle')}</AppText>
+            <AppText>{t('library.workspace.statsHelp.totalDocuments')}</AppText>
+            <AppText>{t('library.workspace.statsHelp.vectorChunks')}</AppText>
+            <AppText>{t('library.emptyHint')}</AppText>
+          </InfoBottomSheet>
+        </View>
+        {stats.data && <EmptyBanner icon="layers-outline" label={t('library.stats.vectorChunks')} value={stats.data.vector_chunks} />}
+        {stats.isError && <ErrorNotice message={getErrorMessage(stats.error, i18n)} retry={() => void stats.refetch()} />}
+        <HorizontalFilterChips label={t('library.pageTitle')} value={picker ?? ''} onSelect={value => setPicker(value || null)} options={[
+          { value: 'level', label: level || t('library.allLevels') },
+          { value: 'sort', label: sortOptions.find(option => option.value === sort)!.label },
+          { value: 'type', label: type ? t(`library.documentTypes.${type}`, { defaultValue: type }) : t('library.allTypes') },
+          { value: 'scope', label: t(`library.scope.${scope}`) },
+        ]} />
         {!hasScope && !documents.isLoading && <Muted>{mobile('phase1.library.scopeUnavailable')}</Muted>}
         {categories.isError && <ErrorNotice message={getErrorMessage(categories.error, i18n)} retry={() => void categories.refetch()} />}
         {documents.isError && <ErrorNotice message={getErrorMessage(documents.error, i18n)} retry={() => void documents.refetch()} />}
       </View>}
       renderItem={({ item }) => <DocumentCard document={item} showMatch={false} onOpen={() => router.push({ pathname: '/library-document/[id]', params: { id: String(item.id) } })} />}
-      ListEmptyComponent={documents.isLoading ? <SkeletonList /> : <Card><AppText>{t('library.noDocuments')}</AppText><Muted>{t('library.emptyHint')}</Muted></Card>}
+      ListEmptyComponent={documents.isLoading ? <SkeletonList /> : <EmptyBanner icon="file-tray-outline" label={t('library.noDocuments')} />}
       ListFooterComponent={items.length ? <View style={{ gap: 12, paddingVertical: 16 }}>
         {documents.isError && <ErrorNotice message={getErrorMessage(documents.error, i18n)} />}
         {documents.hasNextPage ? <Button secondary disabled={documents.isFetching} title={mobile(documents.isFetchingNextPage ? 'phase1.library.loadingMore' : 'phase1.library.loadMore')} onPress={() => void documents.fetchNextPage()} /> : <Muted>{mobile('phase1.library.endOfList')}</Muted>}

@@ -9,6 +9,8 @@ from ..core.config import settings
 from .grammar_analyzer import deterministic_grammar_analysis,grounded_model_analysis,prose_matches_language
 from .grammar_grounded import grounded_patterns
 from .kanji_dictionary_service import kanji_dictionary_service
+from .ai_gateway import use_fallback
+from .ai_quota import AiPolicyError
 
 log=logging.getLogger('uvicorn.error.grammar.metrics')
 LEVELS=['N5','N4','N3','N2','N1']
@@ -194,11 +196,12 @@ def novel_translation_content(text,translation,vocabulary,language):
 
 async def analyze(service,text,language,stage='full'):
     begin=time.perf_counter();key=(text,language,'pipeline-v1');now=time.monotonic()
-    cached=CACHE.get(key)
+    use_cache = "analysis_grammar" not in settings.ai_external_features
+    cached=CACHE.get(key) if use_cache else None
     if cached and now-cached[0]<settings.grammar_analysis_cache_seconds:
         result=deepcopy(cached[1]);result['timings_ms']={'cache_hit':True,'total':round((time.perf_counter()-begin)*1000,2)}
         log.info('grammar_stage stage=cache timings=%s',result['timings_ms']);return result
-    base=BASE_CACHE.get(key)
+    base=BASE_CACHE.get(key) if use_cache else None
     if base and now-base[0]<60:
         result=deepcopy(base[1]);result['timings_ms']={'tokenize_dictionary':0,'patterns':0,'base_cache_hit':True}
     else:
@@ -208,8 +211,9 @@ async def analyze(service,text,language,stage='full'):
         try:
             (vocab,t1),(points,t2)=await asyncio.wait_for(asyncio.gather(timed('tokenize_dictionary',tokens),timed('patterns',patterns)),timeout=settings.grammar_analysis_rules_seconds)
             result=await asyncio.to_thread(base_analysis,text,language,vocab,points,dict([t1,t2]))
-            BASE_CACHE[key]=(now,deepcopy(result));BASE_CACHE.move_to_end(key)
-            while len(BASE_CACHE)>256:BASE_CACHE.popitem(last=False)
+            if use_cache:
+                BASE_CACHE[key]=(now,deepcopy(result));BASE_CACHE.move_to_end(key)
+                while len(BASE_CACHE)>256:BASE_CACHE.popitem(last=False)
         except asyncio.TimeoutError:
             spans=[{'term':m.group(),'start':m.start(),'end':m.end(),'lemma':None,'reading':'','reading_source':'unavailable','part_of_speech':None,'meaning':'','jlpt_level':None,'dictionary_found':False,'source':'unknown'}for m in re.finditer(r'\S+',text)]
             result=base_analysis(text,language,spans,patterns(text,language),{'rules_timeout':True})
@@ -229,7 +233,8 @@ async def analyze(service,text,language,stage='full'):
             async def generate():
                 if service.provider=='ollama':return await service.service.analyze_grammar(text,response_language=language)
                 from langchain_core.messages import SystemMessage,HumanMessage
-                response=await service.grammar_llm.agenerate([[SystemMessage(content='Translate Japanese faithfully into '+language+'. JSON with sentence_meaning and optionally at most 2 grammar_patterns (pattern, literal input evidence, localized explanation). Do not invent missing context or assign levels.'),HumanMessage(content=json.dumps({'sentence':text},ensure_ascii=False))]])
+                from .ai_gateway import gateway
+                response=await gateway.openai(service.grammar_llm, [[SystemMessage(content='Translate Japanese faithfully into '+language+'. JSON with sentence_meaning and optionally at most 2 grammar_patterns (pattern, literal input evidence, localized explanation). Do not invent missing context or assign levels.'),HumanMessage(content=json.dumps({'sentence':text},ensure_ascii=False))]])
                 return json.loads(response.generations[0][0].text.strip())
             raw=await asyncio.wait_for(generate(),timeout=settings.grammar_analysis_ai_seconds)
             result['timings_ms']['ai_generation']=round((time.perf_counter()-tick)*1000,2)
@@ -268,6 +273,13 @@ async def analyze(service,text,language,stage='full'):
             if not issues:result['sentence_meaning']=meaning
             result['ai_status']='rejected' if issues else 'complete'
             result['timings_ms']['translation_validation']=round((time.perf_counter()-validation)*1000,2)
+        except AiPolicyError as exc:
+            use_fallback(exc)
+            result['ai_status']='unavailable'
+            result['timings_ms']['ai_generation']=round((time.perf_counter()-tick)*1000,2)
+            # A denial depends on this user and must never poison the shared cache.
+            result['analysis_status']='partial'
+            return result
         except asyncio.TimeoutError:
             result['ai_status']='timeout';result['timings_ms']['ai_generation']=round((time.perf_counter()-tick)*1000,2)
         except Exception as exc:
@@ -277,6 +289,7 @@ async def analyze(service,text,language,stage='full'):
     result['timings_ms'].update(ai=round((time.perf_counter()-tick)*1000,2),total=round((time.perf_counter()-begin)*1000,2),cache_hit=False)
     log.info('grammar_stage stage=full ai_status=%s timings=%s',result['ai_status'],result['timings_ms'])
     # Short fallback TTL allows recovery; no sentence text is written to logs.
-    CACHE[key]=(now if result['ai_status'] in ('complete','not_needed') else now-settings.grammar_analysis_cache_seconds+5,deepcopy(result));CACHE.move_to_end(key)
-    while len(CACHE)>256:CACHE.popitem(last=False)
+    if use_cache:
+        CACHE[key]=(now if result['ai_status'] in ('complete','not_needed') else now-settings.grammar_analysis_cache_seconds+5,deepcopy(result));CACHE.move_to_end(key)
+        while len(CACHE)>256:CACHE.popitem(last=False)
     return result

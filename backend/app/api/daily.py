@@ -77,7 +77,7 @@ def _read_task(db: Session, task: DailyTask, supports_listening=False, language=
     response = {
         "selection_report": {"requested": DAILY_ITEM_COUNT, "available": len(items), "shortfall": max(0, DAILY_ITEM_COUNT-len(items)),
             "reasons": ["bank_exhausted"] if len(items)<DAILY_ITEM_COUNT else [],
-            "composition": dict(Counter(item.item_type for item in items))},
+            "composition": dict(Counter("reading" if item.question_type == "reading_comprehension" else item.item_type for item in items))},
         "task_id": task.id,
         "date": task.task_date.isoformat(),
         "status": task.status,

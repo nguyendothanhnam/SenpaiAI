@@ -5,6 +5,7 @@ import logging
 import re
 import time
 import httpx
+from .ai_gateway import gateway
 
 CHAT_CALL=ContextVar('senpai_chat_call',default=False)
 logger=logging.getLogger('senpaiai.chat.metrics')
@@ -59,9 +60,8 @@ def measured_generation(service,prompt,system,num_predict,temperature):
     options={'num_ctx':settings.chat_ollama_context,'num_predict':num_predict,'temperature':temperature or 0,'num_thread':6}
     start=time.perf_counter()
     with httpx.Client(timeout=90) as client:
-        response=client.post(service.base_url.rstrip('/')+'/api/chat',json={'model':service.model,'stream':False,
+        data=gateway.ollama_http(client,service.base_url.rstrip('/')+'/api/chat',{'model':service.model,'stream':False,
             'messages':[{'role':'system','content':system},{'role':'user','content':prompt}],'options':options})
-        response.raise_for_status();data=response.json()
         try:memory=client.get(service.base_url.rstrip('/')+'/api/ps',timeout=3).json().get('models',[])
         except Exception:memory=[]
     record={key:data.get(key)for key in ('prompt_eval_count','eval_count','done_reason','total_duration','load_duration','prompt_eval_duration','eval_duration')}

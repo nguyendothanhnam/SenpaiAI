@@ -15,6 +15,8 @@ from ..core.auth import get_current_active_user
 from ..core.database import get_db
 from ..models.database import ChatConversation, ChatHistory, LearningSession, User, VoiceConversation
 from ..services.llm_service import japanese_service
+from ..services.ai_gateway import use_fallback
+from ..services.ai_quota import AiPolicyError
 from ..services.stt_service import validate_audio_upload, transcribe_audio
 from ..services.voice_scenarios import SCENARIOS, build_recent_context, build_system_prompt
 
@@ -162,8 +164,10 @@ async def conversation_turn(conversation_id: uuid.UUID, payload: TurnRequest,
     system_prompt = build_system_prompt(conversation.scenario_id, conversation.jlpt_level)
     try:
         reply = await japanese_service.voice_completion(system_prompt, prompt)
+    except AiPolicyError:
+        raise
     except Exception as exc:
-        raise HTTPException(502, detail=f"llm_unavailable: {exc}") from exc
+        raise HTTPException(502, detail="ai_service_unavailable") from exc
     entry = ChatHistory(user_id=current_user.id, question=payload.text, answer=reply,
                         jlpt_level=conversation.jlpt_level, grammar_points=[], sources=[],
                         input_mode="voice", conversation_id=conversation_id,
@@ -216,8 +220,10 @@ async def turn_feedback(chat_id: int,
         feedback = serialize_feedback(raw)
     except (ValueError, ValidationError) as exc:
         raise HTTPException(502, detail="invalid_feedback_from_model") from exc
+    except AiPolicyError:
+        raise
     except Exception as exc:
-        raise HTTPException(502, detail=f"llm_unavailable: {exc}") from exc
+        raise HTTPException(502, detail="ai_service_unavailable") from exc
     entry.feedback = feedback
     db.commit()
     return feedback
@@ -249,6 +255,9 @@ async def end_conversation(conversation_id: uuid.UUID,
         if not isinstance(summary.get("improvements"), list):
             summary["improvements"] = []
         summary["improvements"] = summary["improvements"][:3]
+    except AiPolicyError as exc:
+        use_fallback(exc, always=True)
+        summary = {"summary_vi": "Đã kết thúc buổi luyện hội thoại.", "common_errors": [], "improvements": []}
     except Exception:
         summary = {"summary_vi": "Đã kết thúc buổi luyện hội thoại.", "common_errors": [], "improvements": []}
     now = datetime.now(timezone.utc)

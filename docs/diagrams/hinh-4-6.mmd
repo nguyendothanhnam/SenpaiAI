@@ -1,0 +1,33 @@
+%%{init: {"theme":"neutral","htmlLabels":false,"flowchart":{"htmlLabels":false},"themeVariables":{"background":"#ffffff","fontFamily":"Arial, sans-serif","primaryTextColor":"#111827","lineColor":"#475569"}}}%%
+sequenceDiagram
+  participant C as Client web / Expo
+  participant A as Auth API
+  participant S as auth_sessions
+  participant DB as PostgreSQL
+  C->>A: POST /auth/refresh với RefreshRequest
+  A->>S: rotate_session(db, refresh credential)
+  S->>DB: Tìm AuthSession theo sid
+  DB-->>S: Phiên và thời hạn
+  alt Không tồn tại, bị thu hồi hoặc hết hạn
+    S-->>A: HTTPException 401 session_expired
+    A-->>C: 401
+  else Phiên còn hiệu lực
+    S->>DB: Kiểm tra User đang hoạt động
+    alt User không hợp lệ
+      S-->>A: HTTPException 401 session_expired
+      A-->>C: 401
+    else User hợp lệ
+      S->>DB: UPDATE hash nếu khớp hash cũ và chưa revoked
+      alt Không cập nhật được bản ghi
+        S->>DB: rollback
+        S-->>A: HTTPException 401 refresh_token_reused
+        A-->>C: 401
+      else Cập nhật thành công
+        S->>DB: commit
+        S->>S: Tạo access token và refresh credential mới
+        S-->>A: Token response
+        A-->>C: Token mới và thông tin hết hạn
+        C->>C: Cập nhật nơi lưu phiên của client
+      end
+    end
+  end

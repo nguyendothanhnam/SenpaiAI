@@ -1,8 +1,8 @@
 import { useEffect, useRef, useState } from 'react'
 import {PracticeReport} from '../components/grammar/PracticeSets'
 import { DailyReview } from '../components/daily/DailyReview'
-import { Alert, AppState } from 'react-native'
-import { router, useLocalSearchParams, usePreventRemove } from 'expo-router'
+import { Alert, AppState, View } from 'react-native'
+import { router, Stack, useLocalSearchParams, usePreventRemove } from 'expo-router'
 import { useMutation, useQuery } from 'react-query'
 import { useTranslation } from 'react-i18next'
 import { dailyAPI, queryClient, rewardsAPI } from '../api/services'
@@ -11,9 +11,10 @@ import { useAuth } from '../auth/AuthProvider'
 import { DailySubmission } from '../features/daily/submission'
 import { detailCode, nextUnanswered } from '../features/daily/logic'
 import { getErrorMessage } from '../utils/getErrorMessage'
-import { AppText, Button, ErrorNotice, Loading, Muted, Progress, Screen, Title } from '../components/ui'
+import { AppText, Button, ErrorNotice, IconButton, Loading, Muted, Progress, Screen, Title } from '../components/ui'
 import { QuestionCard } from '../components/questions/QuestionCard'
 import { RewardSummary } from '../components/daily/RewardSummary'
+import { InfoBottomSheet } from '../components/InfoBottomSheet'
 
 export function DailyExerciseScreen() {
   const params = useLocalSearchParams<{ review?: string }>()
@@ -84,16 +85,21 @@ export function DailyExerciseScreen() {
   const reviewItems = current.items.filter(item => item.answered)
   const reviewed = reviewItems[Math.min(reviewIndex, reviewItems.length-1)]
   if (reviewing && current.status === 'completed' && reviewed) return <Screen>
-    <Button secondary title={t('dailyReview.backSummary')} onPress={() => setReviewing(false)}/>
-    <Muted>{t('dailyReview.readOnly')}</Muted>
+    <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
+      <Button variant="text" title={t('dailyReview.backSummary')} onPress={() => setReviewing(false)}/>
+      <InfoBottomSheet title={t('dailyReview.open')}>{t('dailyReview.readOnly')}</InfoBottomSheet>
+    </View>
     <DailyReview key={reviewed.id} item={reviewed} index={reviewIndex} total={reviewItems.length} onPrevious={() => setReviewIndex(index => Math.max(0,index-1))} onNext={() => setReviewIndex(index => Math.min(reviewItems.length-1,index+1))} onClose={() => setReviewing(false)}/>
   </Screen>
   return <Screen>
-    <Button secondary title={t('daily.overview')} onPress={() => router.back()} />
+    <Stack.Screen options={{
+      headerBackButtonDisplayMode: 'minimal',
+      headerTitle: () => <View style={{ width: 120 }}><Progress current={current.progress.answered_items} total={current.progress.total_items} /></View>,
+      headerRight: () => <IconButton icon="list-outline" label={t('daily.overview')} onPress={() => router.back()} />,
+    }} />
+    {current.selection_report && <View style={{ alignSelf: 'flex-end' }}><InfoBottomSheet title={t('daily.title')}><PracticeReport selection={current.selection_report}/></InfoBottomSheet></View>}
     {task.isError && <ErrorNotice message={getErrorMessage(task.error, i18n)} retry={() => void task.refetch()} />}
-    <PracticeReport selection={current.selection_report}/>
-    <Progress current={current.progress.answered_items} total={current.progress.total_items} />
-    {activeItem && current.status !== 'completed' && <QuestionCard key={`${current.task_id}:${activeItem.id}`} audioPath={activeItem.item_type === 'listening' ? `/daily/items/${activeItem.id}/audio` : undefined} item={activeItem} index={current.items.findIndex((item) => item.id === activeItem.id)} total={current.items.length} busy={answering.isLoading || answering.isError} result={activeFeedback} onAnswer={(answer, time) => {
+    {activeItem && current.status !== 'completed' && <QuestionCard dailyLayout key={`${current.task_id}:${activeItem.id}`} audioPath={activeItem.item_type === 'listening' ? `/daily/items/${activeItem.id}/audio` : undefined} item={activeItem} index={current.items.findIndex((item) => item.id === activeItem.id)} total={current.items.length} busy={answering.isLoading || answering.isError} result={activeFeedback} onAnswer={(answer, time) => {
       if (answerLock.current) return
       answerLock.current = true
       answering.mutate({ snapshot: current, itemId: activeItem.id, answer, time })
@@ -105,7 +111,7 @@ export function DailyExerciseScreen() {
       {reward && <RewardSummary reward={reward} balance={completion.data?.balance ?? rewards.data?.points_balance} />}
       {current.status === 'completed' && reviewItems.length > 0 && <Button secondary title={t('dailyReview.open')} onPress={() => { setReviewIndex(0); setReviewing(true) }}/>}
       {completion.isError && <ErrorNotice message={getErrorMessage(completion.error, i18n)} retry={() => completion.mutate()} />}
-      {!reward && !completion.isLoading && <Button title={mobile('phase1.daily.finish')} onPress={() => completion.mutate()} />}
+      {!reward && !completion.isLoading && <Button variant="primary" title={mobile('phase1.daily.finish')} onPress={() => completion.mutate()} />}
     </> : null}
   </Screen>
 }

@@ -134,3 +134,9 @@ frontend/tests/placementV2.test.mjs
 - [ ] Check Vietnamese/English, keyboard focus, 320px/mobile/tablet/desktop, light/dark and reduced motion in the full authenticated shell.
 
 Automated browser checks used the actual setup component, existing CSS/i18n and controlled availability data at 1280/768/390/320px (light/dark, vi/en, reduced motion): no overflow, missing mode controls or incorrect disabled levels. This is component UI verification; the checklist above covers the full authenticated workflow and real playback.
+
+## N5–N1 pilot banks (2026-12-16)
+
+The importer defaults to the five original written banks as drafts. Use `--pilot` to publish reference-only questions and reuse valid published seed audio at each level, or `--demo-n5` for the previous N5-only importer. All newly imported content remains `is_demo=True`. See [the initial bank review](../docs/PLACEMENT_BANK_REVIEW_20261216.md) for the original question counts and availability before the N2/N1 listening banks were added.
+
+N2/N1 listening has subsequently been implemented with six original comprehension items and VOICEVOX audio per level. See `PLACEMENT_N2_N1.md` for generation/import and verification. The earlier missing-listening report describes the state before this completion.

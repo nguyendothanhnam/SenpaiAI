@@ -29,6 +29,7 @@ export default function PlacementSetup({ mode, level, levels, busy, available, o
         </label>
       })}</div><p className="mt-3 text-sm text-[color:var(--text-muted)]">{t('selectionDoesNotSetLevel')}</p>
       <p className="mt-2 text-sm text-[color:var(--text-muted)]">{t('unavailableExplanation')}</p>
+      <ul className="mt-2 space-y-1 text-sm text-[color:var(--text-muted)]">{levels.filter(row => !row.available).map(row => <li key={row.level}>{t('missingLevelSkills', { level: row.level, skills: row.missing_skills.map(skill => t(`skills.${skill}`)).join(', ') })}</li>)}</ul>
     </fieldset>}
     {selected?.is_demo && <p role="note" className="rounded-xl border border-[color:var(--border)] bg-[color:var(--accent)] p-4 text-sm leading-relaxed">{t('demoNotice')}</p>}
     {!available && <p role="status" className="text-sm text-[color:var(--text-muted)]">{t('bankUnavailable')}</p>}

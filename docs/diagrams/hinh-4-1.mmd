@@ -1,0 +1,18 @@
+%%{init: {"theme":"neutral","htmlLabels":false,"flowchart":{"htmlLabels":false},"themeVariables":{"background":"#ffffff","fontFamily":"Arial, sans-serif","primaryTextColor":"#111827","lineColor":"#475569"}}}%%
+flowchart TD
+  A([Gửi câu hỏi]) --> B[Kiểm tra phiên và chủ sở hữu hội thoại]
+  B --> C[Xác định ngôn ngữ và ý định]
+  C --> D{Có câu trả lời trực tiếp phù hợp?}
+  D -- Có --> E[Câu trả lời theo quy tắc hoặc học liệu]
+  D -- Không --> F[Tìm nguồn đã kiểm tra / SQL / thư viện / vector system]
+  F --> G{Đủ căn cứ hoặc là yêu cầu dịch?}
+  G -- Không --> H[Thông báo chưa chắc chắn]
+  G -- Có --> I[Tạo prompt và gọi mô hình]
+  I --> J{Đầu ra đạt kiểm tra?}
+  J -- Có --> K[Làm sạch câu trả lời]
+  J -- Không hoặc lỗi --> L[Fallback đã kiểm tra hoặc chưa chắc chắn]
+  E --> M[Lưu lịch sử và trả kết quả]
+  H --> M
+  K --> M
+  L --> M
+  M --> N([Kết thúc])

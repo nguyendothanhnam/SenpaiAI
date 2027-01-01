@@ -23,6 +23,7 @@ import { Wave2Board } from '../components/minigames/Wave2Board'
 import { ChoiceSheet } from '../components/ChoiceSheet'
 import { GameBoard } from '../components/minigames/GameBoard'
 import { AppText, Button, Card, ErrorNotice, Muted, Screen, Title, styles } from '../components/ui'
+import { InfoBottomSheet } from '../components/InfoBottomSheet'
 import { useRoundCoins } from '../features/minigames/useRoundCoins'
 import { CoinReward } from '../components/minigames/CoinReward'
 
@@ -160,25 +161,26 @@ function GameScreen({ game }: { game: typeof GAMES[number] }) {
     {guide && <GameGuide game={game} reduced={reduced} onClose={() => setGuide(false)} />}
     <AppDialog visible={!!exitAction} title={t('minigames.quit')} message={t('minigames.confirmExit')} primaryLabel={t('minigames.quit')} reduced={reduced} onClose={() => setExitAction(null)} onConfirm={() => { pendingExit.current = exitAction; setExitAction(null); runtime.current?.dispatch({ type: 'quit' }) }} />
     <Stack.Screen options={{ title: t(`minigames.games.${game}.name`), gestureEnabled: !active }} />
-    {!round ? <Screen><Title>{t(`minigames.games.${game}.name`)}</Title><Muted>{t(`minigames.games.${game}.rules`)}</Muted><Button secondary title={t('gameHelp.title')} onPress={() => setGuide(true)} /><Muted>{t('minigames.localNotice')}</Muted><Muted>{t('minigameCoins.rules')}</Muted>{coins.state === 'pending' && <CoinReward state={coins.state} retry={() => void coins.retry()} />}
+    {!round ? <Screen><View style={styles.row}><Title>{t(`minigames.games.${game}.name`)}</Title><InfoBottomSheet title={t(`minigames.games.${game}.name`)}><Muted>{t(`minigames.games.${game}.rules`)}</Muted><Muted>{t('minigames.localNotice')}</Muted><Muted>{t('minigameCoins.rules')}</Muted>
+      {mode === 'meaning' && (game === 'falling' || game === 'ninja') && <Muted>{t('minigames.meaningNotice')}</Muted>}
+      <Muted>{t('kanjiSearch.gameLevels')}</Muted>{!check.enabled&&<Muted>{t('kanjiSearch.addData')}</Muted>}<Muted>{t('minigames.dataReport', check)}</Muted><Muted>{m('minigames.unavailableLevels', { levels: allowed.filter(value => !availability(game, value, difficulty, mode, alphabet).enabled).join(', ') })}</Muted>
+</InfoBottomSheet></View><Button variant="text" icon="help-circle-outline" title={t('gameHelp.title')} onPress={() => setGuide(true)} />{coins.state === 'pending' && <CoinReward state={coins.state} retry={() => void coins.retry()} />}
       <Button secondary disabled={preparing} title={`${t('minigames.level')}: ${level}`} onPress={() => setPicker('level')} />
       <Button secondary disabled={preparing} title={`${t('minigames.difficulty')}: ${t(`minigames.difficulties.${difficulty}`)}`} onPress={() => setPicker('difficulty')} />
       {(game === 'falling' || game === 'ninja') && <Button secondary disabled={preparing} title={`${t('minigames.answerMode')}: ${t(`minigames.modes.${mode}`)}`} onPress={() => setPicker('mode')} />}
       {(game === 'cipher' || game === 'memory' || game === 'wordsearch') && <Button secondary disabled={preparing} title={`${t('minigames.alphabet')}: ${t(`minigames.alphabets.${alphabet}`)}`} onPress={() => setPicker('alphabet')} />}
-      {mode === 'meaning' && (game === 'falling' || game === 'ninja') && <Muted>{t('minigames.meaningNotice')}</Muted>}
-      <Muted>{t('kanjiSearch.gameLevels')}</Muted>{!check.enabled&&<Muted>{t('kanjiSearch.addData')}</Muted>}<Muted>{t('minigames.dataReport', check)}</Muted><Muted>{m('minigames.unavailableLevels', { levels: allowed.filter(value => !availability(game, value, difficulty, mode, alphabet).enabled).join(', ') })}</Muted>
       {!check.enabled && <ErrorNotice message={`${t('minigames.insufficientData')} ${t('minigames.suggestLevels', { levels: allowed.filter(value => availability(game, value, difficulty, mode, alphabet).enabled).join(', ') })}`} />}
       <Muted>{t('minigames.highScore', { score: best })}</Muted>
       {error && <ErrorNotice message={error} retry={() => void start()} />}
-      <Button disabled={preparing || coins.busy || !check.enabled} title={preparing ? m('minigames.preparing') : t('minigames.start')} onPress={() => void start()} />
-      <Button secondary title={t('minigames.back')} onPress={() => router.back()} />
+      <Button variant="primary" disabled={preparing || coins.busy || !check.enabled} title={preparing ? m('minigames.preparing') : t('minigames.start')} onPress={() => void start()} />
+      <Button variant="text" title={t('minigames.back')} onPress={() => router.back()} />
     </Screen> : round.session.status === 'finished' ? <Screen><Title>{t('minigames.finished')}</Title><CoinReward state={coins.state} result={coins.result} retry={() => void coins.retry()} />{score}<Muted>{t(`minigames.endReasons.${round.session.reason}`)}</Muted><Muted>{t('minigames.highScore', { score: Math.max(best, round.session.score) })}</Muted>
-      <Button title={preparing ? m('minigames.preparing') : t('minigames.replay')} disabled={preparing || coins.busy || saveError || recipeError} onPress={() => void start()} />{error && <ErrorNotice message={error} retry={() => void start()} />}
+      <Button variant="primary" title={preparing ? m('minigames.preparing') : t('minigames.replay')} disabled={preparing || coins.busy || saveError || recipeError} onPress={() => void start()} />{error && <ErrorNotice message={error} retry={() => void start()} />}
       <Button secondary title={t('minigames.changeLevel')} disabled={coins.busy || saveError || recipeError} onPress={() => { runtime.current = null; setRound(undefined) }} />
-      <Button secondary title={t('minigames.back')} onPress={() => router.back()} />
+      <Button variant="text" title={t('minigames.back')} onPress={() => router.back()} />
     </Screen> : <View style={{ flex: 1, padding: 12, gap: 8 }}>
       {score}{coins.state === 'offline' && <Muted>{t('minigameCoins.offline')}</Muted>}
-      <View style={styles.row}><Pressable accessibilityRole="button" accessibilityLabel={t('gameHelp.open', { game: t(`minigames.games.${game}.name`) })} onPress={() => { runtime.current?.dispatch({ type: 'pause' }); setGuide(true) }} style={{ width: 48, height: 48, alignItems: 'center', justifyContent: 'center', borderRadius: 12, backgroundColor: colors.accent }}><Feather name="help-circle" size={24} color={colors.text} /></Pressable><View style={{ flex: 1 }}><Button secondary title={t(round.session.status === 'paused' ? 'minigames.resume' : 'minigames.pause')} onPress={() => send({ type: round.session.status === 'paused' ? 'resume' : 'pause' })} /></View><Button secondary title={t('minigames.quit')} onPress={() => router.back()} /></View>
+      <View style={styles.row}><Pressable accessibilityRole="button" accessibilityLabel={t('gameHelp.open', { game: t(`minigames.games.${game}.name`) })} onPress={() => { runtime.current?.dispatch({ type: 'pause' }); setGuide(true) }} style={{ width: 48, height: 48, alignItems: 'center', justifyContent: 'center', borderRadius: 12 }}><Feather name="help-circle" size={24} color={colors.text} /></Pressable><View style={{ flex: 1 }}><Button secondary title={t(round.session.status === 'paused' ? 'minigames.resume' : 'minigames.pause')} onPress={() => send({ type: round.session.status === 'paused' ? 'resume' : 'pause' })} /></View><Button variant="text" title={t('minigames.quit')} onPress={() => router.back()} /></View>
       {round.session.status === 'paused' && <Card><Title>{t('minigames.paused')}</Title><Muted>{t('minigames.pausedHelp')}</Muted></Card>}
       {round.feedback && <AppText accessibilityLiveRegion="polite">{t(`minigames.feedback.${round.feedback}`)}</AppText>}
       {!!reason && <Muted>{m('minigames.soundReason', reason)}</Muted>}

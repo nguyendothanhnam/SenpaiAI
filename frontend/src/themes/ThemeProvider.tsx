@@ -3,8 +3,8 @@ import toast from 'react-hot-toast'
 import { useQueryClient } from 'react-query'
 import { useTranslation } from 'react-i18next'
 import { useAuth } from '../services/auth'
-import { rewardsAPI } from '../services/api'
-import { rewardsMeKey, useRewardsMe } from '../services/rewards'
+import { rewardsAPI, shopImage } from '../services/api'
+import { rewardsMeKey, useRewardsMe, useRewardsShop } from '../services/rewards'
 import { defaultThemeId, ThemeMode, themeBackgrounds, themes } from './themes'
 import { isBackgroundUnlocked, isThemeUnlocked, setServerUnlockedItems } from './themeAccess'
 
@@ -13,6 +13,7 @@ interface ThemeContextValue {
   resolvedMode: 'light' | 'dark'
   themeId: string
   backgroundId: string | null
+  remoteImage?: string
   setMode: (mode: ThemeMode) => void
   setTheme: (themeId: string) => void
   setBackground: (backgroundId: string | null) => void
@@ -44,6 +45,7 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
   const { user } = useAuth()
   const queryClient = useQueryClient()
   const rewards = useRewardsMe(user?.id)
+  const products = useRewardsShop(user?.id)
   const [preferences, setPreferences] = useState<Preferences>(() => ({
     mode: getSavedMode(), themeId: defaultThemeId, backgroundId: null,
   }))
@@ -76,7 +78,7 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
       ? data.active_theme_id
       : defaultThemeId
     const backgroundId = data.active_background_id &&
-      themeBackgrounds.some((item) => item.id === data.active_background_id) &&
+      (data.active_image_key || themeBackgrounds.some((item) => item.id === data.active_background_id)) &&
       data.unlocked.backgrounds.includes(data.active_background_id)
       ? data.active_background_id
       : null
@@ -146,6 +148,10 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
     resolvedMode: isDark ? 'dark' : 'light',
     themeId: preferences.themeId,
     backgroundId: preferences.backgroundId,
+    remoteImage: preferences.backgroundId && user ? shopImage(
+      products.data?.backgrounds.find(entry => entry.id === preferences.backgroundId && entry.owned)?.image_key
+        || (rewards.data?.active_background_id === preferences.backgroundId ? rewards.data?.active_image_key : null)
+    ) : undefined,
     setMode: (mode) => setPreferences((current) => ({ ...current, mode })),
     setTheme: (themeId) => {
       if (!themes[themeId] || !isThemeUnlocked(themeId)) return
@@ -157,7 +163,7 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
       if (preferences.themeId !== themeId) void equipItem({ theme_id: themeId }, next)
     },
     setBackground: (backgroundId) => {
-      if (backgroundId !== null && (!themeBackgrounds.some((item) => item.id === backgroundId) || !isBackgroundUnlocked(backgroundId))) return
+      if (backgroundId !== null && !isBackgroundUnlocked(backgroundId)) return
       const next = { ...preferences, backgroundId }
       if (developmentUnlockEnabled() && backgroundId && !rewards.data?.unlocked.backgrounds.includes(backgroundId)) {
         setPreferences(next)
@@ -165,7 +171,7 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
       }
       if (preferences.backgroundId !== backgroundId) void equipItem({ background_id: backgroundId }, next)
     },
-  }), [preferences, isDark, rewards.data, equipItem])
+  }), [preferences, isDark, rewards.data, products.data, user, equipItem])
 
   return <ThemeContext.Provider value={value}>{children}</ThemeContext.Provider>
 }

@@ -154,7 +154,7 @@ export default function Placement({ requiredSetup = false }: { requiredSetup?: b
       {active && <aside className="flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-[color:var(--border)] bg-[color:var(--accent)] p-5"><div><p className="font-semibold">{t('activeAttempt')}</p><p className="mt-1 text-sm text-[color:var(--text-muted)]">{t('savedProgress', { count: active.answered_count })}</p></div><button type="button" className={buttonClass} disabled={busy} onClick={() => resume(active.id)}>{t('resume')}</button></aside>}
       <PlacementSetup mode={mode} level={level} levels={levels} busy={busy || availability.isLoading} available={available} onMode={setMode} onLevel={setLevel} onStart={() => void start()} />
       <p className="text-center text-sm text-[color:var(--text-muted)]">{t('disclaimer')}</p>
-      {!requiredSetup && <Link to="/chat" className="block text-center text-sm underline">{t('continue')}</Link>}
+      {!requiredSetup && <Link to="/today" className="block text-center text-sm underline">{t('continue')}</Link>}
       {(history.data || []).filter(row => row.status === 'completed').length > 0 && <section className="theme-card motion-reduce:transition-none p-5"><h2 className="mb-3 font-semibold">{t('history')}</h2><div className="space-y-2">{history.data?.filter(row => row.status === 'completed').map(row => <button key={row.id} type="button" className="block w-full rounded-xl border border-[color:var(--border)] p-3 text-left text-sm" disabled={busy} onClick={() => resume(row.id)}>{new Date(row.completed_at || row.created_at).toLocaleString(language === 'vi' ? 'vi-VN' : 'en-US')} · {row.result?.estimated_level || (row.assessment_mode === 'legacy' ? row.result?.recommended_level : t('insufficientEvidence'))}</button>)}</div></section>}
     </>}
     {stage === 'exam' && attempt && <>
@@ -173,6 +173,6 @@ export default function Placement({ requiredSetup = false }: { requiredSetup?: b
       <button type="button" className="text-sm underline" disabled={busy} onClick={() => void leave()}>{t('backToSetup')}</button>
     </>}
     {stage === 'result' && attempt && <PlacementResults attempt={attempt} busy={busy} onConfirm={() => { void run(() => placementAPI.confirm(attempt.id), true) }} onRetake={() => setAttempt(null)} onAdjacent={value => { setMode('confirmation'); setLevel(value); setAttempt(null) }} />}
-    {stage === 'result' && !requiredSetup && <Link to="/chat" className={buttonClass}><RotateCcw aria-hidden="true" className="h-4 w-4" />{t('continue')}</Link>}
+    {stage === 'result' && !requiredSetup && <Link to="/today" className={buttonClass}><RotateCcw aria-hidden="true" className="h-4 w-4" />{t('continue')}</Link>}
   </section>
 }

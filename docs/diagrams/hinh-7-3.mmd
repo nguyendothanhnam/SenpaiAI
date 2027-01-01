@@ -1,0 +1,71 @@
+%%{init: {"theme":"neutral","htmlLabels":false,"flowchart":{"htmlLabels":false},"themeVariables":{"background":"#ffffff","fontFamily":"Arial, sans-serif","primaryTextColor":"#111827","lineColor":"#475569"}}}%%
+classDiagram
+  class User {
+    +Integer id
+    +String current_jlpt_level
+  }
+  class GrammarRule {
+    +Integer id
+    +String rule_name
+    +String japanese_pattern
+    +Text meaning
+    +String jlpt_level
+  }
+  class GrammarLesson {
+    +Integer id
+    +String source_key
+    +Integer grammar_rule_id
+    +String jlpt_level
+    +Integer sort_order
+    +Text formation
+    +Text meaning
+    +JSON examples
+    +JSON common_errors
+    +JSON comparisons
+  }
+  class GrammarLessonProgress {
+    +Integer user_id
+    +Integer lesson_id
+    +String status
+    +DateTime updated_at
+  }
+  class GrammarQuestion {
+    +Integer id
+    +Integer grammar_rule_id
+    +Integer created_by_user_id
+    +String jlpt_level
+    +String question_type
+    +Text prompt
+    +JSON payload
+    +JSON correct_answer
+    +String source
+    +Boolean is_active
+  }
+  class LearningSession {
+    +Integer id
+    +Integer user_id
+    +String session_type
+    +JSON practice_metadata
+    +Integer questions_answered
+    +Integer correct_answers
+  }
+  class GrammarPracticeAttempt {
+    +Integer id
+    +Integer user_id
+    +Integer learning_session_id
+    +Integer question_id
+    +Integer grammar_rule_id
+    +JSON user_answer
+    +Boolean is_correct
+    +Integer time_spent_ms
+  }
+  GrammarRule "1" -- "0..1" GrammarLesson : grammar_rule_id unique
+  User "1" -- "0..*" GrammarLessonProgress : user_id trong PK
+  GrammarLesson "1" -- "0..*" GrammarLessonProgress : lesson_id trong PK
+  GrammarRule "0..1" -- "0..*" GrammarQuestion : grammar_rule_id
+  User "0..1" -- "0..*" GrammarQuestion : created_by_user_id
+  User "1" -- "0..*" LearningSession : user_id
+  User "1" -- "0..*" GrammarPracticeAttempt : user_id
+  LearningSession "1" -- "0..*" GrammarPracticeAttempt : learning_session_id
+  GrammarQuestion "0..1" -- "0..*" GrammarPracticeAttempt : question_id
+  GrammarRule "0..1" -- "0..*" GrammarPracticeAttempt : grammar_rule_id

@@ -1,0 +1,29 @@
+%%{init: {"theme":"neutral","htmlLabels":false,"flowchart":{"htmlLabels":false},"themeVariables":{"background":"#ffffff","fontFamily":"Arial, sans-serif","primaryTextColor":"#111827","lineColor":"#475569"}}}%%
+flowchart LR
+  Learner["Người học"]
+  subgraph Practice["SenpaiAI — luyện tập và phần thưởng"]
+    Deck(["Quản lý bộ thẻ cá nhân"])
+    Assessment(["Học / kiểm tra flashcard"])
+    Submit(["Nộp và chấm assessment trên server"])
+    CardProgress(["Ghi kết quả và lịch ôn thẻ"])
+    Daily(["Làm bài hằng ngày"])
+    DailyAnswer(["Nộp đáp án từng mục"])
+    Complete(["Hoàn thành bài hằng ngày"])
+    Reward(["Ghi điểm thưởng và streak theo điều kiện"])
+    Game(["Chơi minigame"])
+    Round(["Kết thúc vòng và tính xu trong giới hạn"])
+    Shop(["Mua theme / nền bằng số dư"])
+    Equip(["Trang bị vật phẩm đã mở khóa"])
+  end
+  Learner --- Deck
+  Learner --- Assessment
+  Learner --- Daily
+  Learner --- Complete
+  Learner --- Game
+  Learner --- Shop
+  Learner --- Equip
+  Assessment -.->|include| Submit
+  Submit -.->|include| CardProgress
+  Daily -.->|include| DailyAnswer
+  Complete -.->|include| Reward
+  Round -.->|extend: gửi kết quả vòng| Game

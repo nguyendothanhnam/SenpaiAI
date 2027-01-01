@@ -1,13 +1,15 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { type PropsWithChildren, useEffect, useMemo, useRef, useState } from 'react'
 import { PanResponder, View, type GestureResponderEvent } from 'react-native'
 import Svg, { G, Line, Path, Rect } from 'react-native-svg'
 import { useTranslation } from 'react-i18next'
 import { useTheme } from '../theme/ThemeProvider'
-import { Button, Muted, styles } from './ui'
+import { AppText, IconButton } from './ui'
 import { smoothPath, type InkStroke } from '../features/kanji/handwriting'
 import type { StrokeData } from '../api/phase3Types'
 
-export function KanjiDrawingCanvas({ strokes, onChange, onDrawing, reference }: { strokes: InkStroke[]; onChange: (s: InkStroke[]) => void; onDrawing: (drawing: boolean) => void; reference?: StrokeData }) {
+export function KanjiDrawingCanvas({ strokes, onChange, onDrawing, reference, maxSize, children }: PropsWithChildren<{
+  strokes: InkStroke[]; onChange: (s: InkStroke[]) => void; onDrawing: (drawing: boolean) => void; reference?: StrokeData; maxSize: number
+}>) {
   const { t } = useTranslation('mobile'), { colors } = useTheme()
   const size = useRef(1), active = useRef<InkStroke | null>(null), pointer = useRef<number | null>(null)
   const committed = useRef(strokes), callbacks = useRef({ onChange, onDrawing })
@@ -41,8 +43,9 @@ export function KanjiDrawingCanvas({ strokes, onChange, onDrawing, reference }: 
       onPanResponderTerminationRequest: () => false, onShouldBlockNativeResponder: () => true,
     })
   }, [])
-  return <View style={{ gap: 12 }}>
-    <View accessible accessibilityLabel={t('writing.canvas')} collapsable={false} onLayout={e => { size.current = Math.max(1, e.nativeEvent.layout.width) }} {...responder.panHandlers} style={{ width: '100%', maxWidth: 440, aspectRatio: 1, alignSelf: 'center', borderWidth: 1, borderColor: colors.border, overflow: 'hidden', borderRadius: 12, touchAction: 'none' }}>
+  return <View style={{ gap: 6 }}>
+    <AppText style={{ color: colors.textMuted, fontSize: 12, lineHeight: 18, textAlign: 'center' }}>{t('writing.count', { count: strokes.length })}</AppText>
+    <View accessible accessibilityLabel={t('writing.canvas')} collapsable={false} onLayout={e => { size.current = Math.max(1, e.nativeEvent.layout.width) }} {...responder.panHandlers} style={{ width: '100%', maxWidth: maxSize, aspectRatio: 1, alignSelf: 'center', borderWidth: 1, borderColor: colors.border, overflow: 'hidden', borderRadius: 12, touchAction: 'none' }}>
       <Svg width="100%" height="100%" viewBox="0 0 720 720" pointerEvents="none">
         <Rect width={720} height={720} fill={colors.card} />
         {[90, 180, 270, 360, 450, 540, 630].map(n => <G key={n}><Line x1={n} y1={0} x2={n} y2={720} stroke={colors.border} /><Line x1={0} y1={n} x2={720} y2={n} stroke={colors.border} /></G>)}
@@ -52,7 +55,10 @@ export function KanjiDrawingCanvas({ strokes, onChange, onDrawing, reference }: 
         <Path d={smoothPath(preview)} stroke={colors.text} strokeWidth={18} fill="none" strokeLinecap="round" strokeLinejoin="round" />
       </Svg>
     </View>
-    <Muted>{t('writing.count', { count: strokes.length })}</Muted>
-    <View style={styles.row}><Button secondary title={t('writing.undo')} disabled={!strokes.length} onPress={() => onChange(strokes.slice(0, -1))} /><Button secondary title={t('writing.clear')} disabled={!strokes.length} onPress={() => onChange([])} /></View>
+    <View style={{ width: '100%', maxWidth: Math.max(260, maxSize), alignSelf: 'center', flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+      <IconButton icon="arrow-undo-outline" label={t('writing.undo')} disabled={!strokes.length} onPress={() => onChange(strokes.slice(0, -1))} />
+      <IconButton icon="trash-outline" label={t('writing.clear')} disabled={!strokes.length} onPress={() => onChange([])} />
+      {children}
+    </View>
   </View>
 }

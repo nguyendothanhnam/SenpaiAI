@@ -1,0 +1,22 @@
+%%{init: {"theme":"neutral","htmlLabels":false,"flowchart":{"htmlLabels":false},"themeVariables":{"background":"#ffffff","fontFamily":"Arial, sans-serif","primaryTextColor":"#111827","lineColor":"#475569"}}}%%
+stateDiagram-v2
+  state "Đang làm: in_progress" as InProgress
+  state "Bỏ dở: abandoned" as Abandoned
+  state "Hoàn thành: completed" as Completed {
+    state "Chưa xác nhận: confirmed_at rỗng" as Unconfirmed
+    state "Đã xác nhận: confirmed_at có giá trị" as Confirmed
+    [*] --> Unconfirmed
+    Unconfirmed --> Confirmed: confirm hợp lệ / ghi confirmed_at
+    Confirmed --> Confirmed: confirm lại / giữ kết quả
+  }
+  [*] --> InProgress: start_assessment hợp lệ
+  InProgress --> InProgress: answers hợp lệ / cập nhật revision
+  InProgress --> Completed: submit / finalize
+  InProgress --> Completed: phát hiện hết hạn / finalize với reason expired
+  InProgress --> Abandoned: abandon
+  Abandoned --> [*]
+  note right of Completed
+    confirmed_at là thuộc tính bổ sung.
+    Không có status confirmed hoặc expired.
+    Khởi tạo lượt mới tạo một attempt khác.
+  end note

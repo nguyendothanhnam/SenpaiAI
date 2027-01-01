@@ -1,0 +1,27 @@
+%%{init: {"theme":"neutral","htmlLabels":false,"flowchart":{"htmlLabels":false},"themeVariables":{"background":"#ffffff","fontFamily":"Arial, sans-serif","primaryTextColor":"#111827","lineColor":"#475569"}}}%%
+flowchart LR
+  Learner["Người học"]
+  subgraph Placement["SenpaiAI — đánh giá đầu vào v2"]
+    Availability(["Xem cấp và ngân hàng khả dụng"])
+    Start(["Bắt đầu / tiếp tục lượt đánh giá"])
+    Prepare(["Chuẩn bị câu hỏi và giới hạn thời gian"])
+    Answer(["Gửi đáp án"])
+    Check(["Kiểm tra chủ sở hữu, thời hạn và revision"])
+    Submit(["Nộp lượt đánh giá"])
+    Score(["Tổng hợp kết quả và bằng chứng kỹ năng"])
+    Result(["Xem kết quả ước lượng"])
+    Confirm(["Xác nhận kết quả hoàn thành mới nhất"])
+    Abandon(["Bỏ dở lượt đang làm"])
+    History(["Xem lịch sử đánh giá"])
+  end
+  Learner --- Availability
+  Learner --- Start
+  Learner --- Answer
+  Learner --- Submit
+  Learner --- Result
+  Learner --- Confirm
+  Learner --- Abandon
+  Learner --- History
+  Start -.->|include| Prepare
+  Answer -.->|include| Check
+  Submit -.->|include| Score

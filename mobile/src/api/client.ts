@@ -11,7 +11,7 @@ export function createApiClient({ baseURL, storage, onUnauthorized, onSessionWar
 }) {
   const client = axios.create({ baseURL, timeout: 15000, headers: { 'Content-Type': 'application/json' } })
   let pending: Promise<void> | undefined
-  const isAuth = (url = '') => /\/auth\/(login|register|refresh|logout)\/?(?:\?|$)/.test(url)
+  const isAuth = (url = '') => /\/auth\/(login|initial-password|register|refresh|logout)\/?(?:\?|$)/.test(url)
   const renew = () => {
     if (pending) return pending
     pending = (async () => {

@@ -29,10 +29,25 @@ export interface LearningReport {
   coverage: LearningCoverage
 }
 export interface LearningPage<T> { items: T[]; total: number; offset: number; limit: number; has_more: boolean; coverage: LearningCoverage }
+export const mistakeSkills = ['grammar', 'listening', 'kanji', 'vocab'] as const
+export type MistakeSkill = typeof mistakeSkills[number]
+export interface LearningMistake {
+  id: string
+  skill: MistakeSkill
+  label: string | null
+  level: string | null
+  wrong_count: number
+  last_wrong_at: string
+  last_practiced_at: string
+  needs_review: boolean
+  href: string
+}
 export const learningAPI = {
   overview: () => api.get<LearningOverview>('/learning/overview').then(res => res.data),
   roadmap: () => api.get<LearningRoadmap>('/learning/roadmap').then(res => res.data),
   mastery: (skill: LearningSkill, offset = 0) => api.get<LearningPage<MasteryItem>>('/learning/mastery', { params: { skill, offset, limit: 10 } }).then(res => res.data),
+  mistakes: (skill?: MistakeSkill, pending = false, offset = 0, limit = 12) =>
+    api.get<LearningPage<LearningMistake>>('/learning/mistakes', { params: { skill, pending, offset, limit } }).then(res => res.data),
   reports: (period: 'week' | 'month', offset = 0) => api.get<LearningPage<LearningReport>>('/learning/reports', { params: { period, offset, limit: 1 } }).then(res => res.data),
   saveGoals: (data: { study_days: number; lessons: number }) => api.put('/learning/goals', data).then(res => res.data),
 }

@@ -17,7 +17,7 @@ from app.core.auth import get_current_active_user
 from app.core import learning_progress_config as policy
 from app.models.database import (User, GrammarRule, GrammarQuestion, GrammarPracticeAttempt, LearningSession,
     DailyTask, DailyTaskItem, StudyItemStat, PlacementAttempt, ListeningLesson, ListeningAttempt,
-    InternshipSession, ChatHistory, VoiceConversation, WeeklyLearningGoal)
+    InternshipSession, ChatHistory, VoiceConversation, WeeklyLearningGoal, KanjiWritingAttempt, MinigameLearningEvent)
 from app.api import learning
 from app.services.learning_history import LearningSnapshot, Evidence
 from app.services import learning_progress as service
@@ -77,6 +77,56 @@ def test_recent_answers_and_harder_evidence_receive_more_weight():
     assert service.proficiency([easy, hard], NOW, 'N5')['score'] > 50
     assert service.proficiency([], NOW)['score'] is None
     assert service.proficiency([recent], NOW)['evidence'] == 'insufficient'
+
+
+def test_notebook_lists_owned_mistakes_and_uses_latest_result_for_review(context):
+    db, user, other, client, state = context
+    rule, _, _ = grammar_history(db, user, [False, False, True], [NOW - timedelta(days=3), NOW - timedelta(days=1), NOW])
+    private_rule, _, _ = grammar_history(db, other, [False], [NOW])
+    db.add(KanjiWritingAttempt(user_id=user.id, attempt_key='attempt', kanji='月', jlpt_level='N5', mode='free',
+        result={'passed': False, 'overall_score': 55}, created_at=NOW))
+    db.add(MinigameLearningEvent(user_id=user.id, event_key='vocab-wrong', game='falling', source_type='vocab',
+        source_id='月曜日', action='wrong', jlpt_level='N5', created_at=NOW - timedelta(hours=1)))
+    db.commit()
+
+    response = client.get('/api/learning/mistakes?limit=1')
+    assert response.status_code == 200
+    data = response.json()
+    assert data['total'] == 3 and data['has_more']
+    assert data['items'][0]['href'] == '/kanji?mode=practice&search=%E6%9C%88'
+    assert client.get('/api/learning/mistakes?offset=1&limit=1').json()['items'][0]['href'] == '/games?review=1'
+    row = client.get('/api/learning/mistakes?skill=grammar').json()['items'][0]
+    assert row['wrong_count'] == 2 and not row['needs_review']
+    assert row['href'] == f'/grammar/practice?level=N5&rule={rule.id}'
+    assert client.get('/api/learning/mistakes?skill=grammar&pending=true').json()['total'] == 0
+    assert client.get('/api/learning/mistakes?limit=31').status_code == 422
+    assert db.query(DailyTask).count() == 0
+    state.user = other
+    result = client.get('/api/learning/mistakes').json()
+    assert result['total'] == 1
+    assert result['items'][0]['href'].endswith(f'&rule={private_rule.id}')
+
+
+def test_notebook_reopens_listening_lessons_with_exact_error_count_and_respects_visibility(context):
+    db, user, other, client, _ = context
+    public = ListeningLesson(title='Station announcements', jlpt_level='N5', topic='travel', segments=[], is_published=True)
+    private = ListeningLesson(title='Other user lesson', jlpt_level='N5', topic='travel', segments=[],
+                              source='library', created_by=other.id, is_published=True)
+    db.add_all([public, private])
+    db.flush()
+    db.add_all([
+        ListeningAttempt(user_id=user.id, lesson_id=lesson.id, mode='comprehension',
+            score=66.7, details={'total': 3, 'correct_count': 2}, created_at=NOW)
+        for lesson in (public, private)
+    ])
+    db.commit()
+    response = client.get('/api/learning/mistakes?skill=listening&pending=true')
+    assert response.status_code == 200
+    body = response.json()
+    assert body['total'] == 1
+    assert body['items'][0]['wrong_count'] == 1
+    assert body['items'][0]['href'] == f'/listening/{public.id}'
+    assert body['items'][0]['label'] == public.title
 
 
 def test_empty_user_has_no_invented_scores_and_three_explained_actions(context):

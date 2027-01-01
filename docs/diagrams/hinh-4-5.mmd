@@ -1,0 +1,22 @@
+%%{init: {"theme":"neutral","htmlLabels":false,"flowchart":{"htmlLabels":false},"themeVariables":{"background":"#ffffff","fontFamily":"Arial, sans-serif","primaryTextColor":"#111827","lineColor":"#475569"}}}%%
+sequenceDiagram
+  actor U as Người học
+  participant C as Client
+  participant A as Daily API
+  participant S as Daily / Reward Services
+  participant DB as CSDL
+  C->>A: GET /daily/today
+  A->>S: Lấy hoặc tạo bài của ngày
+  S->>DB: DailyTask và DailyTaskItem
+  A-->>C: Bài hiện tại
+  loop Mỗi mục
+    U->>C: Trả lời
+    C->>A: POST /daily/items/{id}/answer
+    A->>S: Kiểm tra sở hữu, chấm và ghi đáp án
+    S->>DB: Cập nhật mục và lịch sử học
+    A-->>C: Phản hồi chấm
+  end
+  C->>A: POST /daily/complete
+  A->>S: Kiểm tra đủ điều kiện, hoàn thành, thưởng
+  S->>DB: Trạng thái, số dư, giao dịch, streak
+  A-->>C: Kết quả và phần thưởng

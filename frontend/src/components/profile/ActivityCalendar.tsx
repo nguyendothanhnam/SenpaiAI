@@ -26,9 +26,9 @@ export default function ActivityCalendar({ endDate, history }: {
         if (!day) return <td key={`empty:${column}`} aria-hidden="true" />
         const entry = entries.get(day)
         const label = entry ? t('calendarDayWithPoints', { date: format(day), points: entry.points_awarded }) : t('calendarDay', { date: format(day) })
-        return <td key={day} className="p-0"><div role="group" title={label} aria-label={label} tabIndex={entry ? 0 : undefined} className={`flex h-14 flex-col items-center justify-center gap-1 rounded-lg border text-xs font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[color:var(--primary)] motion-reduce:transition-none sm:h-16 sm:rounded-xl sm:text-sm ${entry ? 'border-[color:var(--primary)] bg-[color:var(--accent)] text-[color:var(--primary)]' : 'border-[color:var(--border)] bg-[color:var(--bg-elevated)] text-[color:var(--text-muted)]'}`}>
+        return <td key={day} className="p-0"><div role="group" title={label} aria-label={label} tabIndex={entry ? 0 : undefined} className={`flex h-9 items-center justify-center gap-0.5 rounded-lg border text-xs font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[color:var(--primary)] sm:h-10 sm:gap-1 ${entry ? 'border-[color:var(--primary)] bg-[color:var(--accent)] text-[color:var(--text)]' : 'border-[color:var(--border)] bg-[color:var(--bg-elevated)] text-[color:var(--text-muted)]'}`}>
           <time dateTime={day} aria-current={day === endDate ? 'date' : undefined}>{Number(day.slice(-2))}</time>
-          {entry && <Flame aria-hidden="true" className="h-3 w-3" />}
+          {entry && <Flame aria-hidden="true" className="size-2.5 shrink-0 text-[color:var(--primary)] sm:size-3" />}
         </div></td>
       })}</tr>)}</tbody>
     </table>

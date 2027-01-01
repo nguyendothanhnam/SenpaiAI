@@ -14,7 +14,7 @@ export function DailyReview({ item, index, total, onPrevious, onNext, onClose }:
   const answer = (value: unknown): string => Array.isArray(value) ? value.join('') : typeof value === 'boolean' ? t(item.item_type === 'flashcard' ? (value ? 'daily.remembered' : 'daily.notRemembered') : (value ? 'shared.correct' : 'shared.incorrect')) : String(value ?? '—')
   return <Card>
     <Title>{t('dailyReview.title')}</Title>
-    <AppText>{t(`daily.types.${item.item_type}`)} · {payload.level || payload.jlpt_level} · {t('daily.questionProgress', { current: index+1, total })}</AppText>
+    <AppText>{(item.question_type === 'reading_comprehension' ? t('daily.types.reading') : t(`daily.types.${item.item_type}`))} · {payload.level || payload.jlpt_level} · {t('daily.questionProgress', { current: index+1, total })}</AppText>
     {(payload.kanji || payload.word) && <AppText selectable style={{ fontSize: 32, textAlign: 'center' }}><KanjiText text={payload.kanji || payload.word || ''}/></AppText>}
     {payload.reading && <Muted>{payload.reading}</Muted>}
     {item.item_type === 'listening' && payload.audio_lesson_id && <PlacementAudio disabled={false} attemptId={payload.audio_lesson_id} question={{} as import('../../features/placement/model').PlacementQuestion} audioPath={`/daily/items/${item.id}/audio`}/>}

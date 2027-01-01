@@ -9,7 +9,7 @@ export function AccountThemeBridge() {
   const rewards = useQuery(['rewards', user?.id], shopAPI.profile, { enabled: !!user })
   useLayoutEffect(() => {
     const appearance = accountAppearance(user ? rewards.data : undefined)
-    setAccountAppearance(user?.id ?? null, appearance.themeId, appearance.backgroundId)
+    setAccountAppearance(user?.id ?? null, appearance.themeId, appearance.backgroundId, rewards.data?.active_image_key)
   }, [user, rewards.data, setAccountAppearance])
   return null
 }

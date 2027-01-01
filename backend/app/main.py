@@ -1,4 +1,6 @@
+from .services.production_security import SecurityHeaders, browser_boundary, validate, hardened
 from fastapi import FastAPI
+from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.middleware.trustedhost import TrustedHostMiddleware
@@ -11,7 +13,18 @@ from .core.config import settings
 from .core.database import engine, Base, SessionLocal
 from .api import auth, chat, chat_conversations, analysis, library, game, kanji, grammar_practice, grammar_lessons, rewards, daily, reminders, notifications, push, listening, internship
 from .api import placement, learning, kanji_writing, chat_feedback, kanji_notes, minigame_learning, minigame_rewards, flashcards, kanji_study
+from .api import badges, minigame_rooms, pets, shiritori
+from .api import admin_ai, admin_ai_packages, admin_auth, ai_plans
+from .services.ai_gateway import AiRequestContext, gateway
+from .services.ai_quota import sessions as quota_sessions
+from .services.ai_usage import UsageWorker
+from .services.ai_packages import schedule_loop
+from .api import payments
+from .services.ai_billing import billing_loop
+from .services.payment_gateways import check_settings
+from .services import badge_events
 from .services.kanji_dictionary_service import kanji_dictionary_service
+from .services.avatar_media import cleanup_loop, stop_cleanup
 from .services.reminder_scheduler import start_reminder_scheduler, stop_reminder_scheduler
 from .api import dictionary
 
@@ -25,7 +38,12 @@ logger = logging.getLogger(__name__)
 # Create database tables
 @asynccontextmanager
 async def lifespan(app: FastAPI):
+    validate(settings)
+    check_settings()
+    logging.getLogger("uvicorn.access").addFilter(payments.RedactPaymentQuery())
     # Startup
+    if settings.app_environment == "production" and settings.ai_external_features and settings.ai_monthly_budget_microusd is None:
+        logger.warning("Paid AI requests are disabled because the production monthly AI budget is unset")
     from .services.data_health import warn_data_state
     warn_data_state(engine, logger, settings)  # Advisory only; never migrates or seeds at application startup.
     # Placement schema evolves through Alembic, including existing attempt columns.
@@ -57,9 +75,26 @@ async def lifespan(app: FastAPI):
             logger.warning("[Recognition] %s", model_info.get("message"))
     if settings.reminders_enabled:
         start_reminder_scheduler()
+    avatar_cleanup = asyncio.create_task(cleanup_loop())
+    badge_events.install(SessionLocal)
+    badge_worker = asyncio.create_task(badge_events.run_worker())
+    room_worker = asyncio.create_task(minigame_rooms.run_room_worker())
+    package_worker = asyncio.create_task(schedule_loop(SessionLocal))
+    billing_worker = asyncio.create_task(billing_loop(SessionLocal))
+    usage_worker = UsageWorker(SessionLocal, maintain=True)
+    usage_worker.__enter__()
+    gateway.quota_factory = quota_sessions()
     try:
         yield
     finally:
+        badge_worker.cancel()
+        room_worker.cancel()
+        package_worker.cancel()
+        billing_worker.cancel()
+        await asyncio.gather(badge_worker, room_worker, package_worker, billing_worker, return_exceptions=True)
+        await stop_cleanup(avatar_cleanup)
+        await asyncio.to_thread(usage_worker.__exit__, None, None, None)
+        gateway.quota_factory = None
         stop_reminder_scheduler()
 
 # Create FastAPI app
@@ -68,37 +103,42 @@ app = FastAPI(
     description="A comprehensive Japanese learning platform powered by LLM + RAG technology",
     version="1.1.0",
     lifespan=lifespan,
-    docs_url="/docs",
-    redoc_url="/redoc"
+    docs_url=None if hardened(settings) else "/docs",
+    redoc_url=None if hardened(settings) else "/redoc",
+    openapi_url=None if hardened(settings) else "/openapi.json",
+    debug=settings.debug and not hardened(settings)
 )
 
+
+app.add_middleware(AiRequestContext)
+
 # Add CORS middleware
-allowed_origins = sorted(
-    set(settings.allowed_origins)
-    | {
-        "http://localhost:3000",
-        "http://127.0.0.1:3000",
-        "http://localhost:5173",
-        "http://127.0.0.1:5173",
-    }
-)
+allowed_origins, trusted_hosts = browser_boundary(settings)
 app.add_middleware(
     CORSMiddleware,
     allow_origins=allowed_origins,
     allow_credentials=True,
-    allow_methods=["*"],
+    allow_methods=["GET", "HEAD", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"] if hardened(settings) else ["*"],
     allow_headers=["*"],
-    expose_headers=["Content-Disposition", "X-Export-Summary", "X-Export-Truncated"],
+    expose_headers=["Content-Disposition", "X-Export-Summary", "X-Export-Truncated", "X-AI-Fallback", "X-AI-External", "X-AI-Usage-Changed"],
 )
 
 # Add trusted host middleware
 app.add_middleware(
     TrustedHostMiddleware,
-    allowed_hosts=settings.allowed_hosts
+    allowed_hosts=trusted_hosts
 )
+app.add_middleware(SecurityHeaders, production=hardened(settings))
 
 # Include routers
 app.include_router(auth.router)
+app.include_router(payments.router)
+app.include_router(badges.router)
+app.include_router(badges.router, prefix="/api")
+app.include_router(shiritori.router)
+app.include_router(shiritori.router, prefix="/api")
+app.include_router(minigame_rooms.router)
+app.include_router(minigame_rooms.router, prefix="/api")
 app.include_router(flashcards.router)
 app.include_router(flashcards.router, prefix="/api")
 app.include_router(learning.router)
@@ -110,6 +150,14 @@ app.include_router(placement.router, prefix="/api")
 app.include_router(auth.router, prefix="/api")
 app.include_router(chat.router)
 app.include_router(chat.router, prefix="/api")
+app.include_router(ai_plans.router)
+app.include_router(ai_plans.router, prefix="/api")
+app.include_router(admin_ai.router)
+app.include_router(admin_ai_packages.router)
+from .api import admin_accounts, admin_shop
+app.include_router(admin_accounts.router)
+app.include_router(admin_shop.router)
+app.include_router(admin_auth.router)
 app.include_router(chat_feedback.router)
 app.include_router(chat_feedback.router, prefix="/api")
 app.include_router(kanji_notes.router)
@@ -138,6 +186,8 @@ app.include_router(grammar_lessons.router)
 app.include_router(grammar_lessons.router, prefix="/api")
 app.include_router(rewards.router)
 app.include_router(rewards.router, prefix="/api")
+app.include_router(pets.router)
+app.include_router(pets.router, prefix="/api")
 app.include_router(daily.router)
 app.include_router(daily.router, prefix="/api")
 app.include_router(reminders.router)
@@ -157,8 +207,8 @@ async def root():
     return {
         "message": "Welcome to SenpaiAI - Japanese Learning Assistant",
         "version": "1.0.0",
-        "docs": "/docs",
-        "redoc": "/redoc",
+        "docs": app.docs_url,
+        "redoc": app.redoc_url,
         "features": [
             "JWT Authentication",
             "Japanese Q&A with RAG",
@@ -179,12 +229,19 @@ async def health_check():
         "message": "SenpaiAI is running properly"
     }
 
+@app.exception_handler(RequestValidationError)
+async def validation_error_handler(request, exc):
+    # Pydantic includes rejected values in its errors. Keep only public diagnostics.
+    errors = [{key: item[key] for key in ("loc", "msg", "type")} for item in exc.errors()]
+    return JSONResponse(status_code=422, content={"detail": errors})
+
+
 # Global exception handler
 @app.exception_handler(Exception)
 async def global_exception_handler(request, exc):
-    logger.exception("Unhandled backend exception: %s", exc)
+    logger.error("Unhandled backend exception type=%s", type(exc).__name__)
     return JSONResponse(
         status_code=500,
-        content={"detail": f"Internal server error: {str(exc)}"},
+        content={"detail": "Internal server error"},
     )
 

@@ -379,9 +379,12 @@ def main():
     print(f"Đã đọc thành công {len(items)} mục từ file.")
 
     from app.core.database import SessionLocal
+    from contextlib import nullcontext
+    from app.services.ai_usage import system_usage
     db = SessionLocal()
     try:
-        stats = upsert_knowledge_items(db, items, dry_run=args.dry_run)
+        with (nullcontext() if args.dry_run else system_usage("import_knowledge")):
+            stats = upsert_knowledge_items(db, items, dry_run=args.dry_run)
         print("\n=== KẾT QUẢ IMPORT ===")
         print(f"Tổng số mục:      {stats['total']}")
         print(f"Tạo mới thành công: {stats['created']}")

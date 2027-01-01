@@ -109,6 +109,25 @@ test('reusable API keeps all endpoints owned and goal saving separate from JLPT 
  assert.equal(calls[3][2].params.period,'month')
  assert.equal(calls[4][1],'/learning/goals')
  assert.ok(calls.every(([,path])=>!path.includes('user_id')&&!path.includes('/auth/')))
+ await learningAPI.mistakes('kanji', true, 12)
+ assert.equal(calls[5][1], '/learning/mistakes')
+ assert.equal(JSON.stringify(calls[5][2].params), JSON.stringify({ skill:'kanji', pending:true, offset:12, limit:12 }))
+})
+
+test('today prioritizes a genuine in-progress task, due cards, and an uncorrected mistake', () => {
+ const {todaySteps, dailyContentUnavailable} = load('../src/features/learning/today.ts', {'../../services/api':{dailyAPI:{}}})
+ const task = {status:'in_progress', progress:{answered_items:1, total_items:5, all_answered:false}}
+ const mistakes = {total:2, items:[{id:'example', skill:'grammar'}]}
+ const steps = todaySteps(task, 5, mistakes)
+ assert.equal(Array.from(steps, step => step.id).join(','), 'daily,flashcards,mistakes')
+ assert.equal(steps[0].href, '/daily?resume=1')
+ assert.equal(steps[2].count, 2)
+ assert.equal(todaySteps({...task, status:'completed'}, 0, undefined)[0].completed, true)
+ assert.equal(todaySteps({...task, progress:{...task.progress, all_answered:true}}, 0, undefined)[0].href, '/daily')
+ const practice = todaySteps(undefined, undefined, undefined, [{reason:'weakest_skill', skill:'listening', href:'/listening?level=N5'}])[0]
+ assert.equal(practice.href, '/listening?level=N5')
+ assert.equal(dailyContentUnavailable({response:{status:409,data:{detail:{code:'not_enough_content'}}}}),true)
+ assert.equal(dailyContentUnavailable({response:{status:503}}),false)
 })
 
 test('progress has four translated tabs and one selected section',()=>{

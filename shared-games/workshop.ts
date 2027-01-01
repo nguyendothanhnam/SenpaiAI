@@ -1,4 +1,5 @@
 import { shuffle } from './random'
+import config from './room-phase-a.json'
 import type { Difficulty, KanjiItem, PairItem } from './types'
 export interface KanjiCard { id: string; kanji: string }
 export interface Workshop { target: PairItem; cards: KanjiCard[]; selected: string[]; discovered: string[]; used: string[]; questionId: number }
@@ -24,3 +25,7 @@ export function mergeRecipes(existing: string[], added: string[], pool: PairItem
   const known = new Set(pool.map(word => word.id))
   return [...new Set([...existing, ...added].filter(id => known.has(id)))].sort()
 }
+
+export const workshopPoints = (length: number) => length * 60
+export const workshopRoomPoints = (length: number, position: number) =>
+  Math.max(config.workshop.minimumScore, workshopPoints(length) - position * config.workshop.placePenalty)

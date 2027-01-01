@@ -1,0 +1,51 @@
+%%{init: {"theme":"neutral","htmlLabels":false,"flowchart":{"htmlLabels":false},"themeVariables":{"background":"#ffffff","fontFamily":"Arial, sans-serif","primaryTextColor":"#111827","lineColor":"#475569"}}}%%
+flowchart TB
+  subgraph BrowserDevice["Thiết bị người dùng — trình duyệt"]
+    Browser["Web React trong browser"]
+  end
+  subgraph MobileDevice["Điện thoại Android / iOS"]
+    App["Ứng dụng Expo / React Native"]
+    Secure["SecureStore / bộ nhớ app"]
+    App --> Secure
+  end
+  subgraph DevHost["Máy chạy ứng dụng — Docker host"]
+    subgraph Network["Docker bridge: senpai-network"]
+      Frontend["frontend container: Vite, cổng 3000"]
+      Backend["backend container: Uvicorn app.main:app, cổng 8000"]
+      Postgres["postgres container: PostgreSQL 15, cổng 5432"]
+      Ollama["ollama container: cổng 11434, yêu cầu GPU NVIDIA trong Compose"]
+      Voicevox["voicevox container: engine CPU, cổng 50021"]
+      Redis["redis container: cổng 6379, khai báo tùy chọn"]
+      Backend -->|"SQLAlchemy / psycopg2"| Postgres
+      Backend -->|"HTTP chat / embeddings"| Ollama
+      Backend -->|"HTTP audio_query / synthesis"| Voicevox
+    end
+    subgraph Storage["Lưu trữ trên Docker host"]
+      PGVolume[("postgres_data")]
+      OllamaVolume[("ollama_data")]
+      VectorVolume[("chroma_data: vector JSON")]
+      ModelVolume[("models_data")]
+      MediaVolume[("media_data")]
+      RedisVolume[("redis_data")]
+      Source[("Bind mount mã frontend / backend")]
+    end
+    Postgres --- PGVolume
+    Ollama --- OllamaVolume
+    Backend --- VectorVolume
+    Backend --- ModelVolume
+    Backend --- MediaVolume
+    Redis --- RedisVolume
+    Frontend --- Source
+    Backend --- Source
+  end
+  subgraph Optional["Ngoài Docker Compose / tùy chọn"]
+    OpenAI["OpenAI API nếu chọn provider này"]
+    Push["Dịch vụ Web Push"]
+  end
+  Metro["Tiến trình Metro / Expo dev server ngoài Compose"]
+  Browser -->|"HTTP host:3000 / tải web bundle"| Frontend
+  Browser -->|"HTTP host:8000 / API theo cấu hình"| Backend
+  App -->|"HTTP địa chỉ backend có thể truy cập / API"| Backend
+  Metro -.->|"Bundle cho Expo khi phát triển"| App
+  Backend -.->|"HTTPS khi dùng provider OpenAI"| OpenAI
+  Backend -.->|"Gửi push khi đã cấu hình"| Push

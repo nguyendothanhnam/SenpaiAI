@@ -1,0 +1,62 @@
+%%{init: {"theme":"neutral","htmlLabels":false,"flowchart":{"htmlLabels":false},"themeVariables":{"background":"#ffffff","fontFamily":"Arial, sans-serif","primaryTextColor":"#111827","lineColor":"#475569"}}}%%
+flowchart TB
+  subgraph Clients["Các thành phần client"]
+    Web["Web React: pages / components / features"]
+    Expo["Expo: route / screen / native features"]
+    WebAPI["Web API adapter / session transport"]
+    MobileAPI["Mobile API adapter / AuthProvider"]
+    Shared["shared-games: logic và hợp đồng chung"]
+    Web --> WebAPI
+    Expo --> MobileAPI
+    Web --> Shared
+    Expo --> Shared
+  end
+  subgraph Backend["Ứng dụng backend FastAPI"]
+    HTTP["app.main: middleware và đăng ký router"]
+    Auth["core.auth / auth_sessions"]
+    API["api: học tập / tài khoản / thư viện / game"]
+    DTO["Pydantic DTO: models và API"]
+    Business["Service nghiệp vụ: placement / grammar / daily / flashcard / listening"]
+    AI["AI service: chat / LLM / grounding / grammar pipeline"]
+    Kanji["Kanji service / template / CNN runtime"]
+    Access["document_access: quyền tài liệu"]
+    Persistence["SQLAlchemy ORM / repositories / SessionLocal"]
+    Index["vector_db: file JSON và NumPy"]
+    Reminder["Scheduler / reminder_service / Web Push"]
+    Voice["voice.py / stt_service: chưa mount"]
+    HTTP --> API
+    API --> Auth
+    API --> DTO
+    API --> Business
+    API --> AI
+    API --> Kanji
+    API --> Access
+    Business --> Persistence
+    AI --> Persistence
+    AI --> Index
+    Business --> Index
+    Access --> Persistence
+    Kanji --> Persistence
+    HTTP --> Reminder
+    Reminder --> Persistence
+  end
+  subgraph Dependencies["Kho dữ liệu và dịch vụ phụ thuộc"]
+    SQL[("PostgreSQL")]
+    Files[("File model / học liệu / vector / media")]
+    Ollama["Ollama: chat và embedding"]
+    OpenAI["OpenAI: provider tùy cấu hình"]
+    TTS["VOICEVOX"]
+    Push["Web Push service của subscription"]
+  end
+  WebAPI -->|"HTTP / JSON / multipart / file"| HTTP
+  MobileAPI -->|"HTTP / JSON / multipart / file"| HTTP
+  Persistence --> SQL
+  Index --> Files
+  Index --> Ollama
+  Kanji --> Files
+  AI --> Ollama
+  AI --> OpenAI
+  Business --> TTS
+  Business --> Files
+  Reminder --> Push
+  MobileAPI -.->|"Client đã gọi, chưa có route được mount"| Voice

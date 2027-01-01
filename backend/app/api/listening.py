@@ -152,13 +152,8 @@ def optional_current_user(credentials: Optional[HTTPAuthorizationCredentials] = 
                           db: Session = Depends(get_db)) -> Optional[User]:
     if not credentials:
         return None
-    from ..core.auth import verify_token
-    error = HTTPException(status_code=401, detail="Could not validate credentials", headers={"WWW-Authenticate": "Bearer"})
-    token_data: TokenData = verify_token(credentials.credentials, error)
-    user = db.query(User).filter(User.email == token_data.email).first()
-    if not user or not user.is_active:
-        raise error
-    return user
+    from ..core.auth import get_current_user
+    return get_current_user(credentials, db)
 
 
 def _library_lesson_visible(lesson: ListeningLesson, user: Optional[User]) -> bool:
@@ -332,10 +327,13 @@ async def create_library_draft(body: LibraryDraftRequest, current_user: User = D
     tag_topic = document.tags[0] if isinstance(document.tags, list) and document.tags else None
     default_topic = tag_topic if isinstance(tag_topic, str) and tag_topic.strip() else document.title
     topic = (body.topic or default_topic)[:80]
+    from ..services.ai_gateway import local_only
     try:
-        dialogue = await generate_listening_draft(document.content[:24000], level, topic)
+        private_source = document.user_id is not None or bool(body.topic)
+        with local_only(private_source, public_cache=document.scope == "system"):
+            dialogue = await generate_listening_draft(document.content[:24000], level, topic)
     except ValueError as exc:
-        raise HTTPException(502, f"Invalid generated draft: {exc}") from exc
+        raise HTTPException(502, "invalid_listening_draft") from exc
     return {"document_id": document.id, "jlpt_level": level, "topic": topic, **dialogue}
 
 
