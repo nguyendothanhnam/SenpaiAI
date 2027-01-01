@@ -43,7 +43,7 @@ export function QuestionCard({ item, index, total, busy, result, onAnswer, onNex
   const furigana = payload.reading?.trim()
   const showFurigana = !asksForReading && !!furigana && furigana.normalize('NFKC') !== headword?.trim().normalize('NFKC')
   return <Card style={dailyLayout && choices ? { backgroundColor: colors.bg } : undefined}>
-    <View style={[styles.row, { justifyContent: 'space-between' }]}><Badge>{typeLabel || t(`daily.types.${item.item_type}`)}</Badge><AppText>{t('daily.questionProgress', { current: index + 1, total })}</AppText></View>
+    <View style={[styles.row, { justifyContent: 'space-between' }]}><Badge>{typeLabel || (item.question_type === 'reading_comprehension' ? t('daily.types.reading') : t(`daily.types.${item.item_type}`))}</Badge><AppText>{t('daily.questionProgress', { current: index + 1, total })}</AppText></View>
     {(payload.level || payload.jlpt_level) && <Muted>{mobile('phase1.daily.actualLevel', { level: payload.level || payload.jlpt_level })}</Muted>}
     {useHeadwordLayout
       ? <View style={question.headwordGroup}>

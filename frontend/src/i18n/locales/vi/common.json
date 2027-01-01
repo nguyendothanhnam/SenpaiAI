@@ -1542,6 +1542,7 @@
     "nextQuestion": "Câu tiếp theo",
     "sendingAnswer": "Đang gửi câu trả lời…",
     "types": {
+      "reading": "Đọc hiểu",
       "grammar": "Ngữ pháp",
       "kanji": "Kanji",
       "vocab": "Từ vựng",

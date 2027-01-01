@@ -29,14 +29,10 @@ def context(monkeypatch):
     monkeypatch.setattr(chroma_service,'records',{})
     monkeypatch.setattr(chroma_service,'_save_to_disk',lambda:None)
     engine = sa.create_engine('sqlite://', connect_args={'check_same_thread': False}, poolclass=StaticPool)
-    names = ('grammar_translation_reports','minigame_reward_rounds','auth_sessions','grammar_lesson_progress','grammar_lessons','grammar_generated_sets','users', 'documents', 'grammar_rules', 'grammar_questions', 'learning_sessions', 'grammar_practice_attempts',
-        'exercise_history', 'exercise_deliveries', 'daily_tasks', 'daily_task_items', 'study_item_stats',
-        'user_game_profiles', 'point_transactions', 'user_unlocked_items', 'vocabulary',
-        'chat_folders', 'chat_conversations', 'chat_history', 'voice_conversations', 'listening_lessons', 'listening_attempts',
-        'reminder_settings', 'notifications', 'push_subscriptions',
-        'placement_attempts', 'placement_stimuli', 'placement_questions', 'placement_attempt_items',
-        'flashcard_assessments', 'flashcard_decks', 'flashcard_cards', 'flashcard_progress', 'flashcard_sessions', 'flashcard_transfers', 'weekly_learning_goals', 'internship_profiles', 'internship_sessions', 'kanji_writing_attempts', 'kanji_writing_reports', 'chat_answer_feedback', 'user_kanji_notes', 'minigame_learning_events')
-    Base.metadata.create_all(engine, tables=[Base.metadata.tables[name] for name in names])
+    # Account export traverses badges, subscriptions, learning history and games.
+    sa.event.listen(engine, 'connect', lambda conn, _: conn.create_function(
+        'char_length', 1, lambda text: len(text) if text is not None else None))
+    Base.metadata.create_all(engine)
     db = sessionmaker(bind=engine, autoflush=False)()
     user = User(email='selection@example.test', username='selection', hashed_password='test', current_jlpt_level='N5')
     other = User(email='selection2@example.test', username='selection2', hashed_password='test', current_jlpt_level='N5')
@@ -239,7 +235,7 @@ def test_daily_and_grammar_share_sources_reload_does_not_increment(context, monk
     db, user, _, client, _ = context
     rows = add_questions(db, 20)
     import app.services.daily_task_service as daily
-    for name in ('_kanji_candidates', '_vocab_candidates', '_flashcard_candidates'):
+    for name in ('_kanji_candidates', '_vocab_candidates', '_flashcard_candidates', '_reading_candidates'):
         monkeypatch.setattr(daily, name, lambda *_: [])
     task = client.get('/api/daily/today')
     assert task.status_code == 200, task.text
@@ -263,7 +259,7 @@ def test_daily_minimum_is_not_bypassed_with_duplicate_content(context, monkeypat
         question.prompt = '私は ____ 学生です。' + ' ' * index
     db.commit()
     import app.services.daily_task_service as daily
-    for name in ('_kanji_candidates', '_vocab_candidates', '_flashcard_candidates'):
+    for name in ('_kanji_candidates', '_vocab_candidates', '_flashcard_candidates', '_reading_candidates'):
         monkeypatch.setattr(daily, name, lambda *_: [])
     response = client.get('/api/daily/today')
     assert response.status_code == 409
@@ -275,7 +271,7 @@ def test_reset_then_reload_old_daily_task_records_once_without_new_task(context,
     db, user, _, client, _ = context
     add_questions(db, 12)
     import app.services.daily_task_service as daily
-    for name in ('_kanji_candidates', '_vocab_candidates', '_flashcard_candidates'):
+    for name in ('_kanji_candidates', '_vocab_candidates', '_flashcard_candidates', '_reading_candidates'):
         monkeypatch.setattr(daily, name, lambda *_: [])
     task = client.get('/api/daily/today').json()
     assert db.query(ExerciseDelivery).count() == 10

@@ -1542,6 +1542,7 @@
     "nextQuestion": "Next question",
     "sendingAnswer": "Sending your answer…",
     "types": {
+      "reading": "Reading comprehension",
       "grammar": "Grammar",
       "kanji": "Kanji",
       "vocab": "Vocabulary",

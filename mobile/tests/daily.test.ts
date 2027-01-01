@@ -13,7 +13,7 @@ test('all daily answer types preserve the server contract without client grading
   const cases = [
     ['grammar', 'fill_blank', 'は'], ['grammar', 'reorder', ['私', 'は', '学生', 'です']],
     ['grammar', 'true_false', false], ['grammar', 'conjugation', '食べました'],
-    ['kanji', 'kanji_reading', 'ひと'], ['vocab', 'vocab_meaning', 'person'], ['flashcard', 'self_recall', true],
+    ['vocab', 'reading_comprehension', '水曜日'], ['kanji', 'kanji_reading', 'ひと'], ['vocab', 'vocab_meaning', 'person'], ['flashcard', 'self_recall', true],
   ] as const
   for (const [kind, type, answer] of cases) {
     const current = task()

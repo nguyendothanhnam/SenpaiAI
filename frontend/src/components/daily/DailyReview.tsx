@@ -11,7 +11,7 @@ export default function DailyReview({ item, index, total, onPrevious, onNext, on
   const { t } = useTranslation('common'), payload = item.payload || {}
   const answer = (value: unknown): string => Array.isArray(value) ? value.join('') : typeof value === 'boolean' ? t(item.item_type === 'flashcard' ? (value ? 'daily.remembered' : 'daily.notRemembered') : (value ? 'shared.correct' : 'shared.incorrect')) : String(value ?? '—')
   return <article className="theme-card mx-auto max-w-3xl space-y-5 rounded-3xl p-5 shadow-[var(--shadow-card)] sm:p-8" aria-label={t('dailyReview.title')}>
-    <div className="flex flex-wrap justify-between gap-2 text-sm"><span className="font-semibold text-[color:var(--primary)]">{t(`daily.types.${item.item_type}`)} · {payload.level || payload.jlpt_level}</span><span>{t('daily.questionProgress', { current: index+1, total })}</span></div>
+    <div className="flex flex-wrap justify-between gap-2 text-sm"><span className="font-semibold text-[color:var(--primary)]">{(item.question_type === 'reading_comprehension' ? t('daily.types.reading') : t(`daily.types.${item.item_type}`))} · {payload.level || payload.jlpt_level}</span><span>{t('daily.questionProgress', { current: index+1, total })}</span></div>
     {payload.kanji && <p lang="ja" className="text-center text-5xl"><KanjiText text={payload.kanji} /></p>}
     {payload.word && <p lang="ja" className="text-center text-3xl"><KanjiText text={payload.word} /></p>}
     {payload.reading && <p lang="ja" className="text-center text-[color:var(--text-muted)]">{payload.reading}</p>}

@@ -48,7 +48,7 @@ export default function DailyQuestion({ item, index, total, busy, result, onAnsw
 
   return <article className="theme-card mx-auto w-full max-w-3xl rounded-3xl p-5 shadow-[var(--shadow-card)] sm:p-8">
     <div className="mb-6 flex items-center justify-between gap-3">
-      <span className="flex items-center gap-2"><span className="rounded-full bg-[color:var(--accent)] px-3 py-1 text-sm font-bold text-[color:var(--primary)]">{t(labelKeys[item.item_type])}</span>{payload.level && <span className="rounded-full border border-[color:var(--border)] px-2 py-1 text-xs font-semibold text-[color:var(--text-muted)]">{payload.level}</span>}</span>
+      <span className="flex items-center gap-2"><span className="rounded-full bg-[color:var(--accent)] px-3 py-1 text-sm font-bold text-[color:var(--primary)]">{item.question_type === 'reading_comprehension' ? t('daily.types.reading') : t(labelKeys[item.item_type])}</span>{payload.level && <span className="rounded-full border border-[color:var(--border)] px-2 py-1 text-xs font-semibold text-[color:var(--text-muted)]">{payload.level}</span>}</span>
       <span className="text-sm font-semibold text-[color:var(--text-muted)]">{t('daily.questionProgress', { current: index + 1, total })}</span>
     </div>
 

@@ -12,6 +12,12 @@ try {
  const {KanjiText}=await server.ssrLoadModule('/src/components/kanji/KanjiText.tsx')
  for(const language of ['vi','en']){
   await i18n.changeLanguage(language)
+  const passage = {id:499,item_type:'vocab',question_type:'reading_comprehension',
+   payload:{prompt:'月曜日です。何曜日ですか。',options:['月曜日','火曜日']}}
+  for (const component of [Question,Review]) {
+   const html=renderToStaticMarkup(React.createElement(component,{item:passage,index:0,total:10,busy:false,onAnswer(){},onNext(){}}))
+   assert.ok(html.includes(i18n.t('daily.types.reading')) && html.includes('何曜日'))
+  }
   const listening=renderToStaticMarkup(React.createElement(Question,{item:{id:477,item_type:'listening',question_type:'listening_sentence',payload:{prompt_key:'practiceC.listenPrompt',audio_lesson_id:15,options:['A','B']}},index:0,total:10,busy:false,onAnswer(){},onNext(){}}))
   assert.ok(listening.includes(i18n.t('practiceC.listenPrompt')))
   assert.equal(renderToStaticMarkup(React.createElement(KanjiText,{})),'')
